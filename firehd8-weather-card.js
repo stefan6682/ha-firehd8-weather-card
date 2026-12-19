@@ -6,7 +6,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.2.0";
+const FHD8_VERSION = "1.2.1";
 
 const P = "sensor.outdoor_wh1080_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -185,7 +185,7 @@ const FHD8_STYLE = `<style>
   .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .plot .msg { font-size: 1.8em; color: #9c9c9c; padding-top: 2em; text-align: center; }
   .plot text { fill: #b4b4b4; }
-  .chart.forecast > pressure-forecast-card { font-size: 1.7em; }
+  .chart.forecast > pressure-forecast-card { font-size: 1.7em; flex: 1; min-height: 0; }
 
   footer { height: 5.6em; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 1.6em; }
   .updated, .clock { font-size: 1.6em; color: #b4b4b4; } .clock { text-align: right; }
@@ -194,6 +194,24 @@ const FHD8_STYLE = `<style>
     padding: 0 1.3em; height: 100%; min-width: 6em; cursor: pointer; }
   button.active { color: #fff; border-top-color: ${BLUE}; }
 </style>`;
+
+// Added to the embedded pressure-forecast-card (history page): its sizes are fixed
+// pixels, here everything scales with the display and the graph takes the free height
+const FORECAST_STYLE = `
+  ha-card { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 0; line-height: 1.2; }
+  ha-card > :first-child:not(.card-header) { margin-top: 0; }
+  .main { flex: none; gap: .8em; padding: 0; }
+  .weather-img { width: 8.2em; height: 5.6em; margin: 0; }
+  .forecast { font-size: 1.45em; line-height: 1.2; }
+  .sub { font-size: .9em; margin-top: .35em; }
+  .stats { flex: none; margin-top: .3em; gap: 0 .8em; }
+  .pressure .value { font-size: 1.9em; }
+  .trend { font-size: 1em; }
+  .trend ha-icon { --mdc-icon-size: 1.3em; }
+  .graph { flex: 1; min-height: 0; margin-top: .4em; display: flex; flex-direction: column; }
+  .graph svg { flex: 1; min-height: 0; height: 0; }
+  .axis { flex: none; font-size: .82em; margin-top: .3em; padding-bottom: .2em; }
+`;
 
 /* ---------- visual editor ---------- */
 
@@ -443,9 +461,14 @@ class FireHd8WeatherCard extends HTMLElement {
       box.appendChild(el);
       el.hass = this._hass;
       this._embedded.push(el);
+      return el;
     };
     add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
-    add(forecast, { ...base, mode: "regular", regular_icons: true, name: "" });
+    const regular = add(forecast, { ...base, mode: "regular", regular_icons: true, name: "" });
+    // An adopted sheet survives the card's own re-rendering
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(FORECAST_STYLE);
+    regular.shadowRoot.adoptedStyleSheets = [sheet];
     // Tap on the weather image: go to the page with the forecast text
     weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
   }
