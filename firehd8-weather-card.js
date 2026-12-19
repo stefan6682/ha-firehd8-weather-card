@@ -1,0 +1,682 @@
+/*
+ * Fire HD 8 Weather Card for Home Assistant
+ * -----------------------------------------
+ * Full-screen, black kiosk display with three pages (weather, air, history).
+ * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
+ * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
+ */
+
+const FHD8_VERSION = "1.2.0";
+
+const P = "sensor.outdoor_wh1080_wetterstation_";
+const DEFAULT_ENTITIES = {
+  temperature: P + "temperatur",
+  temperature_min: P + "temperatur_min_day",
+  temperature_max: P + "temperatur_max_day",
+  humidity: P + "luftfeuchtigkeit",
+  rain: P + "regen_pro_tag",
+  dew_point: P + "taupunkt",
+  absolute_humidity: P + "absolute_feuchte",
+  wind: P + "windgeschwindigkeit",
+  gust: P + "windboen",
+  wind_direction: P + "windrichtung_text",
+  beaufort: P + "windstarke",
+  beaufort_text: P + "windstarke_text",
+  iaq: P + "innen_iaq",
+  air_quality: P + "innen_luftqualitat",
+  co2: P + "innen_co2_aquivalent",
+  voc: P + "innen_voc_aquivalent",
+  indoor_absolute_humidity: P + "innen_absolute_feuchte",
+  indoor_temperature: "sensor.buro_ts0201_temperature",
+  indoor_humidity: "sensor.buro_ts0201_humidity",
+  pressure: P + "luftdruck", // only used by the pressure-forecast-card
+};
+
+const TEXT = {
+  de: {
+    main: "Wetter", air: "Luft", history: "Verlauf", updated: "Aktualisiert",
+    wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute",
+    humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
+    in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
+    co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
+    last24: "24 h", loading: "Lade Verlauf…", nodata: "Keine Daten",
+    nocard: "pressure-forecast-card nicht geladen",
+  },
+  en: {
+    main: "Weather", air: "Air", history: "History", updated: "Updated",
+    wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today",
+    humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
+    in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
+    co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
+    last24: "24 h", loading: "Loading history…", nodata: "No data",
+    nocard: "pressure-forecast-card not loaded",
+  },
+};
+
+// 16-point compass; German "O" (Ost) is accepted as well as "E"
+const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+
+// Same class limits as iaq_text() in the ESPHome firmware
+const iaqColor = (v) => (v <= 100 ? "#0aac23" : v <= 150 ? "#fbb315" : v <= 200 ? "#f18a59" : "#dc3c3d");
+const IAQ_MAX = 350;
+
+const BLUE = "#338ced", ORANGE = "#e76624";
+const CHARTS = [
+  { id: "temp", series: [{ key: "temperature", color: BLUE }], digits: 1, minSpan: 4 },
+  { id: "wind", series: [{ key: "wind", color: BLUE, label: "wind" }, { key: "gust", color: ORANGE, label: "gust", agg: "max" }],
+    digits: 1, zero: true, minSpan: 10 },
+  { id: "rain", series: [{ key: "rain", color: BLUE, agg: "last" }], digits: 1, zero: true, minSpan: 2 },
+];
+const HOURS = 24, BUCKETS = 144; // 10-minute buckets
+
+const cell = (key, label, digits, cls = "") =>
+  `<div class="cell ${cls}" data-more="${key}"><div class="label" data-t="${label}"></div>
+   <div class="value"><span data-v="${key}" data-d="${digits}"></span><span class="unit" data-u="${key}"></span></div></div>`;
+
+const TEMPLATE = `
+<div class="root">
+  <section data-page="main">
+    <div class="top">
+      <div class="big" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
+      <div class="minmax">
+        <div data-more="temperature_max"><i class="max">▲</i><span data-v="temperature_max" data-d="1"></span><span class="deg">°</span></div>
+        <div data-more="temperature_min"><i class="min">▼</i><span data-v="temperature_min" data-d="1"></span><span class="deg">°</span></div>
+      </div>
+      <div class="weather" id="weather"></div>
+    </div>
+    <div class="row">
+      ${cell("wind", "wind", 1)}${cell("gust", "gust", 1)}
+      <div class="cell" data-more="wind_direction"><div class="label" data-t="direction"></div>
+        <div class="value dir"><span id="dir"></span>
+          <svg id="arrow" viewBox="-12 -12 24 24"><path d="M0,-11 L7,9 L0,5 L-7,9 Z"/></svg></div></div>
+      <div class="cell" data-more="beaufort"><div class="label" data-t="bft"></div>
+        <div class="value iaq"><span data-v="beaufort" data-d="0"></span><span class="quality" data-text="beaufort_text"></span></div></div>
+    </div>
+    <div class="row">
+      ${cell("rain", "rain", 1)}${cell("humidity", "humidity", 0)}${cell("absolute_humidity", "abs", 1)}${cell("dew_point", "dew", 1)}
+    </div>
+    <div class="row">
+      ${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}${cell("indoor_absolute_humidity", "in_abs", 1)}
+      <div class="cell" data-goto="air"><div class="label" data-t="iaq"></div>
+        <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot"></b><span data-text="air_quality"></span></span></div></div>
+    </div>
+  </section>
+
+  <section data-page="air" hidden>
+    <div class="airtop" data-more="iaq">
+      <div class="label" data-t="iaq"></div>
+      <div class="airline"><span class="airnum" data-v="iaq" data-d="0"></span>
+        <span class="airtext"><b class="dot"></b><span data-text="air_quality"></span></span></div>
+      <div class="scale"><div style="flex:100;background:#0aac23"></div><div style="flex:50;background:#fbb315"></div>
+        <div style="flex:50;background:#f18a59"></div><div style="flex:150;background:#dc3c3d"></div><em id="marker"></em></div>
+      <div class="ticks"><span style="left:0">0</span><span style="left:28.57%">100</span><span style="left:42.86%">150</span>
+        <span style="left:57.14%">200</span><span style="left:100%">350</span></div>
+    </div>
+    <div class="row two">${cell("co2", "co2", 0)}${cell("voc", "voc", 2)}</div>
+    <div class="row three">${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}${cell("indoor_absolute_humidity", "in_abs", 1)}</div>
+  </section>
+
+  <section data-page="history" hidden>
+    <div class="charts">
+      ${CHARTS.map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
+      <div class="chart forecast" id="forecast"></div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="updated" id="updated"></span>
+    <nav><button data-goto="main" data-t="main"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button></nav>
+    <span class="clock" id="clock"></span>
+  </footer>
+</div>`;
+
+// 1em of .root = 1/60 of the design height (10 px on a Fire HD 8)
+const FHD8_STYLE = `<style>
+  :host { display: block; background: #000; overflow: hidden; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .root { height: 100%; display: flex; flex-direction: column; background: #000; color: #fff; overflow: hidden;
+    font-family: "Trebuchet MS", Roboto, "Noto Sans", sans-serif; line-height: 1; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; }
+  section { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: .8em 1.6em 0; }
+  [data-more], [data-goto] { cursor: pointer; }
+  .label { font-size: 1.7em; color: #b4b4b4; white-space: nowrap; }
+  .value { font-size: 5.2em; margin-top: .12em; white-space: nowrap; }
+  .unit { font-size: .46em; margin-left: .15em; color: #d0d0d0; }
+  .na { color: #777; }
+
+  .top { flex: 1.75; min-height: 0; display: grid; grid-template-columns: 47em 17em 1fr; align-items: center; }
+  .big { white-space: nowrap; text-align: center; }
+  .big > [data-v] { font-size: 15em; font-weight: bold; letter-spacing: -.03em; }
+  .big .unit { font-size: 5.5em; vertical-align: 1.15em; margin-left: .1em; color: #fff; }
+  .minmax > div { padding: .7em 0; white-space: nowrap; }
+  .minmax span { font-size: 4em; }
+  .minmax i { font-style: normal; font-size: 2em; margin-right: .5em; vertical-align: .35em; }
+  .max { color: ${ORANGE}; } .min { color: ${BLUE}; }
+  .weather { height: 100%; min-height: 0; overflow: hidden; }
+  .weather .msg, .forecast .msg { font-size: 1.6em; color: #b4b4b4; padding: 1em; line-height: 1.3; }
+
+  .row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; border-top: 1px solid #303030; }
+  .row.two { grid-template-columns: 1fr 1fr; } .row.three { grid-template-columns: repeat(3, 1fr); }
+  .cell { min-width: 0; text-align: center; }
+  .dir { display: flex; align-items: center; justify-content: center; }
+  .dir svg { width: 1.05em; height: 1.05em; margin-left: .45em; fill: #6aabf1; }
+  .iaq { display: flex; align-items: center; justify-content: center; }
+  .quality { font-size: .36em; line-height: 1.15; white-space: normal; margin-left: .6em; text-align: left; }
+  .dot { display: inline-block; width: .75em; height: .75em; border-radius: 50%; margin-right: .35em; background: #777; }
+
+  .airtop { flex: 1.6; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .airline { display: flex; align-items: center; justify-content: center; margin: .6em 0 1.4em; }
+  .airnum { font-size: 11em; font-weight: bold; } .airtext { font-size: 4em; margin-left: .7em; }
+  .scale { display: flex; height: 1.6em; gap: 2px; position: relative; }
+  .scale > div:first-child { border-radius: .4em 0 0 .4em; } .scale > div:nth-child(4) { border-radius: 0 .4em .4em 0; }
+  .scale em { position: absolute; top: -.6em; width: .8em; height: 2.8em; margin-left: -.4em; background: #fff; border: 2px solid #000; border-radius: .4em; }
+  .ticks { position: relative; height: 2.4em; color: #b4b4b4; }
+  .ticks span { position: absolute; top: .5em; font-size: 1.6em; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
+
+  .charts { flex: 1; min-height: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 1.4em 2.4em; }
+  .chart { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .chead { display: flex; align-items: baseline; height: 2.8em; white-space: nowrap; }
+  .chead .t { font-size: 1.8em; color: #b4b4b4; margin-right: auto; }
+  .chead .s { font-size: 2em; margin-left: .9em; } .chead .s small { font-size: .75em; color: #b4b4b4; }
+  .chead .s b { display: inline-block; width: .9em; height: .2em; border-radius: .1em; vertical-align: .28em; margin-right: .3em; }
+  .plot { flex: 1; min-height: 0; position: relative; touch-action: pan-y; }
+  .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .plot .msg { font-size: 1.8em; color: #9c9c9c; padding-top: 2em; text-align: center; }
+  .plot text { fill: #b4b4b4; }
+  .chart.forecast > pressure-forecast-card { font-size: 1.7em; }
+
+  footer { height: 5.6em; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 1.6em; }
+  .updated, .clock { font-size: 1.6em; color: #b4b4b4; } .clock { text-align: right; }
+  nav { display: flex; height: 100%; }
+  button { font: inherit; font-size: 1.9em; color: #b4b4b4; background: none; border: 0; border-top: 2px solid transparent;
+    padding: 0 1.3em; height: 100%; min-width: 6em; cursor: pointer; }
+  button.active { color: #fff; border-top-color: ${BLUE}; }
+</style>`;
+
+/* ---------- visual editor ---------- */
+
+// [English, German]; entity groups in the order of the form
+const FORM_GROUPS = [
+  { title: ["Outdoor", "Außen"], icon: "mdi:thermometer", keys: {
+    temperature: ["Temperature", "Temperatur"],
+    temperature_min: ["Minimum today", "Minimum heute"],
+    temperature_max: ["Maximum today", "Maximum heute"],
+    humidity: ["Humidity", "Luftfeuchte"],
+    rain: ["Rain today", "Regen heute"],
+    dew_point: ["Dew point", "Taupunkt"],
+    absolute_humidity: ["Absolute humidity", "Absolute Feuchte"],
+  } },
+  { title: ["Wind", "Wind"], icon: "mdi:weather-windy", keys: {
+    wind: ["Wind speed", "Windgeschwindigkeit"],
+    gust: ["Gusts", "Böen"],
+    wind_direction: ["Wind direction (text)", "Windrichtung (Text)"],
+    beaufort: ["Wind force (Bft)", "Windstärke (Bft)"],
+    beaufort_text: ["Wind force (text)", "Windstärke (Text)"],
+  } },
+  { title: ["Indoor and air quality", "Innen und Luftqualität"], icon: "mdi:home-thermometer", keys: {
+    indoor_temperature: ["Temperature", "Temperatur"],
+    indoor_humidity: ["Humidity", "Luftfeuchte"],
+    indoor_absolute_humidity: ["Absolute humidity", "Absolute Feuchte"],
+    iaq: ["IAQ index", "IAQ-Index"],
+    air_quality: ["Air quality (text)", "Luftqualität (Text)"],
+    co2: ["CO₂ equivalent", "CO₂-Äquivalent"],
+    voc: ["VOC equivalent", "VOC-Äquivalent"],
+  } },
+];
+const FORM_LABELS = {
+  language: ["Language", "Sprache"],
+  idle_return: ["Return to main page after (0 = never)", "Zurück zur Hauptseite nach (0 = nie)"],
+  pressure: ["Pressure sensor", "Luftdrucksensor"],
+  weather_icons: ["Weather image folder", "Ordner der Wetterbilder"],
+  altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
+  image_fit: ["Image scaling", "Skalierung des Bildes"],
+  fog_humidity: ["Fog image from humidity of", "Nebelbild ab Luftfeuchte"],
+};
+for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
+
+function buildConfigForm() {
+  const ha = document.querySelector("home-assistant");
+  const l = ((ha && ha.hass && ha.hass.language) || navigator.language || "en").startsWith("de") ? 1 : 0;
+  const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: "sensor" }] } } });
+  const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
+  const number = (min, max, unit) => ({ number: { min, max, step: 1, mode: "box", unit_of_measurement: unit } });
+  // A named "expandable" edits config[name]; several may share the name "entities"
+  return {
+    schema: [
+      { name: "", type: "grid", schema: [
+        { name: "language", selector: options([["auto", "Auto", "Automatisch"], ["de", "Deutsch", "Deutsch"], ["en", "English", "English"]]) },
+        { name: "idle_return", selector: number(0, 3600, "s") },
+      ] },
+      ...FORM_GROUPS.map((g) => ({
+        name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor),
+      })),
+      { name: "entities", type: "expandable", title: l ? "Wetterbild: Sensor" : "Weather image: sensor", icon: "mdi:gauge",
+        schema: [sensor("pressure")] },
+      { name: "", type: "expandable", title: l ? "Wetterbild: Darstellung" : "Weather image: display", icon: "mdi:weather-partly-cloudy", flatten: true,
+        schema: [
+          { name: "weather_icons", selector: { text: {} } },
+          { name: "altitude", selector: number(0, 5000, "m") },
+          { name: "image_fit", selector: options([["contain", "Whole image", "Ganzes Bild"], ["width", "Fill width (may crop)", "Volle Breite (evtl. beschnitten)"]]) },
+        ] },
+      { name: "forecast", type: "expandable", title: l ? "Wetterbild: Nebel" : "Weather image: fog", icon: "mdi:weather-fog",
+        schema: [{ name: "fog_humidity", selector: number(80, 100, "%") }] },
+    ],
+    computeLabel: (s) => (FORM_LABELS[s.name] ? FORM_LABELS[s.name][l] : undefined),
+  };
+}
+
+class FireHd8WeatherCard extends HTMLElement {
+  static getConfigForm() { return buildConfigForm(); }
+
+  static getStubConfig() {
+    return {
+      language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+      entities: { ...DEFAULT_ENTITIES }, forecast: { fog_humidity: 95 },
+    };
+  }
+
+  /** Set by HA in the card editor and while the dashboard is being edited. */
+  set preview(v) { this._preview = v; this._fit(); }
+  get preview() { return this._preview; }
+
+  setConfig(config) {
+    this._config = {
+      language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+      ...config,
+      // Fields left empty in the editor fall back to the default sensor
+      entities: { ...DEFAULT_ENTITIES, ...Object.fromEntries(Object.entries((config && config.entities) || {}).filter(([, id]) => id)) },
+    };
+    this._page = "main";
+    this._data = null;
+    this._builtLang = null;
+    this._embedded = [];
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    if (this._hass) this.hass = this._hass;
+  }
+
+  getCardSize() { return 12; }
+  getGridOptions() { return { columns: "full", rows: 10 }; }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._config) return;
+    if (this._builtLang !== this._lang) this._build();
+    this._updateValues();
+    for (const el of this._embedded) el.hass = hass;
+  }
+
+  get _lang() {
+    const l = this._config.language !== "auto" ? this._config.language : (this._hass && this._hass.language) || "en";
+    return l.startsWith("de") ? "de" : "en";
+  }
+
+  connectedCallback() {
+    this._onResize = () => this._fit();
+    window.addEventListener("resize", this._onResize);
+    this._ro = new ResizeObserver(this._onResize);
+    this._ro.observe(this);
+    // The HA header may be hidden only after the card is shown: measure again
+    this._fitTimers = [0, 300, 1500, 4000].map((ms) => setTimeout(this._onResize, ms));
+    if (this._config) this._restartIdle();
+    this._clockTimer = setInterval(() => this._tick(), 5000);
+    this._histTimer = setInterval(() => { if (this._page === "history") this._fetchHistory(); }, 5 * 60000);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("resize", this._onResize);
+    this._ro.disconnect();
+    this._fitTimers.forEach(clearTimeout);
+    clearInterval(this._clockTimer);
+    clearInterval(this._histTimer);
+    clearTimeout(this._idleTimer);
+  }
+
+  /** Fill the space below the HA header (if any) and scale the design to it. */
+  _fit() {
+    const root = this._$(".root");
+    if (!root) return;
+    const top = Math.max(0, this.getBoundingClientRect().top + window.scrollY);
+    const w = this.clientWidth;
+    const h = this._preview ? Math.round(w * 0.625) : Number(this._config.height) || Math.max(240, window.innerHeight - top);
+    if (!w) return;
+    const size = Math.min(w / 96, h / 60);
+    if (h === this._h && size === this._size) return;
+    this._h = h; this._size = size;
+    this.style.height = `${h}px`;
+    root.style.fontSize = `${size}px`;
+    this._drawCharts();
+  }
+
+  _$(sel) { return this.shadowRoot && this.shadowRoot.querySelector(sel); }
+  _$$(sel) { return this.shadowRoot.querySelectorAll(sel); }
+
+  _build() {
+    this._builtLang = this._lang;
+    const t = TEXT[this._lang];
+    this.shadowRoot.innerHTML = FHD8_STYLE + TEMPLATE;
+    this._$$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
+    this._size = null;
+
+    const root = this._$(".root");
+    root.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-goto]");
+      const more = e.target.closest("[data-more]");
+      if (go) this._show(go.dataset.goto);
+      else if (more) this._moreInfo(this._config.entities[more.dataset.more]);
+    });
+    root.addEventListener("pointerdown", () => this._restartIdle());
+    this._bindSwipe(root);
+    this._$$(".chart[data-chart]").forEach((el) => this._bindChart(el));
+
+    this._embedded = [];
+    this._embedForecast();
+    this._show(this._page);
+    this._tick();
+    this._fit();
+  }
+
+  /* ----- pages ----- */
+
+  _show(page) {
+    this._page = page;
+    this._$$("section").forEach((s) => { s.hidden = s.dataset.page !== page; });
+    this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
+    if (page === "history") { this._drawCharts(); this._fetchHistory(); }
+    this._restartIdle();
+  }
+
+  _restartIdle() {
+    clearTimeout(this._idleTimer);
+    const s = Number(this._config.idle_return);
+    if (s > 0 && this._page !== "main") this._idleTimer = setTimeout(() => this._show("main"), s * 1000);
+  }
+
+  _bindSwipe(root) {
+    let start = null;
+    root.addEventListener("touchstart", (e) => {
+      // Dragging on a plot reads values, so it must not change the page
+      start = e.target.closest(".plot") ? null : e.touches[0];
+    }, { passive: true });
+    root.addEventListener("touchend", (e) => {
+      if (!start) return;
+      const dx = e.changedTouches[0].clientX - start.clientX, dy = e.changedTouches[0].clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      const pages = ["main", "air", "history"];
+      const next = pages[pages.indexOf(this._page) + (dx < 0 ? 1 : -1)];
+      if (next) this._show(next);
+    }, { passive: true });
+  }
+
+  _moreInfo(entityId) {
+    const ev = new Event("hass-more-info", { bubbles: true, composed: true });
+    ev.detail = { entityId };
+    this.dispatchEvent(ev);
+  }
+
+  /* ----- pressure-forecast-card ----- */
+
+  async _embedForecast() {
+    const weather = this._$("#weather"), forecast = this._$("#forecast");
+    const name = "pressure-forecast-card";
+    if (!customElements.get(name)) {
+      const warn = setTimeout(() => {
+        for (const box of [weather, forecast]) box.innerHTML = `<div class="msg">${TEXT[this._lang].nocard}</div>`;
+      }, 10000);
+      await customElements.whenDefined(name);
+      clearTimeout(warn);
+    }
+    if (!weather.isConnected && this.isConnected) return; // rebuilt in the meantime
+    const c = this._config, e = c.entities;
+    const base = {
+      type: `custom:${name}`, entity: e.pressure, altitude: c.altitude, language: this._lang, weather_icons: c.weather_icons,
+      temperature_entity: e.temperature, humidity_entity: e.humidity, toggle: false, ...(c.forecast || {}),
+    };
+    const add = (box, cfg) => {
+      const el = document.createElement(name);
+      el.style.cssText = "--ha-card-background:#000;--card-background-color:#000;--ha-card-border-width:0;--ha-card-box-shadow:none;" +
+        "--primary-text-color:#fff;--secondary-text-color:#b4b4b4;--ha-card-header-color:#b4b4b4";
+      el.setConfig(cfg);
+      box.innerHTML = "";
+      box.appendChild(el);
+      el.hass = this._hass;
+      this._embedded.push(el);
+    };
+    add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
+    add(forecast, { ...base, mode: "regular", regular_icons: true, name: "" });
+    // Tap on the weather image: go to the page with the forecast text
+    weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
+  }
+
+  /* ----- values ----- */
+
+  _state(key) { return this._hass.states[this._config.entities[key]]; }
+
+  _num(key) {
+    const s = this._state(key);
+    const v = s ? parseFloat(s.state) : NaN;
+    return isFinite(v) ? v : null;
+  }
+
+  _fmt(v, digits) {
+    // Round first so -0.04 becomes "0.0", not "-0.0"
+    const r = Number(v.toFixed(digits)) || 0;
+    return r.toLocaleString(this._lang, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
+      .replace("-", "−");
+  }
+
+  _unit(key) {
+    const s = this._state(key);
+    return (s && s.attributes.unit_of_measurement) || "";
+  }
+
+  _updateValues() {
+    this._$$("[data-v]").forEach((el) => {
+      const v = this._num(el.dataset.v);
+      el.textContent = v == null ? "–" : this._fmt(v, Number(el.dataset.d));
+      el.classList.toggle("na", v == null);
+    });
+    this._$$("[data-u]").forEach((el) => {
+      el.textContent = this._num(el.dataset.u) == null ? "" : this._unit(el.dataset.u);
+    });
+    const text = (key) => {
+      const s = this._state(key);
+      return !s || ["unknown", "unavailable", ""].includes(s.state) ? null : s.state;
+    };
+    this._$$("[data-text]").forEach((el) => { el.textContent = text(el.dataset.text) || "–"; });
+
+    // The arrow points where the wind blows to (NW wind -> arrow to SE)
+    const dir = text("wind_direction");
+    const i = dir ? COMPASS.indexOf(dir.trim().toUpperCase().replace(/O/g, "E")) : -1;
+    this._$("#dir").textContent = dir || "–";
+    this._$("#arrow").style.visibility = i < 0 ? "hidden" : "visible";
+    this._$("#arrow").style.transform = `rotate(${i * 22.5 + 180}deg)`;
+
+    const iaq = this._num("iaq");
+    this._$$(".dot").forEach((d) => { d.style.background = iaq == null ? "#777" : iaqColor(iaq); });
+    const marker = this._$("#marker");
+    marker.hidden = iaq == null;
+    if (iaq != null) marker.style.left = `${(Math.min(iaq, IAQ_MAX) / IAQ_MAX) * 100}%`;
+
+    // Newest change of any live outdoor value
+    const times = ["temperature", "humidity", "wind", "gust"]
+      .filter((k) => this._num(k) != null).map((k) => Date.parse(this._state(k).last_updated)).filter(isFinite);
+    let when = "–";
+    if (times.length) {
+      const d = new Date(Math.max(...times));
+      const today = d.toDateString() === new Date().toDateString();
+      when = (today ? "" : d.toLocaleDateString(this._lang, { day: "2-digit", month: "2-digit" }) + " ") +
+        d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    this._$("#updated").textContent = `${TEXT[this._lang].updated} ${when}`;
+    if (this._page === "history") this._$$(".chart[data-chart]").forEach((el) => this._chartHead(el));
+  }
+
+  _tick() {
+    const el = this._$("#clock");
+    if (!el) return;
+    const d = new Date();
+    el.textContent = d.toLocaleDateString(this._lang, { weekday: "short", day: "2-digit", month: "2-digit" }) + "  " +
+      d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  /* ----- history charts ----- */
+
+  async _fetchHistory() {
+    if (this._fetching || !this._hass) return;
+    if (this._data && Date.now() - this._data.end < 60000) return;
+    this._fetching = true;
+    const end = Date.now(), start = end - HOURS * 3600000;
+    const series = CHARTS.flatMap((c) => c.series);
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(),
+        entity_ids: series.map((s) => this._config.entities[s.key]),
+        minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      const data = { start, end };
+      for (const s of series) data[s.key] = this._bucket(res[this._config.entities[s.key]] || [], start, end, s.agg);
+      this._data = data;
+    } catch (e) {
+      console.warn("firehd8-weather-card: history fetch failed", e);
+      if (!this._data) this._data = { start, end: 0 }; // end 0: retry next time
+    } finally {
+      this._fetching = false;
+    }
+    this._drawCharts();
+  }
+
+  /** Reduce state changes to fixed buckets; null where the sensor had no value. */
+  _bucket(rows, start, end, agg) {
+    const step = (end - start) / BUCKETS;
+    const lists = Array.from({ length: BUCKETS }, () => []);
+    let carry = null;
+    for (const r of rows) {
+      const t = r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed);
+      const n = parseFloat(r.s != null ? r.s : r.state);
+      const v = isFinite(n) ? n : null;
+      const i = Math.floor((t - start) / step);
+      if (i < 0) carry = v;
+      else lists[Math.min(i, BUCKETS - 1)].push(v);
+    }
+    return lists.map((l) => {
+      if (!l.length) return carry; // HA stores changes only: value still valid
+      carry = l[l.length - 1];
+      const ok = l.filter((v) => v != null);
+      if (!ok.length) return null;
+      if (agg === "max") return Math.max(...ok);
+      if (agg === "last") return ok[ok.length - 1];
+      return ok.reduce((a, b) => a + b, 0) / ok.length;
+    });
+  }
+
+  _chartHead(el) {
+    const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
+    const i = el._pick;
+    let title = `${t[c.id]} · ${t.last24}`;
+    if (i != null && this._data) {
+      const at = new Date(this._data.start + ((i + 0.5) / BUCKETS) * (this._data.end - this._data.start));
+      title = at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    }
+    el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>` + c.series.map((s) => {
+      const v = i != null && this._data && this._data[s.key] ? this._data[s.key][i] : this._num(s.key);
+      const key = s.label ? `<b style="background:${s.color}"></b><small>${t[s.label]}</small> ` : "";
+      const unit = document.createElement("i");
+      unit.textContent = this._unit(s.key);
+      return `<span class="s">${key}${v == null ? "–" : this._fmt(v, c.digits)} <small>${unit.innerHTML}</small></span>`;
+    }).join("");
+  }
+
+  _drawCharts() {
+    if (this._page !== "history" || !this._builtLang) return;
+    this._$$(".chart[data-chart]").forEach((el) => {
+      this._chartHead(el);
+      this._drawPlot(el);
+    });
+  }
+
+  _drawPlot(el) {
+    const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
+    const plot = el.querySelector(".plot");
+    if (!this._data) { plot.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
+    const all = c.series.flatMap((s) => this._data[s.key] || []).filter((v) => v != null);
+    if (!all.length) { plot.innerHTML = `<div class="msg">${t.nodata}</div>`; return; }
+
+    const em = this._size || 10;
+    const W = plot.clientWidth, H = plot.clientHeight, L = 3.6 * em, B = 2.2 * em, T = 0.8 * em, R = 0.6 * em;
+    if (!W || !H) return;
+    let lo = c.zero ? 0 : Math.min(...all), hi = Math.max(...all);
+    if (hi - lo < c.minSpan) {
+      if (c.zero) hi = c.minSpan;
+      else { const m = (hi + lo) / 2; lo = m - c.minSpan / 2; hi = m + c.minSpan / 2; }
+    }
+    // Round axis: 2-4 steps of 1/2/5 x 10^n
+    const raw = (hi - lo) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+
+    const { start, end } = this._data;
+    const x = (i) => L + ((i + 0.5) / BUCKETS) * (W - L - R);
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const fs = 1.4 * em;
+    let svg = "";
+    for (let v = lo; v <= hi + step / 2; v += step) {
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#303030"/>` +
+        `<text x="${L - 0.6 * em}" y="${y(v) + fs * 0.35}" text-anchor="end">${this._fmt(v, step < 1 ? 1 : 0)}</text>`;
+    }
+    const tick = new Date(start);
+    tick.setMinutes(0, 0, 0);
+    for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
+      const tx = L + ((tick.getTime() - start) / (end - start)) * (W - L - R);
+      if (tx < L + 1.5 * em || tx > W - R - 1.5 * em) continue;
+      svg += `<text x="${tx}" y="${H - 0.3 * em}" text-anchor="middle">${String(tick.getHours()).padStart(2, "0")}:00</text>`;
+    }
+    for (const s of c.series) {
+      let d = "", pen = false;
+      (this._data[s.key] || []).forEach((v, i) => {
+        if (v == null) { pen = false; return; }
+        d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+        pen = true;
+      });
+      svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+    if (el._pick != null) {
+      const px = x(el._pick);
+      svg += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="#9c9c9c"/>`;
+      for (const s of c.series) {
+        const v = (this._data[s.key] || [])[el._pick];
+        if (v != null) svg += `<circle cx="${px}" cy="${y(v)}" r="5" fill="${s.color}" stroke="#000" stroke-width="2"/>`;
+      }
+    }
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="${fs}">${svg}</svg>`;
+    el._toIndex = (px) => Math.min(BUCKETS - 1, Math.max(0, Math.floor(((px - L) / (W - L - R)) * BUCKETS)));
+  }
+
+  /** Touch or hover a chart: crosshair, and the header shows the values at that time. */
+  _bindChart(el) {
+    const plot = el.querySelector(".plot");
+    const pick = (i) => { el._pick = i; this._chartHead(el); this._drawPlot(el); };
+    const move = (e) => {
+      if (el._toIndex && this._data) pick(el._toIndex(e.clientX - plot.getBoundingClientRect().left));
+    };
+    plot.addEventListener("pointerdown", move);
+    plot.addEventListener("pointermove", move);
+    // On touch the reading stays until the page is left or another spot is touched
+    plot.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") pick(null); });
+  }
+}
+
+customElements.define("firehd8-weather-card", FireHd8WeatherCard);
+
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: "firehd8-weather-card",
+  name: "Fire HD 8 Weather Card",
+  description: "Full-screen weather station display for a kiosk tablet (use in a panel view)",
+  preview: false,
+});
+
+console.info(`FIREHD8-WEATHER-CARD v${FHD8_VERSION}`);

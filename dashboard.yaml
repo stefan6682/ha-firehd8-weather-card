@@ -1,0 +1,45 @@
+# Fire HD 8 weather dashboard
+# Paste into: new dashboard -> Edit -> three dots -> Raw configuration editor
+
+# Read by the HACS plugin "kiosk-mode"; ignored if it is not installed.
+# To edit the dashboard later, open it with ?disable_km in the URL.
+kiosk_mode:
+  hide_header: true
+  hide_sidebar: true
+
+views:
+  - title: Wetter
+    path: wetter
+    icon: mdi:weather-partly-cloudy
+    type: panel
+    cards:
+      - type: custom:firehd8-weather-card
+        language: auto                          # auto, de or en
+        idle_return: 60                         # seconds until it returns to the main page (0 = never)
+        weather_icons: /local/weather_icons/    # image folder of the pressure-forecast-card
+        altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
+        entities:
+          # Outdoor
+          temperature: sensor.outdoor_wh1080_wetterstation_temperatur
+          temperature_min: sensor.outdoor_wh1080_wetterstation_temperatur_min_day
+          temperature_max: sensor.outdoor_wh1080_wetterstation_temperatur_max_day
+          humidity: sensor.outdoor_wh1080_wetterstation_luftfeuchtigkeit
+          rain: sensor.outdoor_wh1080_wetterstation_regen_pro_tag
+          dew_point: sensor.outdoor_wh1080_wetterstation_taupunkt
+          absolute_humidity: sensor.outdoor_wh1080_wetterstation_absolute_feuchte
+          # Wind
+          wind: sensor.outdoor_wh1080_wetterstation_windgeschwindigkeit
+          gust: sensor.outdoor_wh1080_wetterstation_windboen
+          wind_direction: sensor.outdoor_wh1080_wetterstation_windrichtung_text
+          beaufort: sensor.outdoor_wh1080_wetterstation_windstarke
+          beaufort_text: sensor.outdoor_wh1080_wetterstation_windstarke_text
+          # Indoor
+          indoor_temperature: sensor.buro_ts0201_temperature
+          indoor_humidity: sensor.buro_ts0201_humidity
+          indoor_absolute_humidity: sensor.outdoor_wh1080_wetterstation_innen_absolute_feuchte
+          iaq: sensor.outdoor_wh1080_wetterstation_innen_iaq
+          air_quality: sensor.outdoor_wh1080_wetterstation_innen_luftqualitat
+          co2: sensor.outdoor_wh1080_wetterstation_innen_co2_aquivalent
+          voc: sensor.outdoor_wh1080_wetterstation_innen_voc_aquivalent
+          # Weather image and forecast. Check this ID: it was derived from the other names.
+          pressure: sensor.outdoor_wh1080_wetterstation_luftdruck
