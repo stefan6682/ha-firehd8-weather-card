@@ -29,11 +29,49 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
 
 ## Requirements
 
-- [Pressure Forecast Card](../ha-pressure-forecast-card/README.md) with its weather images, for the
+- [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card) with its weather images, for the
   weather image and the forecast. Without it, the rest of the card still works.
+- Home Assistant 2024.10 or newer.
 - Optional: **kiosk-mode** from HACS, to hide the Home Assistant header and sidebar.
 
 ## Installation
+
+### HACS
+
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stefan6682&repository=ha-firehd8-dashboard&category=plugin)
+
+You need [HACS](https://hacs.xyz/docs/use/) in your Home Assistant. Both cards are custom repositories,
+so you won't find them in the HACS search until you add them.
+
+**1. Add the two repositories**
+
+Open **HACS → ⋮ (top right) → Custom repositories** and add each of these with type **Dashboard**:
+
+| Card | Repository |
+|---|---|
+| Fire HD 8 Weather Card | `https://github.com/stefan6682/ha-firehd8-dashboard` |
+| Pressure Forecast Card | `https://github.com/stefan6682/ha-pressure-forecast-card` |
+
+**2. Download the cards**
+
+Search HACS for **Fire HD 8 Weather Card**, open it and select **Download**. Do the same for
+**Pressure Forecast Card**. HACS adds the dashboard resources for you.
+
+**3. Copy the weather images**
+
+HACS doesn't install the images. Copy them to `/config/www/weather_icons/` as described in the
+[Pressure Forecast Card README](https://github.com/stefan6682/ha-pressure-forecast-card#weather-images).
+
+**4. Optional: kiosk mode**
+
+Search HACS for **kiosk-mode** and download it to hide the header and sidebar on the tablet.
+
+**5. Reload the browser** and continue with [Setup](#setup).
+
+HACS shows new versions as updates. If you installed the card manually before, delete its old
+`/local/firehd8-weather-card.js` resource, so it isn't loaded twice.
+
+### Manual
 
 1. Copy `firehd8-weather-card.js` to `/config/www/firehd8-weather-card.js`.
 2. **Settings → Dashboards → ⋮ → Resources → Add resource**
@@ -41,7 +79,7 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
    - Type: **JavaScript module**
 3. Reload the browser.
 
-After each update, raise the number after `?v=`. Otherwise the tablet may keep using the old version.
+After each manual update, raise the number after `?v=`. Otherwise the tablet may keep using the old version.
 
 ## Setup
 
@@ -128,7 +166,7 @@ Unless a full ID is given, defaults start with `sensor.outdoor_wh1080_wetterstat
 | Problem | What to check |
 |---|---|
 | "Custom element doesn't exist" | Is the resource added as a **JavaScript module**? Reload the browser |
-| "pressure-forecast-card not loaded" | Install the Pressure Forecast Card and add its resource |
+| "pressure-forecast-card not loaded" | Install the [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card). If you installed it manually, add its resource too |
 | "Entity not found" in place of the weather image | Select the right pressure sensor |
 | Weather image is missing or broken | Image folder; it must contain `sunny.png`, `rain.png` and so on |
 | Weather image is dimmed | The forecast card is still collecting pressure history (at least 1.5 h) |
@@ -145,8 +183,8 @@ Unless a full ID is given, defaults start with `sensor.outdoor_wh1080_wetterstat
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header).
 
-## Credits
+## License
 
-The weather images in the screenshots are from
-[VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
-by VClouds; see that page for their terms of use.
+The card's code is released under the [MIT License](LICENSE).
+The weather images shown in the screenshots belong to VClouds and are not covered by this license; see the
+[VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045) page for their terms.
