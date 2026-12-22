@@ -1,17 +1,18 @@
 /*
  * Fire HD 8 Weather Card for Home Assistant
  * -----------------------------------------
- * Full-screen, black kiosk display with three pages (weather, air, history).
+ * Full-screen, black kiosk display with four pages (weather, air, history, station)
+ * and optional extra pages with any other Home Assistant card.
  * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.2.1";
+const FHD8_VERSION = "1.5.0";
 
-const P = "sensor.outdoor_wh1080_wetterstation_";
+const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
   temperature: P + "temperatur",
-  temperature_min: P + "temperatur_min_day",
+  temperature_min: P + "temperatur_min_day", // helpers; without them the card calculates the values
   temperature_max: P + "temperatur_max_day",
   humidity: P + "luftfeuchtigkeit",
   rain: P + "regen_pro_tag",
@@ -30,6 +31,24 @@ const DEFAULT_ENTITIES = {
   indoor_temperature: "sensor.buro_ts0201_temperature",
   indoor_humidity: "sensor.buro_ts0201_humidity",
   pressure: P + "luftdruck", // only used by the pressure-forecast-card
+  uv_index: P + "uv_index",
+  illuminance: P + "helligkeit",
+  solar_radiation: P + "sonnenstrahlung",
+  rain_rate: P + "regen_pro_stunde",
+  rain_total: P + "regen_gesamt",
+  battery: P + "station_batteriespannung",
+  solar_storage: P + "station_solarspeicher",
+  signal: P + "empfang_signalstarke",
+  last_packet: P + "letztes_paket_vor",
+  reception_rate: P + "empfangsrate",
+  packets: P + "empfang_pakete_pro_stunde",
+  crc_errors: P + "empfang_pruffehler_pro_stunde",
+  receiver_battery: P + "esp_batteriespannung",
+};
+const DEFAULT_OPTIONS = {
+  language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+  battery_low: 2.4, // V; the WS90 runs on two AA cells
+  data_timeout: 10, // minutes; the WS90 sends every 8.8 s
 };
 
 const TEXT = {
@@ -41,6 +60,11 @@ const TEXT = {
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", loading: "Lade Verlauf…", nodata: "Keine Daten",
     nocard: "pressure-forecast-card nicht geladen",
+    station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
+    lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", total: "Regen gesamt",
+    battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
+    reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
+    warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
   },
   en: {
     main: "Weather", air: "Air", history: "History", updated: "Updated",
@@ -50,6 +74,11 @@ const TEXT = {
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", loading: "Loading history…", nodata: "No data",
     nocard: "pressure-forecast-card not loaded",
+    station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
+    lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", total: "Total rain",
+    battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
+    reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
+    warn_battery: "Battery low", warn_data: "No data for",
   },
 };
 
@@ -59,6 +88,10 @@ const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "
 // Same class limits as iaq_text() in the ESPHome firmware
 const iaqColor = (v) => (v <= 100 ? "#0aac23" : v <= 150 ? "#fbb315" : v <= 200 ? "#f18a59" : "#dc3c3d");
 const IAQ_MAX = 350;
+
+// WHO classes of the (rounded) UV index: 0-2, 3-5, 6-7, 8-10, 11+
+const UV_COLORS = ["#0aac23", "#fbb315", "#f18a59", "#dc3c3d", "#a65fd6"];
+const uvLevel = (v) => [3, 6, 8, 11].filter((min) => Math.round(v) >= min).length;
 
 const BLUE = "#338ced", ORANGE = "#e76624";
 const CHARTS = [
@@ -96,9 +129,11 @@ const TEMPLATE = `
       ${cell("rain", "rain", 1)}${cell("humidity", "humidity", 0)}${cell("absolute_humidity", "abs", 1)}${cell("dew_point", "dew", 1)}
     </div>
     <div class="row">
-      ${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}${cell("indoor_absolute_humidity", "in_abs", 1)}
+      ${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}
+      <div class="cell" data-more="uv_index"><div class="label" data-t="uv"></div>
+        <div class="value iaq"><span data-v="uv_index" data-d="0"></span><span class="quality"><b class="dot" id="uvdot"></b><span id="uvtext"></span></span></div></div>
       <div class="cell" data-goto="air"><div class="label" data-t="iaq"></div>
-        <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot"></b><span data-text="air_quality"></span></span></div></div>
+        <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot iaqdot"></b><span data-text="air_quality"></span></span></div></div>
     </div>
   </section>
 
@@ -106,7 +141,7 @@ const TEMPLATE = `
     <div class="airtop" data-more="iaq">
       <div class="label" data-t="iaq"></div>
       <div class="airline"><span class="airnum" data-v="iaq" data-d="0"></span>
-        <span class="airtext"><b class="dot"></b><span data-text="air_quality"></span></span></div>
+        <span class="airtext"><b class="dot iaqdot"></b><span data-text="air_quality"></span></span></div>
       <div class="scale"><div style="flex:100;background:#0aac23"></div><div style="flex:50;background:#fbb315"></div>
         <div style="flex:50;background:#f18a59"></div><div style="flex:150;background:#dc3c3d"></div><em id="marker"></em></div>
       <div class="ticks"><span style="left:0">0</span><span style="left:28.57%">100</span><span style="left:42.86%">150</span>
@@ -123,9 +158,15 @@ const TEMPLATE = `
     </div>
   </section>
 
+  <section data-page="station" hidden>
+    <div class="row">${cell("illuminance", "lux", 0)}${cell("solar_radiation", "solar", 0)}${cell("rain_rate", "rate", 1)}${cell("rain_total", "total", 1)}</div>
+    <div class="row">${cell("battery", "battery", 2)}${cell("solar_storage", "storage", 1)}${cell("signal", "signal", 0)}${cell("last_packet", "last", 0)}</div>
+    <div class="row">${cell("reception_rate", "reception", 0)}${cell("packets", "packets", 0)}${cell("crc_errors", "crc", 0)}${cell("receiver_battery", "esp", 2)}</div>
+  </section>
+
   <footer>
-    <span class="updated" id="updated"></span>
-    <nav><button data-goto="main" data-t="main"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button></nav>
+    <div class="status"><div class="warning" id="warning" data-goto="station" hidden></div><div class="updated" id="updated"></div></div>
+    <nav><button data-goto="main" data-t="main"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button><button data-goto="station" data-t="station"></button></nav>
     <span class="clock" id="clock"></span>
   </footer>
 </div>`;
@@ -159,6 +200,8 @@ const FHD8_STYLE = `<style>
   .row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; border-top: 1px solid #303030; }
   .row.two { grid-template-columns: 1fr 1fr; } .row.three { grid-template-columns: repeat(3, 1fr); }
   .cell { min-width: 0; text-align: center; }
+  [data-page="station"] .row:first-child { border-top: 0; }
+  [data-page="station"] .value { font-size: 4.6em; }
   .dir { display: flex; align-items: center; justify-content: center; }
   .dir svg { width: 1.05em; height: 1.05em; margin-left: .45em; fill: #6aabf1; }
   .iaq { display: flex; align-items: center; justify-content: center; }
@@ -187,11 +230,18 @@ const FHD8_STYLE = `<style>
   .plot text { fill: #b4b4b4; }
   .chart.forecast > pressure-forecast-card { font-size: 1.7em; flex: 1; min-height: 0; }
 
+  .area { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .holder { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: normal; }
+  .holder > * { display: block; }
+  .holder .msg { font-size: 20px; color: #b4b4b4; padding: 2em; text-align: center; }
+
   footer { height: 5.6em; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 1.6em; }
   .updated, .clock { font-size: 1.6em; color: #b4b4b4; } .clock { text-align: right; }
+  .warning { font-size: 1.6em; color: #ffb02e; margin-bottom: .35em; white-space: nowrap; }
   nav { display: flex; height: 100%; }
   button { font: inherit; font-size: 1.9em; color: #b4b4b4; background: none; border: 0; border-top: 2px solid transparent;
-    padding: 0 1.3em; height: 100%; min-width: 6em; cursor: pointer; }
+    padding: 0 1em; height: 100%; min-width: 5.6em; cursor: pointer; }
+  nav.many button { padding: 0 .6em; min-width: 4.4em; }
   button.active { color: #fff; border-top-color: ${BLUE}; }
 </style>`;
 
@@ -213,14 +263,19 @@ const FORECAST_STYLE = `
   .axis { flex: none; font-size: .82em; margin-top: .3em; padding-bottom: .2em; }
 `;
 
+// Theme of the embedded cards: black, like the rest of the display
+const EMBED_THEME = "--ha-card-background:#000;--card-background-color:#000;--ha-card-border-width:0;--ha-card-box-shadow:none;" +
+  "--primary-text-color:#fff;--secondary-text-color:#b4b4b4;--ha-card-header-color:#b4b4b4;";
+const EXTRA_WIDTH = 928; // px an extra card is laid out with before it is scaled to the page
+
 /* ---------- visual editor ---------- */
 
 // [English, German]; entity groups in the order of the form
 const FORM_GROUPS = [
   { title: ["Outdoor", "Außen"], icon: "mdi:thermometer", keys: {
     temperature: ["Temperature", "Temperatur"],
-    temperature_min: ["Minimum today", "Minimum heute"],
-    temperature_max: ["Maximum today", "Maximum heute"],
+    temperature_min: ["Minimum today (calculated if missing)", "Minimum heute (berechnet, falls nicht vorhanden)"],
+    temperature_max: ["Maximum today (calculated if missing)", "Maximum heute (berechnet, falls nicht vorhanden)"],
     humidity: ["Humidity", "Luftfeuchte"],
     rain: ["Rain today", "Regen heute"],
     dew_point: ["Dew point", "Taupunkt"],
@@ -233,6 +288,11 @@ const FORM_GROUPS = [
     beaufort: ["Wind force (Bft)", "Windstärke (Bft)"],
     beaufort_text: ["Wind force (text)", "Windstärke (Text)"],
   } },
+  { title: ["Sun and UV", "Sonne und UV"], icon: "mdi:white-balance-sunny", keys: {
+    uv_index: ["UV index", "UV-Index"],
+    illuminance: ["Brightness", "Helligkeit"],
+    solar_radiation: ["Solar radiation", "Sonnenstrahlung"],
+  } },
   { title: ["Indoor and air quality", "Innen und Luftqualität"], icon: "mdi:home-thermometer", keys: {
     indoor_temperature: ["Temperature", "Temperatur"],
     indoor_humidity: ["Humidity", "Luftfeuchte"],
@@ -242,6 +302,18 @@ const FORM_GROUPS = [
     co2: ["CO₂ equivalent", "CO₂-Äquivalent"],
     voc: ["VOC equivalent", "VOC-Äquivalent"],
   } },
+  { title: ["Station page", "Seite Station"], icon: "mdi:radio-tower", keys: {
+    rain_rate: ["Rain per hour", "Regen pro Stunde"],
+    rain_total: ["Total rain", "Regen gesamt"],
+    battery: ["Station battery", "Batterie der Station"],
+    solar_storage: ["Solar storage", "Solarspeicher"],
+    signal: ["Signal strength", "Signalstärke"],
+    last_packet: ["Time since last packet", "Letztes Paket vor"],
+    reception_rate: ["Reception rate", "Empfangsrate"],
+    packets: ["Packets per hour", "Pakete pro Stunde"],
+    crc_errors: ["Checksum errors per hour", "Prüffehler pro Stunde"],
+    receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
+  } },
 ];
 const FORM_LABELS = {
   language: ["Language", "Sprache"],
@@ -250,6 +322,8 @@ const FORM_LABELS = {
   weather_icons: ["Weather image folder", "Ordner der Wetterbilder"],
   altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
   image_fit: ["Image scaling", "Skalierung des Bildes"],
+  battery_low: ["Battery warning below (0 = off)", "Batteriewarnung unter (0 = aus)"],
+  data_timeout: ["Warning without data after (0 = off)", "Warnung ohne Daten nach (0 = aus)"],
   fog_humidity: ["Fog image from humidity of", "Nebelbild ab Luftfeuchte"],
 };
 for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
@@ -259,7 +333,7 @@ function buildConfigForm() {
   const l = ((ha && ha.hass && ha.hass.language) || navigator.language || "en").startsWith("de") ? 1 : 0;
   const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: "sensor" }] } } });
   const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
-  const number = (min, max, unit) => ({ number: { min, max, step: 1, mode: "box", unit_of_measurement: unit } });
+  const number = (min, max, unit, step = 1) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
   // A named "expandable" edits config[name]; several may share the name "entities"
   return {
     schema: [
@@ -270,6 +344,8 @@ function buildConfigForm() {
       ...FORM_GROUPS.map((g) => ({
         name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor),
       })),
+      { name: "", type: "expandable", title: l ? "Warnungen" : "Warnings", icon: "mdi:alert-outline", flatten: true,
+        schema: [{ name: "battery_low", selector: number(0, 5, "V", 0.1) }, { name: "data_timeout", selector: number(0, 1440, "min") }] },
       { name: "entities", type: "expandable", title: l ? "Wetterbild: Sensor" : "Weather image: sensor", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbild: Darstellung" : "Weather image: display", icon: "mdi:weather-partly-cloudy", flatten: true,
@@ -290,7 +366,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   static getStubConfig() {
     return {
-      language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+      ...DEFAULT_OPTIONS,
       entities: { ...DEFAULT_ENTITIES }, forecast: { fog_humidity: 95 },
     };
   }
@@ -300,16 +376,22 @@ class FireHd8WeatherCard extends HTMLElement {
   get preview() { return this._preview; }
 
   setConfig(config) {
+    const pages = (config && config.pages) || [];
+    if (!Array.isArray(pages) || pages.some((p) => !p || !p.card || !p.card.type)) {
+      throw new Error("pages: must be a list, and every page needs a card with a type");
+    }
     this._config = {
-      language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+      ...DEFAULT_OPTIONS,
       ...config,
       // Fields left empty in the editor fall back to the default sensor
       entities: { ...DEFAULT_ENTITIES, ...Object.fromEntries(Object.entries((config && config.entities) || {}).filter(([, id]) => id)) },
     };
     this._page = "main";
     this._data = null;
+    this._today = null;
     this._builtLang = null;
     this._embedded = [];
+    this._dropExtras();
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     if (this._hass) this.hass = this._hass;
   }
@@ -321,8 +403,12 @@ class FireHd8WeatherCard extends HTMLElement {
     this._hass = hass;
     if (!this._config) return;
     if (this._builtLang !== this._lang) this._build();
+    this._updateToday();
     this._updateValues();
     for (const el of this._embedded) el.hass = hass;
+    // Extra cards are only updated while visible, to keep slow tablets responsive
+    const extra = this._extras[this._page];
+    if (extra && extra.el) extra.el.hass = hass;
   }
 
   get _lang() {
@@ -365,6 +451,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this.style.height = `${h}px`;
     root.style.fontSize = `${size}px`;
     this._drawCharts();
+    this._fitExtra();
   }
 
   _$(sel) { return this.shadowRoot && this.shadowRoot.querySelector(sel); }
@@ -374,6 +461,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._builtLang = this._lang;
     const t = TEXT[this._lang];
     this.shadowRoot.innerHTML = FHD8_STYLE + TEMPLATE;
+    this._addExtraPages();
     this._$$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
     this._size = null;
 
@@ -382,9 +470,9 @@ class FireHd8WeatherCard extends HTMLElement {
       const go = e.target.closest("[data-goto]");
       const more = e.target.closest("[data-more]");
       if (go) this._show(go.dataset.goto);
-      else if (more) this._moreInfo(this._config.entities[more.dataset.more]);
+      else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
-    root.addEventListener("pointerdown", () => this._restartIdle());
+    root.addEventListener("pointerdown", () => this._restartIdle(), true);
     this._bindSwipe(root);
     this._$$(".chart[data-chart]").forEach((el) => this._bindChart(el));
 
@@ -402,6 +490,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("section").forEach((s) => { s.hidden = s.dataset.page !== page; });
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
     if (page === "history") { this._drawCharts(); this._fetchHistory(); }
+    if (this._extras[page]) this._showExtra(this._extras[page]);
     this._restartIdle();
   }
 
@@ -413,16 +502,18 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _bindSwipe(root) {
     let start = null;
+    // Dragging a control of an extra card must not change the page either
+    const control = (n) => n.matches && (n.matches("input, select, textarea, [role=slider]") || n.localName.includes("slider"));
     root.addEventListener("touchstart", (e) => {
       // Dragging on a plot reads values, so it must not change the page
-      start = e.target.closest(".plot") ? null : e.touches[0];
+      start = e.target.closest(".plot") || e.composedPath().some(control) ? null : e.touches[0];
     }, { passive: true });
     root.addEventListener("touchend", (e) => {
       if (!start) return;
       const dx = e.changedTouches[0].clientX - start.clientX, dy = e.changedTouches[0].clientY - start.clientY;
       start = null;
       if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      const pages = ["main", "air", "history"];
+      const pages = ["main", "air", "history", "station", ...Object.keys(this._extras)];
       const next = pages[pages.indexOf(this._page) + (dx < 0 ? 1 : -1)];
       if (next) this._show(next);
     }, { passive: true });
@@ -432,6 +523,82 @@ class FireHd8WeatherCard extends HTMLElement {
     const ev = new Event("hass-more-info", { bubbles: true, composed: true });
     ev.detail = { entityId };
     this.dispatchEvent(ev);
+  }
+
+  /* ----- extra pages (any card) ----- */
+
+  _dropExtras() {
+    for (const x of Object.values(this._extras || {})) x.observer.disconnect();
+    this._extras = {};
+  }
+
+  _addExtraPages() {
+    this._dropExtras();
+    const nav = this._$("nav"), footer = this._$("footer");
+    (this._config.pages || []).forEach((page, i) => {
+      const id = `extra${i}`;
+      const section = document.createElement("section");
+      section.dataset.page = id;
+      section.className = "extra";
+      section.innerHTML = `<div class="area"><div class="holder"></div></div>`;
+      footer.before(section);
+      const button = document.createElement("button");
+      button.dataset.goto = id;
+      button.textContent = page.title || `${i + 1}`;
+      nav.append(button);
+      const holder = section.querySelector(".holder");
+      holder.style.cssText = `width:${Number(page.width) || EXTRA_WIDTH}px;${EMBED_THEME}--divider-color:#444;--ha-card-border-radius:0;color-scheme:dark`;
+      const observer = new ResizeObserver(() => this._fitExtra());
+      observer.observe(holder);
+      this._extras[id] = { page, holder, observer, el: null };
+    });
+    nav.classList.toggle("many", nav.children.length > 4);
+  }
+
+  /** The card is created when its page is opened for the first time. */
+  async _showExtra(x) {
+    if (x.el) { x.el.hass = this._hass; this._fitExtra(); return; }
+    if (x.loading) return;
+    x.loading = true;
+    try {
+      const el = await this._createCard(x.page.card);
+      // HA asks for a new element, e.g. when the resource of a custom card was loaded late
+      el.addEventListener("ll-rebuild", (e) => {
+        e.stopPropagation();
+        x.el = null;
+        if (this._extras[this._page] === x) this._showExtra(x);
+      }, { once: true });
+      x.holder.replaceChildren(el);
+      el.hass = this._hass;
+      x.el = el;
+    } catch (e) {
+      const msg = document.createElement("div");
+      msg.className = "msg";
+      msg.textContent = `${x.page.card.type}: ${e.message || e}`;
+      x.holder.replaceChildren(msg);
+    } finally {
+      x.loading = false;
+    }
+    this._fitExtra();
+  }
+
+  async _createCard(config) {
+    if (window.loadCardHelpers) return (await window.loadCardHelpers()).createCardElement(config);
+    const name = config.type.replace(/^custom:/, ""); // outside Home Assistant (test page)
+    if (!customElements.get(name)) throw new Error("not loaded");
+    const el = document.createElement(name);
+    el.setConfig(config);
+    return el;
+  }
+
+  /** Scale the visible extra card so that all of it fits on the page, centred. */
+  _fitExtra() {
+    const x = this._extras[this._page];
+    if (!x) return;
+    const area = x.holder.parentElement, w = x.holder.offsetWidth, h = x.holder.offsetHeight;
+    if (!w || !h || !area.clientHeight) return;
+    const k = Math.min(area.clientWidth / w, area.clientHeight / h);
+    x.holder.style.transform = `translate(${(area.clientWidth - w * k) / 2}px, ${(area.clientHeight - h * k) / 2}px) scale(${k})`;
   }
 
   /* ----- pressure-forecast-card ----- */
@@ -454,8 +621,7 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     const add = (box, cfg) => {
       const el = document.createElement(name);
-      el.style.cssText = "--ha-card-background:#000;--card-background-color:#000;--ha-card-border-width:0;--ha-card-box-shadow:none;" +
-        "--primary-text-color:#fff;--secondary-text-color:#b4b4b4;--ha-card-header-color:#b4b4b4";
+      el.style.cssText = EMBED_THEME;
       el.setConfig(cfg);
       box.innerHTML = "";
       box.appendChild(el);
@@ -480,7 +646,72 @@ class FireHd8WeatherCard extends HTMLElement {
   _num(key) {
     const s = this._state(key);
     const v = s ? parseFloat(s.state) : NaN;
-    return isFinite(v) ? v : null;
+    if (isFinite(v)) return v;
+    if (this._calculated(key) && this._today) return this._today[key === "temperature_min" ? "min" : "max"];
+    return null;
+  }
+
+  /** Min/max helpers win; only if one is missing or has no value, use the temperature history. */
+  _calculated(key) {
+    if (key !== "temperature_min" && key !== "temperature_max") return false;
+    const s = this._state(key);
+    return !s || !isFinite(parseFloat(s.state));
+  }
+
+  _entityFor(key) { return this._config.entities[this._calculated(key) ? "temperature" : key]; }
+
+  /** Battery and reception problems of the station, shown in the footer. */
+  _updateWarning() {
+    const t = TEXT[this._lang], c = this._config, el = this._$("#warning");
+    let text = "";
+    const volts = this._num("battery");
+    if (volts != null && volts < Number(c.battery_low)) text = `${t.warn_battery} (${this._fmt(volts, 2)} ${this._unit("battery")})`;
+    const s = this._state("last_packet"), limit = Number(c.data_timeout);
+    if (s && limit > 0) {
+      // No number (no packet since the receiver started, or receiver offline): count from that change
+      const age = this._num("last_packet");
+      const min = age == null ? (Date.now() - Date.parse(s.last_changed || s.last_updated)) / 60000
+        : age * ({ min: 1, h: 60, d: 1440 }[this._unit("last_packet")] || 1 / 60);
+      if (min >= limit) text = `${t.warn_data} ${min < 120 ? `${Math.floor(min)} min` : `${Math.floor(min / 60)} h`}`;
+    }
+    el.hidden = !text;
+    el.textContent = text && `⚠ ${text}`;
+  }
+
+  /** Keep the min/max of today: recorder history since midnight plus the live value. */
+  _updateToday() {
+    if (!this._calculated("temperature_min") && !this._calculated("temperature_max")) return;
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    if (!this._today || this._today.midnight !== midnight) this._today = { midnight, min: null, max: null, fetched: 0 };
+    const today = this._today;
+    const s = this._state("temperature");
+    // After midnight an old reading may still be the current state: not a value of today
+    if (s && Date.parse(s.last_updated) >= midnight) this._addToday(today, parseFloat(s.state));
+    if (Date.now() - today.fetched < 10 * 60000) return;
+    today.fetched = Date.now();
+    this._fetchToday(today);
+  }
+
+  _addToday(today, v) {
+    if (!isFinite(v)) return;
+    today.min = today.min == null ? v : Math.min(today.min, v);
+    today.max = today.max == null ? v : Math.max(today.max, v);
+  }
+
+  async _fetchToday(today) {
+    const id = this._config.entities.temperature;
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(today.midnight).toISOString(), end_time: new Date().toISOString(),
+        entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      for (const r of res[id] || []) this._addToday(today, parseFloat(r.s != null ? r.s : r.state));
+    } catch (e) {
+      console.warn("firehd8-weather-card: min/max fetch failed", e);
+      return;
+    }
+    if (today === this._today) this._updateValues();
   }
 
   _fmt(v, digits) {
@@ -518,10 +749,15 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$("#arrow").style.transform = `rotate(${i * 22.5 + 180}deg)`;
 
     const iaq = this._num("iaq");
-    this._$$(".dot").forEach((d) => { d.style.background = iaq == null ? "#777" : iaqColor(iaq); });
+    this._$$(".iaqdot").forEach((d) => { d.style.background = iaq == null ? "#777" : iaqColor(iaq); });
     const marker = this._$("#marker");
     marker.hidden = iaq == null;
     if (iaq != null) marker.style.left = `${(Math.min(iaq, IAQ_MAX) / IAQ_MAX) * 100}%`;
+
+    const uv = this._num("uv_index");
+    this._$("#uvdot").style.background = uv == null ? "#777" : UV_COLORS[uvLevel(uv)];
+    this._$("#uvtext").textContent = uv == null ? "–" : TEXT[this._lang].uv_level[uvLevel(uv)];
+    this._updateWarning();
 
     // Newest change of any live outdoor value
     const times = ["temperature", "humidity", "wind", "gust"]
@@ -540,6 +776,9 @@ class FireHd8WeatherCard extends HTMLElement {
   _tick() {
     const el = this._$("#clock");
     if (!el) return;
+    // New day without new sensor data: do not keep showing the values of yesterday
+    if (this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) { this._updateToday(); this._updateValues(); }
+    if (this._hass) this._updateWarning();
     const d = new Date();
     el.textContent = d.toLocaleDateString(this._lang, { weekday: "short", day: "2-digit", month: "2-digit" }) + "  " +
       d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });

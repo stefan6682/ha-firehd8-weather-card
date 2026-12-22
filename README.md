@@ -1,13 +1,13 @@
 # Fire HD 8 Weather Card
 
 A full-screen Home Assistant card that turns a Fire HD 8 (or any other tablet) into a weather
-station display. Black background, large values, three pages, no scrolling.
+station display. Black background, large values, four pages, no scrolling.
 
 ![Weather page](images/weather.jpg)
 
-| Air | History |
-|---|---|
-| ![Air page](images/air.jpg) | ![History page](images/history.jpg) |
+| Air | History | Station |
+|---|---|---|
+| ![Air page](images/air.jpg) | ![History page](images/history.jpg) | ![Station page](images/station.jpg) |
 
 *Screenshots with sample data.*
 
@@ -15,14 +15,17 @@ station display. Black background, large values, three pages, no scrolling.
 
 | Page | Shows |
 |---|---|
-| **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor climate, air quality |
+| **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
 | **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve |
+| **Station** | Brightness, solar radiation, rain per hour and in total, batteries, solar storage and reception of the station |
 
+- You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
 - The card returns to the main page after 60 s without a touch (adjustable).
 - Tap a value to open its Home Assistant history. Tap the weather image to open the History page.
 - Touch a chart to read the values at that time.
+- A warning appears at the bottom left if the station battery is low or no data arrives. Tap it to open the Station page.
 - "Updated" is the last time an outdoor temperature, humidity or wind value changed.
 
 The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to other screen sizes.
@@ -95,6 +98,9 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 | (top) | Language, time until the card returns to the main page |
 | Outdoor | Temperature, min, max, humidity, rain, dew point, absolute humidity |
 | Wind | Speed, gusts, direction, wind force as number and text |
+| Sun and UV | UV index, brightness, solar radiation |
+| Station page | Rain per hour and in total, batteries, solar storage, reception |
+| Warnings | Battery voltage and time without data that trigger the warning |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
@@ -129,20 +135,48 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `weather_icons` | `/local/weather_icons/` | Folder with the weather images |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
+| `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
+| `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
+| `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | see below | Sensors |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
 
+### Extra pages
+
+Each entry in `pages` adds a button and a page with one Home Assistant card, built-in or custom:
+
+```yaml
+pages:
+  - title: Solar
+    card:
+      type: custom:balcony-solar-card-overengineered
+      widescreen: true
+      compact_header: true
+      # ...the other settings of that card
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `title` | number | Text on the button; keep it short |
+| `card` | required | The configuration of the card, as in any dashboard |
+| `width` | `928` | Width in px the card is laid out with. The card is then scaled to fit the page. A smaller width makes a narrow card larger |
+
+- The card is always shown completely. A very tall card therefore becomes small.
+- For several cards on one page, use a `vertical-stack`, `horizontal-stack` or `grid` card.
+- Custom cards must be installed in Home Assistant.
+- Swiping works on these pages too, except when you start on a slider or an input field.
+
 ### Sensors
 
-A sensor that is left out or cleared uses the default. A sensor without a value shows "–".
-Unless a full ID is given, defaults start with `sensor.outdoor_wh1080_wetterstation_`.
+The defaults match an Ecowitt WS90 received with ESPHome. A sensor that is left out or cleared uses the default. A sensor without a value shows "–".
+Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstation_`.
 
 | Key | Default |
 |---|---|
 | `temperature` | `…temperatur` |
-| `temperature_min` | `…temperatur_min_day` |
-| `temperature_max` | `…temperatur_max_day` |
+| `temperature_min` | `…temperatur_min_day` (helper; if missing, calculated from today's temperature history) |
+| `temperature_max` | `…temperatur_max_day` (helper; if missing, calculated from today's temperature history) |
 | `humidity` | `…luftfeuchtigkeit` |
 | `rain` | `…regen_pro_tag` |
 | `dew_point` | `…taupunkt` |
@@ -160,6 +194,19 @@ Unless a full ID is given, defaults start with `sensor.outdoor_wh1080_wetterstat
 | `co2` | `…innen_co2_aquivalent` |
 | `voc` | `…innen_voc_aquivalent` |
 | `pressure` | `…luftdruck` |
+| `uv_index` | `…uv_index` |
+| `illuminance` | `…helligkeit` |
+| `solar_radiation` | `…sonnenstrahlung` |
+| `rain_rate` | `…regen_pro_stunde` |
+| `rain_total` | `…regen_gesamt` |
+| `battery` | `…station_batteriespannung` |
+| `solar_storage` | `…station_solarspeicher` |
+| `signal` | `…empfang_signalstarke` |
+| `last_packet` | `…letztes_paket_vor` (unit s, min, h or d) |
+| `reception_rate` | `…empfangsrate` |
+| `packets` | `…empfang_pakete_pro_stunde` |
+| `crc_errors` | `…empfang_pruffehler_pro_stunde` |
+| `receiver_battery` | `…esp_batteriespannung` |
 
 ## Troubleshooting
 
@@ -181,7 +228,12 @@ Unless a full ID is given, defaults start with `sensor.outdoor_wh1080_wetterstat
 `/weather_icons/`, and open `/ha-firehd8-dashboard/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?lang=en`, `?header` (with a Home Assistant header).
+`?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?extra` (extra page with a demo card).
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 
 ## License
 

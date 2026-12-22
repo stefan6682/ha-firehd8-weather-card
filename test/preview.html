@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -22,18 +22,24 @@
 <script type="module">
   const q = new URLSearchParams(location.search), mode = q.get("case");
   if (q.has("header")) document.body.insertAdjacentHTML("beforeend", '<div id="header"></div>');
-  const P = "sensor.outdoor_wh1080_wetterstation_";
+  const P = "sensor.outdoor_ws90_wetterstation_";
   const normal = {
-    temperatur: [0.3, "°C"], temperatur_min_day: [-0.8, "°C"], temperatur_max_day: [0.3, "°C"], luftfeuchtigkeit: [92, "%"],
+    temperatur: [0.3, "°C"], luftfeuchtigkeit: [92, "%"],
     regen_pro_tag: [0, "mm"], taupunkt: [0.2, "°C"], absolute_feuchte: [4.9, "g/m³"], windgeschwindigkeit: [2.4, "km/h"],
     windboen: [3.7, "km/h"], windrichtung_text: ["NW"], windstarke: [1, "Bft"], windstarke_text: ["Leiser Zug"], innen_iaq: [42, "IAQ"], innen_luftqualitat: ["Ausgezeichnet"],
     innen_co2_aquivalent: [612, "ppm"], innen_voc_aquivalent: [0.58, "ppm"], innen_absolute_feuchte: [9.01, "g/m³"], luftdruck: [1018.4, "hPa"],
+    uv_index: [1.2], helligkeit: [18450, "lx"], sonnenstrahlung: [145.6, "W/m²"], regen_pro_stunde: [0, "mm"], regen_gesamt: [412.6, "mm"],
+    station_batteriespannung: [3.08, "V"], station_solarspeicher: [4.9, "V"], empfang_signalstarke: [-71, "dBm"], letztes_paket_vor: [6, "s"],
+    empfangsrate: [97, "%"], empfang_pakete_pro_stunde: [397, "Pakete/h"], empfang_pruffehler_pro_stunde: [3, "Fehler/h"], esp_batteriespannung: [4.25, "V"],
   };
   const extreme = {
     temperatur: [-18.8, "°C"], temperatur_min_day: [-21.4, "°C"], temperatur_max_day: [-10.6, "°C"], luftfeuchtigkeit: [100, "%"],
     regen_pro_tag: [128.6, "mm"], taupunkt: [-18.8, "°C"], absolute_feuchte: [18.88, "g/m³"], windgeschwindigkeit: [108.8, "km/h"],
     windboen: [148.8, "km/h"], windrichtung_text: ["WNW"], windstarke: [11, "Bft"], windstarke_text: ["Orkanartiger Sturm"], innen_iaq: [288, "IAQ"], innen_luftqualitat: ["Sehr stark belastet"],
     innen_co2_aquivalent: [12400, "ppm"], innen_voc_aquivalent: [18.88, "ppm"], innen_absolute_feuchte: [18.88, "g/m³"], luftdruck: [978.2, "hPa"],
+    uv_index: [11.4], helligkeit: [128800, "lx"], sonnenstrahlung: [1288.8, "W/m²"], regen_pro_stunde: [88.8, "mm"], regen_gesamt: [8888.8, "mm"],
+    station_batteriespannung: [2.28, "V"], station_solarspeicher: [0.8, "V"], empfang_signalstarke: [-128, "dBm"], letztes_paket_vor: [300, "s"],
+    empfangsrate: [100, "%"], empfang_pakete_pro_stunde: [409, "Pakete/h"], empfang_pruffehler_pro_stunde: [388, "Fehler/h"], esp_batteriespannung: [4.25, "V"],
   };
   const now = Date.now(), states = {};
   const put = (id, v, u) => (states[id] = { entity_id: id, state: String(v), last_updated: new Date(now - 20000).toISOString(),
@@ -44,7 +50,7 @@
   put("sun.sun", "above_horizon");
 
   // 24 h mock history ending at the current value; a 1 h sensor gap 8 h ago
-  const callWS = async ({ entity_ids }) => Object.fromEntries(entity_ids.map((id) => {
+  const callWS = async ({ entity_ids, start_time }) => Object.fromEntries(entity_ids.map((id) => {
     const cur = parseFloat(states[id].state), rows = [];
     for (let m = 1440; m >= 0; m -= 4) {
       let v = cur;
@@ -54,13 +60,21 @@
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
       rows.push({ s: m > 480 && m < 540 && !id.endsWith("luftdruck") ? "unavailable" : v.toFixed(1), lu: (now - m * 60000) / 1000 });
     }
-    return [id, rows];
+    return [id, rows.filter((r) => r.lu * 1000 >= Date.parse(start_time))];
   }));
   const card = document.createElement("firehd8-weather-card");
-  card.setConfig({ weather_icons: "/weather_icons/" });
+  // Normal case has no min/max helpers (calculated); extreme has them
+  // Demo card for the extra page; its content is larger than the page on purpose
+  customElements.define("demo-card", class extends HTMLElement {
+    setConfig(c) { this.innerHTML = `<ha-card style="display:block;height:${c.height}px;outline:2px solid #888;outline-offset:-2px"><input type="range"> <span></span></ha-card>`; }
+    set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
+  });
+  const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", card: { type: "custom:demo-card", height: 700 } }] : [];
+  card.setConfig({ weather_icons: "/weather_icons/", pages });
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS };
+  if (q.get("page")) card._show(q.get("page"));
   window.card = card;
 </script>
 </body>

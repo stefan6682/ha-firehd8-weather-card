@@ -18,28 +18,54 @@ views:
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
         weather_icons: /local/weather_icons/    # image folder of the pressure-forecast-card
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
+        battery_low: 2.4                        # warning below this station battery voltage (0 = off)
+        data_timeout: 10                        # warning after this many minutes without data (0 = off)
+        # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
+        # pages:
+        #   - title: Solar
+        #     card:
+        #       type: custom:balcony-solar-card-overengineered
+        #       widescreen: true
+        #       compact_header: true
+        #       # ...followed by the settings of your existing solar card
         entities:
           # Outdoor
-          temperature: sensor.outdoor_wh1080_wetterstation_temperatur
-          temperature_min: sensor.outdoor_wh1080_wetterstation_temperatur_min_day
-          temperature_max: sensor.outdoor_wh1080_wetterstation_temperatur_max_day
-          humidity: sensor.outdoor_wh1080_wetterstation_luftfeuchtigkeit
-          rain: sensor.outdoor_wh1080_wetterstation_regen_pro_tag
-          dew_point: sensor.outdoor_wh1080_wetterstation_taupunkt
-          absolute_humidity: sensor.outdoor_wh1080_wetterstation_absolute_feuchte
+          temperature: sensor.outdoor_ws90_wetterstation_temperatur
+          # Your min/max helpers; if one is missing, the card calculates the value from today's history
+          temperature_min: sensor.outdoor_ws90_wetterstation_temperatur_min_day
+          temperature_max: sensor.outdoor_ws90_wetterstation_temperatur_max_day
+          humidity: sensor.outdoor_ws90_wetterstation_luftfeuchtigkeit
+          rain: sensor.outdoor_ws90_wetterstation_regen_pro_tag
+          dew_point: sensor.outdoor_ws90_wetterstation_taupunkt
+          absolute_humidity: sensor.outdoor_ws90_wetterstation_absolute_feuchte
           # Wind
-          wind: sensor.outdoor_wh1080_wetterstation_windgeschwindigkeit
-          gust: sensor.outdoor_wh1080_wetterstation_windboen
-          wind_direction: sensor.outdoor_wh1080_wetterstation_windrichtung_text
-          beaufort: sensor.outdoor_wh1080_wetterstation_windstarke
-          beaufort_text: sensor.outdoor_wh1080_wetterstation_windstarke_text
+          wind: sensor.outdoor_ws90_wetterstation_windgeschwindigkeit
+          gust: sensor.outdoor_ws90_wetterstation_windboen
+          wind_direction: sensor.outdoor_ws90_wetterstation_windrichtung_text
+          beaufort: sensor.outdoor_ws90_wetterstation_windstarke
+          beaufort_text: sensor.outdoor_ws90_wetterstation_windstarke_text
+          # Sun
+          uv_index: sensor.outdoor_ws90_wetterstation_uv_index
+          illuminance: sensor.outdoor_ws90_wetterstation_helligkeit
+          solar_radiation: sensor.outdoor_ws90_wetterstation_sonnenstrahlung
+          # Station page
+          rain_rate: sensor.outdoor_ws90_wetterstation_regen_pro_stunde
+          rain_total: sensor.outdoor_ws90_wetterstation_regen_gesamt
+          battery: sensor.outdoor_ws90_wetterstation_station_batteriespannung
+          solar_storage: sensor.outdoor_ws90_wetterstation_station_solarspeicher
+          signal: sensor.outdoor_ws90_wetterstation_empfang_signalstarke
+          last_packet: sensor.outdoor_ws90_wetterstation_letztes_paket_vor
+          reception_rate: sensor.outdoor_ws90_wetterstation_empfangsrate
+          packets: sensor.outdoor_ws90_wetterstation_empfang_pakete_pro_stunde
+          crc_errors: sensor.outdoor_ws90_wetterstation_empfang_pruffehler_pro_stunde
+          receiver_battery: sensor.outdoor_ws90_wetterstation_esp_batteriespannung
           # Indoor
           indoor_temperature: sensor.buro_ts0201_temperature
           indoor_humidity: sensor.buro_ts0201_humidity
-          indoor_absolute_humidity: sensor.outdoor_wh1080_wetterstation_innen_absolute_feuchte
-          iaq: sensor.outdoor_wh1080_wetterstation_innen_iaq
-          air_quality: sensor.outdoor_wh1080_wetterstation_innen_luftqualitat
-          co2: sensor.outdoor_wh1080_wetterstation_innen_co2_aquivalent
-          voc: sensor.outdoor_wh1080_wetterstation_innen_voc_aquivalent
-          # Weather image and forecast. Check this ID: it was derived from the other names.
-          pressure: sensor.outdoor_wh1080_wetterstation_luftdruck
+          indoor_absolute_humidity: sensor.outdoor_ws90_wetterstation_innen_absolute_feuchte
+          iaq: sensor.outdoor_ws90_wetterstation_innen_iaq
+          air_quality: sensor.outdoor_ws90_wetterstation_innen_luftqualitat
+          co2: sensor.outdoor_ws90_wetterstation_innen_co2_aquivalent
+          voc: sensor.outdoor_ws90_wetterstation_innen_voc_aquivalent
+          # Weather image and forecast (sea-level pressure, not "luftdruck_absolut")
+          pressure: sensor.outdoor_ws90_wetterstation_luftdruck

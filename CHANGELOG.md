@@ -1,0 +1,65 @@
+# Changelog
+
+Changes to the Fire HD 8 Weather Card, newest first.
+
+Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
+shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
+
+## 1.5.0 (2026-12-22)
+
+### Added
+- Extra pages: the `pages` option shows any other Home Assistant card on a page of its own, scaled to fit.
+
+## 1.4.0 (2026-12-22)
+
+### Added
+- Station page: brightness, solar radiation, rain per hour and in total, batteries, solar storage, signal
+  strength and reception.
+- UV index on the main page, with a coloured dot and text.
+- Warning at the bottom left when the station battery is low or no data arrives. The limits are set with
+  `battery_low` (2.4 V) and `data_timeout` (10 minutes).
+- The new sensors and both warning limits in the visual editor.
+
+### Changed
+- Today's minimum and maximum temperature come from the Home Assistant helpers again. The card calculates a
+  value only if its helper is missing or has no value.
+- The UV index replaces the indoor absolute humidity on the main page. It is still on the Air page.
+
+## 1.3.0 (2026-12-22)
+
+### Changed
+- The default sensors are now those of an Ecowitt WS90 (`sensor.outdoor_ws90_wetterstation_…`) instead of the
+  WH1080. **To keep using a WH1080, enter its sensors in the card.**
+
+### Added
+- Today's minimum and maximum temperature are calculated from the temperature history if no sensor is set.
+
+## 1.2.1 (2026-12-19)
+
+### Fixed
+- The forecast on the History page now fills its quarter of the screen and scales with the display.
+
+## 1.2.0 (2026-12-19)
+
+### Added
+- Visual editor for all settings and sensors, in German and English.
+- README with pictures, `hacs.json` for HACS and the MIT license.
+
+## 1.1.0 (2026-12-19)
+
+### Added
+- Wind force (Bft) as number and text, next to the wind direction.
+
+## 1.0.1 (2026-12-19)
+
+### Fixed
+- Values and labels are centred in their fields instead of sitting too far left.
+
+## 1.0.0 (2026-12-19)
+
+First version.
+
+- Full-screen display with the pages Weather, Air and History, made for a Fire HD 8 in kiosk mode.
+- Weather image and forecast from the Pressure Forecast Card.
+- 24-hour charts for temperature, wind and rain; touch them to read the values.
+- Returns to the main page after 60 seconds without a touch.
