@@ -210,7 +210,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
-| `height` | – | Fixed height in px. By default the card fills the screen, a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
+| `height` | – | Fixed height in px. By default the card fills the screen in a panel view. In other views its height follows from its width (8:5), and a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
 | `forecast` | – | Settings of the forecast from the air pressure, see [Forecast from the air pressure](#forecast-from-the-air-pressure) |
 

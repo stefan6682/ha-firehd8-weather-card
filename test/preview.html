@@ -226,9 +226,11 @@
   if (q.get("theme") === "ha") {
     setHaTheme(q.get("hatheme") || "dark");
     document.body.style.cssText = "background: var(--lovelace-background); min-height: 100vh";
-    // Like a panel view of Home Assistant; ?grid : like another view
     if (q.has("grid")) document.body.style.padding = "8px";
-    else for (const [name, own, restore] of [["border-radius", "0", "12px"], ["border-width", "0", "1px"], ["box-shadow", "none", "none"]]) {
+  }
+  // Like a panel view of Home Assistant; ?grid : like another view
+  if (!q.has("grid") && (q.get("theme") === "ha" || !q.has("w"))) {
+    for (const [name, own, restore] of [["border-radius", "0", "12px"], ["border-width", "0", "1px"], ["box-shadow", "none", "none"]]) {
       document.body.style.setProperty(`--restore-card-${name}`, restore); card.style.setProperty(`--ha-card-${name}`, own);
     }
   }

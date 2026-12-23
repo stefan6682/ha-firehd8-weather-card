@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.25.1 (2026-12-23)
+
+### Fixed
+- In a sections view (and every other view except a panel view) a wide card no longer stretches to the bottom of the window.
+  Its height now follows from its width. A panel view is filled as before.
+
 ## 1.25.0 (2026-12-23)
 
 ### Changed

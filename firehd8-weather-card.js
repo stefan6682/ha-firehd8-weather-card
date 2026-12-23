@@ -7,7 +7,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.25.0";
+const FHD8_VERSION = "1.25.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1398,7 +1398,9 @@ class FireHd8WeatherCard extends HTMLElement {
       h = Math.round((!this._preview && h) || Math.max(need * size + edge, panel && !this._preview ? screen : 0));
       size = Math.min(size, (h - edge) / need);
     } else {
-      h = this._preview ? Math.round(w * 0.625) : h || screen;
+      // A panel view is filled. In other views the card has its own shape (8:5), but is not higher than the window
+      const own = Math.round((w - edge) * 0.625 + edge), most = top < window.innerHeight / 4 ? screen : window.innerHeight;
+      h = this._preview ? own : h || (panel ? screen : Math.min(own, most));
       size = Math.min((w - edge) / 96, (h - edge) / 60);
     }
     if (h === this._h && size === this._size && gap === this._gap && narrow === this._narrow) return;
