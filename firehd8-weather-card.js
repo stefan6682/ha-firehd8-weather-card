@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.18.1";
+const FHD8_VERSION = "1.18.2";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -716,13 +716,13 @@ function buildConfigForm() {
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
       { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
-      { name: "", type: "expandable", title: l ? "Wetterbild: Darstellung" : "Weather image: display", icon: "mdi:weather-partly-cloudy", flatten: true,
+      { name: "", type: "expandable", title: l ? "Wetterbilder und Höhe" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
           { name: "weather_icons", selector: { text: {} } },
           { name: "altitude", selector: number(0, 5000, "m") },
           { name: "image_fit", selector: options([["contain", "Whole image", "Ganzes Bild"], ["width", "Fill width (may crop)", "Volle Breite (evtl. beschnitten)"]]) },
         ] },
-      { name: "forecast", type: "expandable", title: l ? "Wetterbild: Nebel" : "Weather image: fog", icon: "mdi:weather-fog",
+      { name: "forecast", type: "expandable", title: l ? "Nebelerkennung" : "Fog detection", icon: "mdi:weather-fog",
         schema: [{ name: "fog_humidity", selector: number(80, 100, "%") }] },
       { name: "", type: "expandable", title: l ? "Warnungen" : "Warnings", icon: "mdi:alert-outline", flatten: true,
         schema: [{ name: "battery_low", selector: number(0, 5, "V", 0.1) }, { name: "data_timeout", selector: number(0, 1440, "min") }] },

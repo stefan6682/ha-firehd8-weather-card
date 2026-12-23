@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.18.2 (2026-12-23)
+
+### Changed
+- Visual editor: "Weather image: display" is now called "Weather images and altitude", and "Weather image: fog" is "Fog detection".
+
 ## 1.18.1 (2026-12-23)
 
 ### Changed

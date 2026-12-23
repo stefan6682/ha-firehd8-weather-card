@@ -125,8 +125,8 @@ The editor has three tabs. The version number of the card that is loaded is show
 |---|---|
 | Forecast page: weather entity | Weather entity for the Forecast page and the animated background |
 | Pressure for the forecast | Pressure sensor for the weather image and the forecast text |
-| Weather image: display | Image folder, sensor altitude, image scaling |
-| Weather image: fog | Humidity from which the fog image is shown |
+| Weather images and altitude | Image folder, sensor altitude, image scaling |
+| Fog detection | Humidity from which the fog image is shown |
 | Warnings | Battery voltage and time without data that trigger the warning |
 
 The form is in German or English, depending on your Home Assistant language.
