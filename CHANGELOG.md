@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.18.1 (2026-12-23)
+
+### Changed
+- Visual editor: the section "Weather image: sensor" is now called "Pressure for the forecast".
+
 ## 1.18.0 (2026-12-23)
 
 ### Changed

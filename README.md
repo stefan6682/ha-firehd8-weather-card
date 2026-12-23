@@ -95,7 +95,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 2. Add a view and set its type to **Panel (single card)**, so the card fills the screen.
 3. Add a card, search for **Fire HD 8 Weather Card** and select it.
 4. Open the **Sensors** tab and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
-5. The pressure sensor for the weather image is on the **Forecast & warnings** tab.
+5. On the **Forecast & warnings** tab, open **Pressure for the forecast** and pick your pressure sensor.
 
 The editor has three tabs. The version number of the card that is loaded is shown at the bottom.
 
@@ -124,7 +124,7 @@ The editor has three tabs. The version number of the card that is loaded is show
 | Section | Settings |
 |---|---|
 | Forecast page: weather entity | Weather entity for the Forecast page and the animated background |
-| Weather image: sensor | Pressure sensor |
+| Pressure for the forecast | Pressure sensor for the weather image and the forecast text |
 | Weather image: display | Image folder, sensor altitude, image scaling |
 | Weather image: fog | Humidity from which the fog image is shown |
 | Warnings | Battery voltage and time without data that trigger the warning |

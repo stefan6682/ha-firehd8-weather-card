@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.18.0";
+const FHD8_VERSION = "1.18.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -714,7 +714,7 @@ function buildConfigForm() {
     { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather).map(group) },
     { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
-      { name: "entities", type: "expandable", title: l ? "Wetterbild: Sensor" : "Weather image: sensor", icon: "mdi:gauge",
+      { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbild: Darstellung" : "Weather image: display", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
