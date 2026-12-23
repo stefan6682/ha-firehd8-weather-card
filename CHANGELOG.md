@@ -5,6 +5,18 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.10.1 (2026-12-23)
+
+### Added
+- A switch for each condition of the animated background: `background_sunny`, `background_raindrops`, `background_rain`,
+  `background_snow`, `background_thunderstorm`, `background_fog` and `background_wind`. All are on by default.
+- `label_icons`: a small symbol beside each label on the Weather, Air and Station pages. Off by default.
+- Own section for the animated background in the visual editor.
+
+### Changed
+- Rain now looks like drops on a window pane, some of them running down. Behind it the rain falls, slanted by the
+  wind; if the sensor is only wet, there are just a few drops on the window.
+
 ## 1.9.0 (2026-12-23)
 
 ### Changed

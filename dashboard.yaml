@@ -30,7 +30,15 @@ views:
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         night_mode: false                       # dimmed and warm after sunset
+        label_icons: false                      # small symbol beside each label
         animated_background: false              # sun, rain, snow, thunderstorm, fog and storm behind the Weather page
+        background_sunny: true                  # one switch for each condition of the animated background
+        background_raindrops: true              # rain sensor wet, but no measurable rain
+        background_rain: true
+        background_snow: true
+        background_thunderstorm: true
+        background_fog: true
+        background_wind: true
         background_effect: auto                 # to try it out: sunny, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:

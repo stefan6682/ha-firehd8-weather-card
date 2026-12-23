@@ -103,7 +103,8 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 | Station page | Rain per hour and in total, batteries, solar storage, reception |
 | Warnings | Battery voltage and time without data that trigger the warning |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
-| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and animated background |
+| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
+| Animated background | Main switch, one switch for each weather condition, and an effect to try out |
 | Animated background: sensors | Rain sensor and weather entity |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
@@ -140,7 +141,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
-| Graphics | see below | Ten switches, see [Graphics](#graphics) |
+| Graphics | see below | Eleven switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | see below | Sensors |
@@ -161,7 +162,12 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours after sunset |
+| `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages |
 | `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
+
+![Weather page with symbols beside the labels](images/icons.jpg)
+
+*Symbols beside the labels.*
 
 ![Night mode with all graphics switched on](images/night.jpg)
 
@@ -174,20 +180,22 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 
 ### Animated background
 
-![Weather page with rain and lightning in the background](images/background.jpg)
+![Weather page with raindrops on the window in the background](images/background.jpg)
 
 Switch it on with `animated_background: true`. It follows the weather at your station:
 
-| Effect | Shown when |
-|---|---|
-| Sunshine | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
-| A few raindrops | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
-| Rain | The rain sensor is wet and the counter has risen. Denser from about 4 mm/h; slanted by wind speed and direction |
-| Snow | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow |
-| Thunderstorm | The weather entity reports lightning. Without a weather entity: it rains and the forecast image shows a thunderstorm |
-| Fog | Dry, and the humidity is at least `fog_humidity` (95 %), or the weather entity reports fog |
-| Storm | Wind force 6 or more |
+| Effect | Switch | Shown when |
+|---|---|---|
+| Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
+| A few raindrops on the window | `background_raindrops` | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
+| Falling rain and drops running down the window | `background_rain` | The rain sensor is wet and the counter has risen. More of both from about 4 mm/h; the falling rain is slanted by the wind |
+| Snow | `background_snow` | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow. Slanted by the wind |
+| Thunderstorm | `background_thunderstorm` | The weather entity reports lightning. Without a weather entity: it rains and the forecast image shows a thunderstorm |
+| Fog | `background_fog` | Dry, and the humidity is at least `fog_humidity` (95 %), or the weather entity reports fog |
+| Storm | `background_wind` | Wind force 6 or more |
 
+- All conditions are on when the background is on. To leave one out, set its switch to `false`, for example
+  `background_fog: false`.
 - The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
 - To see an effect without waiting for the weather, set `background_effect` to `sunny`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,

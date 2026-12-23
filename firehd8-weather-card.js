@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.9.0";
+const FHD8_VERSION = "1.10.1";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -53,13 +53,17 @@ const DEFAULT_OPTIONS = {
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   // Graphics; each one can be switched off
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true,
-  color_scales: false, colored_temperature: false, night_mode: false, animated_background: false,
+  color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  // Conditions of the animated background, each with its own switch
+  background_sunny: true, background_raindrops: true, background_rain: true, background_snow: true,
+  background_thunderstorm: true, background_fog: true, background_wind: true,
   background_effect: "auto", // or one of EFFECTS, to try it out
 };
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
 const EFFECTS = ["sunny", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
+const CONDITIONS = ["sunny", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols",
-  "color_scales", "colored_temperature", "night_mode", "animated_background"];
+  "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
@@ -131,12 +135,43 @@ const cell = (key, label, digits, cls = "") =>
 const scale = (id, colors) =>
   `<div class="cscale">${colors.map(([size, color]) => `<i style="flex:${size};background:${color}"></i>`).join("")}<b id="${id}"></b></div>`;
 
+// Symbols beside the labels, by text key: lines in a 24 x 24 field
+const HOUSE = "M3 11l9-7 9 7M5.5 9.5V20.5h13V9.5", BATTERY = "M3 7.5h15v9H3zM21 10.5v3";
+const RAIN = "M7 13.5a4 4 0 0 1 .5-7.9A5.5 5.5 0 0 1 18 7a3.3 3.3 0 0 1-.5 6.5zM8 17l-1.2 3.5M12.7 17l-1.2 3.5M17.4 17l-1.2 3.5";
+const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const LABEL_ICONS = {
+  wind: "M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8M3 13.5h14.5a2.8 2.8 0 1 1-2.8 2.8M3 18h7",
+  gust: "M2 7.5h9.5A2.5 2.5 0 1 0 9 5M2 12h16.5A2.7 2.7 0 1 0 15.8 9.3M2 16.5h10.5A2.5 2.5 0 1 1 10 19",
+  direction: `${circle(12, 12, 9)}M12 6.5l3.2 10-3.2-2.3-3.2 2.3z`,
+  bft: "M5 3v18.5M5 4l14.5 3v4.5L5 14.500",
+  rain: RAIN, rate: RAIN,
+  total: "M7 3.500v15a2.500 2.500 0 0 0 2.500 2.500h5a2.500 2.500 0 0 0 2.500-2.500v-15M7 13h10M13.500 6.500h3.500M13.500 9.700h3.500",
+  humidity: "M12 3c4.2 5 6.300 8 6.300 11.200a6.300 6.300 0 0 1-12.600 0C5.700 11 7.800 8 12 3z",
+  abs: "M9 4c3.400 4.200 5 6.700 5 9.200a5 5 0 0 1-10 0C4 10.700 5.600 8.200 9 4zM18 12.500c1.800 2.300 2.700 3.700 2.700 5a2.700 2.700 0 0 1-5.400 0c0-1.300.9-2.700 2.700-5z",
+  dew: "M12 2.500c3.200 4 4.800 6.300 4.800 8.700a4.800 4.800 0 0 1-9.600 0c0-2.400 1.600-4.700 4.800-8.700zM3 20.500h18",
+  in_temp: `${HOUSE}M12 10v4.500${circle(12, 16, 1.5)}`,
+  in_hum: `${HOUSE}M12 10c1.900 2.300 2.800 3.700 2.800 4.900a2.800 2.800 0 0 1-5.600 0c0-1.200.9-2.600 2.800-4.900z`,
+  in_abs: `${HOUSE}M9 12.500h6M9 16.500h6`,
+  uv: `${circle(12, 12, 4)}M12 2v2.700M12 19.300V22M2 12h2.700M19.300 12H22M4.900 4.900l1.900 1.900M17.200 17.200l1.900 1.900M4.900 19.100l1.900-1.900M17.200 6.800l1.900-1.900`,
+  iaq: "M6 17.500C3.500 9.500 9.500 4 20 4c0 11-6 16.500-14 13.500zM3.500 21c2-5 5.500-8.700 10-11",
+  co2: `${circle(12, 12, 3.5)}${circle(3.8, 12, 2)}${circle(20.2, 12, 2)}M5.800 12h2.700M15.500 12h2.700`,
+  voc: "M8.500 3h7M10 3v6L4.800 18.700A1.500 1.500 0 0 0 6.200 21h11.600a1.500 1.500 0 0 0 1.400-2.300L14 9V3M7.500 15h9",
+  lux: "M9 17a6.500 6.500 0 1 1 6 0v1.500H9zM10 21.500h4",
+  solar: "M6 5h12l3.500 13.500h-19zM12 5v13.500M4.300 11.700h15.400",
+  battery: BATTERY, esp: BATTERY, storage: `${BATTERY}M11.500 8.700l-3 3.500h4l-3 3.300`,
+  signal: "M4.500 20v-3M9.500 20v-7M14.500 20V9M19.500 20V4.500",
+  last: `${circle(12, 12, 9)}M12 6.500V12l3.700 2.200`,
+  reception: "M12 12v9M8.800 15.200a4.500 4.500 0 0 1 0-6.400M15.200 8.800a4.500 4.500 0 0 1 0 6.400M5.600 18.400a9 9 0 0 1 0-12.800M18.400 5.600a9 9 0 0 1 0 12.800",
+  packets: "M4 7.500l8-4 8 4v9l-8 4-8-4zM4 7.500l8 4 8-4M12 11.500v9",
+  crc: "M12 3.500L2.500 20h19zM12 9.500v5M12 17v.4",
+};
+
 // Station page: value with a symbol in front
-const symbolCell = (key, label, digits, symbol) => cell(key, label, digits)
+const symbolCell = (key, label, digits, symbol) => cell(key, label, digits, "with_symbol")
   .replace(`<div class="value">`, `<div class="value"><svg class="symbol" data-symbol="${symbol}" data-key="${key}" viewBox="0 0 44 26"></svg>`);
 
 /*
- * Tiles of the animated background. Each layer is one repeated image that is only shifted by CSS,
+ * Images of the animated background. Each layer is one image that is only shifted by CSS,
  * so the graphics chip does the work and no script runs per frame.
  */
 const tile = (w, h, count, draw) => {
@@ -145,9 +180,36 @@ const tile = (w, h, count, draw) => {
   const body = Array.from({ length: count }, () => draw(rnd() * w, rnd() * h, rnd())).join("");
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}")`;
 };
-// A drop near the lower edge continues at the top of the next tile
+// Falling rain; a drop near the lower edge continues at the top of the next tile
 const drop = (len, width, opacity) => (x, y, r) => [0, -400].map((dy) =>
-  `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + dy).toFixed(1)}" y2="${(y + dy + len * (0.7 + 0.6 * r)).toFixed(1)}" stroke="#9cc8ff" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}"/>`).join("");
+  `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + dy).toFixed(1)}" y2="${(y + dy + len * (0.7 + 0.6 * r)).toFixed(1)}" stroke="#a9c6de" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}"/>`).join("");
+/*
+ * Raindrops on a window pane. A drop shows the view behind it upside down: dark at the top, bright at the bottom,
+ * with a small reflection at the upper left.
+ */
+const DROP_DEFS = `<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#071019" stop-opacity=".95"/><stop offset=".45" stop-color="#2c455c" stop-opacity=".7"/><stop offset="1" stop-color="#c6deef" stop-opacity=".9"/></linearGradient>` +
+  `<g id="s"><circle r="10" fill="#a1c0d8" fill-opacity=".55"/><path d="M-9,-3A10,10 0 0 1 9,-3A12,9 0 0 0 -9,-3Z" fill="#071019" fill-opacity=".7"/></g>` +
+  ["M0,-11C6,-11 10,-6 10,1C10,7 6,11 0,11C-6,11 -10,7 -10,1C-10,-6 -6,-11 0,-11Z", "M0,-15C4,-14 9,-4 9,4C9,10 5,13 0,13C-5,13 -9,10 -9,4C-9,-4 -4,-14 0,-15Z",
+    "M-3,-9C4,-11 12,-7 12,0C12,6 5,8 -1,9C-8,10 -12,5 -11,0C-10,-5 -8,-8 -3,-9Z"].map((d, i) =>
+    `<g id="d${i}"><path d="${d}" fill="url(#g)" stroke="#afcce2" stroke-opacity=".35" stroke-width=".9"/><ellipse cx="-3.6" cy="-4.2" rx="1.7" ry="2.8" transform="rotate(20 -3.6 -4.2)" fill="#fff" fill-opacity=".9"/></g>`).join("") + "</defs>";
+const svgUrl = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${body}</svg>`)}")`;
+const pane = (seed, small, medium, large, trails) => {
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const put = (id, x, y, size) => `<use href="#${id}" transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${size.toFixed(2)})"/>`;
+  const some = (n, id, min, max) => Array.from({ length: n }, () => put(id(), rnd() * 960, rnd() * 540, min + (max - min) * rnd() ** 2)).join("");
+  const any = () => `d${Math.floor(rnd() * 3)}`;
+  // Tracks that earlier drops have left behind
+  const track = () => {
+    let x = rnd() * 960, y = 0, d = `M${x.toFixed(0)},0`, beads = "";
+    const end = 150 + rnd() * 330;
+    while (y < end) { x += (rnd() - 0.5) * 5; y += 14 + rnd() * 16; d += `L${x.toFixed(0)},${y.toFixed(0)}`; if (rnd() > 0.45) beads += put("s", x, y, 0.12 + rnd() * 0.2); }
+    return `<path d="${d}" fill="none" stroke="#94b4ce" stroke-opacity=".16" stroke-width="4" stroke-linejoin="round"/>${beads}${put("d1", x, y + 6, 0.65)}`;
+  };
+  return svgUrl(960, 540, DROP_DEFS + some(small, () => "s", 0.08, 0.28) + Array.from({ length: trails }, track).join("") + some(medium, any, 0.25, 0.5) + some(large, any, 0.55, 0.9));
+};
+// A drop that runs down, with its wet track above it
+const RUNNER = svgUrl(30, 260, DROP_DEFS + `<linearGradient id="t" x2="0" y2="1"><stop stop-color="#94b4ce" stop-opacity="0"/><stop offset="1" stop-color="#94b4ce" stop-opacity=".3"/></linearGradient>` +
+  `<path d="M13.5,0L12.5,236H17.5L16.5,0Z" fill="url(#t)"/><use href="#d1" transform="translate(15 242)"/>`);
 const flake = (size, opacity) => (x, y, r) =>
   `<circle cx="${Math.min(394, Math.max(6, x)).toFixed(1)}" cy="${Math.min(394, Math.max(6, y)).toFixed(1)}" r="${(size * (0.6 + 0.8 * r)).toFixed(1)}" fill="#fff" opacity="${opacity}"/>`;
 const streak = (x, y, r) => `<line x1="${(x * 0.6).toFixed(0)}" x2="${(x * 0.6 + 90 + 150 * r).toFixed(0)}" y1="${y.toFixed(0)}" y2="${y.toFixed(0)}" stroke="#cfe0f0" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>`;
@@ -159,7 +221,8 @@ const beams = Array.from({ length: 14 }, (_, i) => {
 }).join("");
 const BEAMS = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="400" cy="400" r="400"><stop offset=".15" stop-color="#ffc04a" stop-opacity=".26"/><stop offset=".55" stop-color="#ffc04a" stop-opacity=".09"/><stop offset=".95" stop-color="#ffc04a" stop-opacity="0"/></radialGradient><g fill="url(#g)">${beams}</g></svg>`)}")`;
 const TILES = {
-  rain0: tile(800, 400, 7, drop(24, 2.2, 0.75)), rain1: tile(400, 400, 16, drop(26, 2, 0.6)), rain2: tile(400, 400, 26, drop(18, 1.5, 0.45)), rain3: tile(400, 400, 38, drop(12, 1.2, 0.35)),
+  fall1: tile(400, 400, 16, drop(34, 1.8, 0.5)), fall2: tile(400, 400, 26, drop(24, 1.4, 0.42)), fall3: tile(400, 400, 38, drop(16, 1.1, 0.34)),
+  glass1: pane(11, 70, 16, 5, 0), glass2: pane(23, 560, 110, 16, 5), glass3: pane(37, 560, 140, 20, 5),
   snow1: tile(400, 400, 14, flake(4, 0.7)), snow2: tile(400, 400, 26, flake(2.5, 0.5)),
   wind: tile(600, 400, 9, streak),
 };
@@ -169,7 +232,12 @@ const TEMPLATE = `
   <section data-page="main">
     <div class="bg" id="bg" aria-hidden="true">
       <div class="sunshine"><i></i></div>
-      <div class="slant rain"><i class="r0"></i><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
+      <div class="slant fall"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
+      <div class="rain"><b class="g1"></b><b class="g2"></b><b class="g3"></b>${
+        // x position and size in em, seconds for one run, start of the run
+        [[14, 2.4, 13, 2], [71, 2.8, 17, 11], [35, 2.1, 9, 5], [55, 2.6, 11, 8], [90, 2.2, 10, 1], [4, 2.7, 12, 7],
+          [25, 2.3, 7, 3], [46, 2.7, 8, 6], [64, 2.2, 6, 2], [81, 2.5, 7, 5]]
+          .map(([x, w, s, t]) => `<i style="left:${x}em;width:${w}em;height:${(w * 26) / 3}em;animation-duration:${s}s;animation-delay:-${t}s"></i>`).join("")}</div>
       <div class="slant snow"><i class="s1"></i><i class="s2"></i></div>
       <div class="gusts"><i></i></div>
       <div class="mist"><i></i><i></i></div>
@@ -292,6 +360,9 @@ const FHD8_STYLE = `<style>
   .color_scales .cscale { display: flex; gap: 2px; width: 17em; height: .7em; margin: .8em auto 0; position: relative; }
   .cscale i:first-child { border-radius: .35em 0 0 .35em; } .cscale i:nth-last-child(2) { border-radius: 0 .35em .35em 0; }
   .cscale b { position: absolute; top: -.45em; width: .7em; height: 1.6em; margin-left: -.35em; background: #fff; border: 2px solid #000; border-radius: .35em; box-sizing: content-box; }
+  .label svg { display: none; height: 1.2em; width: 1.2em; margin-right: .4em; vertical-align: -.24em; fill: none; stroke: #8fa3b5; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .label_icons .label svg { display: inline-block; }
+  .label_icons.station_symbols .with_symbol .label svg { display: none; } /* has a symbol already */
   .station_symbols .symbol { display: inline-block; height: .62em; width: 1.05em; margin-right: .3em; }
   .night { position: absolute; inset: 0; background: #c98a5a; mix-blend-mode: multiply; pointer-events: none; z-index: 10; }
 
@@ -299,18 +370,26 @@ const FHD8_STYLE = `<style>
   [data-page="main"] { position: relative; isolation: isolate; }
   .bg, .bg > * { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .bg { z-index: -1; display: none; } .animated_background .bg { display: block; }
-  .bg > .sunshine, .bg > .rain, .bg > .snow, .bg > .gusts, .bg > .mist { display: none; }
-  .bg.sun_on > .sunshine, .bg.rain_on > .rain, .bg.snow_on > .snow, .bg.wind_on > .gusts, .bg.fog_on > .mist { display: block; }
+  .bg > .sunshine, .bg > .fall, .bg > .rain, .bg > .snow, .bg > .gusts, .bg > .mist { display: none; }
+  .bg.sun_on > .sunshine, .bg.rain_on:not(.drops) > .fall, .bg.rain_on > .rain, .bg.snow_on > .snow, .bg.wind_on > .gusts, .bg.fog_on > .mist { display: block; }
   .bg > .slant { inset: -34% -14%; transform: rotate(var(--slant, 0deg)); }
   .bg i { position: absolute; will-change: transform; }
   .slant i { inset: -40em 0 0 0; background-size: 40em 40em; animation: fhd8-fall 1s linear infinite; }
   @keyframes fhd8-fall { to { transform: translate3d(0, 40em, 0); } }
-  .r0 { background-image: ${TILES.rain0}; background-size: 80em 40em !important; animation-duration: 1.1s !important; }
-  .r1 { background-image: ${TILES.rain1}; animation-duration: .75s !important; }
-  .r2 { background-image: ${TILES.rain2}; animation-duration: 1.05s !important; background-position: 17em 9em; }
-  .r3 { background-image: ${TILES.rain3}; animation-duration: 1.5s !important; background-position: 5em 23em; }
-  .rain i { opacity: .85; } .bg:not(.heavy) .r1 { display: none; }
-  .bg:not(.drops) .r0, .bg.drops .r2, .bg.drops .r3 { display: none; } .bg.heavy .rain i { opacity: 1; }
+  /* rain outside, behind the window */
+  .r1 { background-image: ${TILES.fall1}; animation-duration: .7s !important; } .bg:not(.heavy) .r1 { display: none; }
+  .r2 { background-image: ${TILES.fall2}; animation-duration: .95s !important; background-position: 17em 9em; }
+  .r3 { background-image: ${TILES.fall3}; animation-duration: 1.3s !important; background-position: 5em 23em; }
+  /* a wet window: misty blue-grey light, drops that stay and drops that run down */
+  .rain { background: radial-gradient(circle at 20% 25%, rgba(98,143,182,.42), transparent 48em), radial-gradient(circle at 78% 65%, rgba(88,130,168,.39), transparent 54em); }
+  .bg.drops > .rain { background: none; }
+  .rain b { position: absolute; inset: 0; background-size: 100% 100%; opacity: .8; }
+  .g1 { background-image: ${TILES.glass1}; } .g2 { background-image: ${TILES.glass2}; } .g3 { background-image: ${TILES.glass3}; }
+  .bg.drops .g2, .bg:not(.heavy) .g3 { display: none; }
+  .rain i { top: 0; background: ${RUNNER} 0 0 / 100% 100% no-repeat; opacity: .9; animation: fhd8-run 10s ease-in-out infinite; }
+  .bg.drops .rain i:nth-of-type(n+3), .bg:not(.heavy) .rain i:nth-of-type(n+7) { display: none; }
+  @keyframes fhd8-run { 0% { transform: translate3d(0, -26em, 0); } 18% { transform: translate3d(0, -12em, 0); } 30% { transform: translate3d(0, -10em, 0); }
+    48% { transform: translate3d(0, 9em, 0); } 62% { transform: translate3d(0, 12em, 0); } 100% { transform: translate3d(0, 56em, 0); } }
   .s1 { background-image: ${TILES.snow1}; animation-duration: 9s !important; }
   .s2 { background-image: ${TILES.snow2}; animation-duration: 14s !important; background-position: 13em 7em; }
   .snow i { opacity: .7; }
@@ -484,7 +563,15 @@ const FORM_LABELS = {
   color_scales: ["Colour scales for UV and air quality", "Farbskalen für UV und Luftqualität"],
   colored_temperature: ["Coloured temperature", "Farbige Temperatur"],
   night_mode: ["Night mode: dimmed after sunset", "Nachtmodus: gedimmt nach Sonnenuntergang"],
-  animated_background: ["Animated background: sun, rain, snow, thunderstorm, fog, storm", "Animierter Hintergrund: Sonne, Regen, Schnee, Gewitter, Nebel, Sturm"],
+  animated_background: ["Animated background on", "Animierter Hintergrund an"],
+  label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
+  background_sunny: ["Sunshine", "Sonnenschein"],
+  background_raindrops: ["A few raindrops (sensor only wet)", "Einzelne Regentropfen (Sensor nur nass)"],
+  background_rain: ["Rain and heavy rain", "Regen und Starkregen"],
+  background_snow: ["Snow", "Schnee"],
+  background_thunderstorm: ["Thunderstorm", "Gewitter"],
+  background_fog: ["Fog", "Nebel"],
+  background_wind: ["Storm", "Sturm"],
   background_effect: ["Effect (automatic, or one to try out)", "Effekt (automatisch oder einer zum Ausprobieren)"],
   fog_humidity: ["Fog image from humidity of", "Nebelbild ab Luftfeuchte"],
 };
@@ -505,7 +592,9 @@ function buildConfigForm() {
         { name: "idle_return", selector: number(0, 3600, "s") },
       ] },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
-        schema: [...GRAPHICS.map((name) => ({ name, selector: { boolean: {} } })),
+        schema: GRAPHICS.filter((name) => name !== "animated_background").map((name) => ({ name, selector: { boolean: {} } })) },
+      { name: "", type: "expandable", title: l ? "Animierter Hintergrund" : "Animated background", icon: "mdi:weather-partly-rainy", flatten: true,
+        schema: [...["animated_background", ...CONDITIONS].map((name) => ({ name, selector: { boolean: {} } })),
           { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
@@ -637,6 +726,9 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("[data-t]").forEach((el) => {
       if (el.dataset.range) el.dataset.label = t[el.dataset.t]; // drawn by CSS, inside a larger touch area
       else el.textContent = t[el.dataset.t];
+      if (el.classList.contains("label") && LABEL_ICONS[el.dataset.t]) {
+        el.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LABEL_ICONS[el.dataset.t]}"/></svg>`);
+      }
     });
     this._size = null;
 
@@ -905,12 +997,13 @@ class FireHd8WeatherCard extends HTMLElement {
     const stormForecast = !!image && /thunderstorm|snowstorm/.test(image.getAttribute("src") || "");
     const sun = this._sunshine(sky);
     const humidity = this._num("humidity"), beaufort = this._num("beaufort");
+    const on = (condition) => c[`background_${condition}`] !== false;
     return {
-      sun, rain, snow, drops: rain && drops,
+      sun: sun && on("sunny"), rain: rain && on(drops ? "raindrops" : "rain"), snow: snow && on("snow"), drops: rain && drops,
       heavy: rain && (rate == null ? sky === "pouring" : rate >= 4),
-      thunder: entity ? sky.startsWith("lightning") : wet && !drops && stormForecast,
-      fog: !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95))),
-      wind: beaufort != null && beaufort >= 6,
+      thunder: on("thunderstorm") && (entity ? sky.startsWith("lightning") : wet && !drops && stormForecast),
+      fog: on("fog") && !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95))),
+      wind: on("wind") && beaufort != null && beaufort >= 6,
     };
   }
 
@@ -979,7 +1072,7 @@ class FireHd8WeatherCard extends HTMLElement {
     for (const [name, on] of [["sun_on", w.sun], ["rain_on", w.rain], ["drops", w.drops], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
       bg.classList.toggle(name, !!on);
     }
-    // Rain falls slanted, away from the side the wind comes from
+    // Rain and snow fall slanted, away from the side the wind comes from
     const dir = this._state("wind_direction"), i = dir ? COMPASS.indexOf(dir.state.trim().toUpperCase().replace(/O/g, "E")) : -1;
     const east = i < 0 ? 0 : Math.sin((i * 22.5 * Math.PI) / 180);
     const slant = `${Math.round(Math.min(20, (this._num("wind") || 0) * 0.6) * east)}deg`;

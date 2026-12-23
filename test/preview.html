@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?night : after sunset, ?week : 7-day history, ?fx=sunny|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -100,8 +100,9 @@
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
   const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", card: { type: "custom:demo-card", height: 700 } }] : [];
-  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "color_scales", "colored_temperature", "night_mode"];
+  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
+  if (q.has("icons")) graphics.label_icons = true;
   const fx = q.has("fx") ? { animated_background: true, background_effect: q.get("fx") || "auto" } : {};
   put("binary_sensor.outdoor_ws90_wetterstation_regen", "off");
   card.setConfig({ weather_icons: "/weather_icons/", pages, ...graphics, ...fx });
