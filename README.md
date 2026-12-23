@@ -181,15 +181,16 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 | Effect | Shown when |
 |---|---|
 | Sunshine | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
-| Rain | The rain sensor (`raining`) is on. Denser from about 4 mm/h; slanted by wind speed and direction |
-| Snow | It rains at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow |
+| A few raindrops | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
+| Rain | The rain sensor is wet and the counter has risen. Denser from about 4 mm/h; slanted by wind speed and direction |
+| Snow | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow |
 | Thunderstorm | The weather entity reports lightning. Without a weather entity: it rains and the forecast image shows a thunderstorm |
 | Fog | Dry, and the humidity is at least `fog_humidity` (95 %), or the weather entity reports fog |
 | Storm | Wind force 6 or more |
 
 - The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
-- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
+- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
   `fog` or `wind`. Set it back to `auto` afterwards.
 - Sunshine needs the `sun.sun` entity for the height of the sun and is not shown below 3°. If the station stands in the
   shade, it stays off.
@@ -297,7 +298,7 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`).
+`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`).
 
 ## Changelog
 

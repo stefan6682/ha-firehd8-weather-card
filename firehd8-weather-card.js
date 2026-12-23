@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.8.0";
+const FHD8_VERSION = "1.9.0";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -56,7 +56,8 @@ const DEFAULT_OPTIONS = {
   color_scales: false, colored_temperature: false, night_mode: false, animated_background: false,
   background_effect: "auto", // or one of EFFECTS, to try it out
 };
-const EFFECTS = ["sunny", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
+const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
+const EFFECTS = ["sunny", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols",
   "color_scales", "colored_temperature", "night_mode", "animated_background"];
 
@@ -158,7 +159,7 @@ const beams = Array.from({ length: 14 }, (_, i) => {
 }).join("");
 const BEAMS = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="400" cy="400" r="400"><stop offset=".15" stop-color="#ffc04a" stop-opacity=".26"/><stop offset=".55" stop-color="#ffc04a" stop-opacity=".09"/><stop offset=".95" stop-color="#ffc04a" stop-opacity="0"/></radialGradient><g fill="url(#g)">${beams}</g></svg>`)}")`;
 const TILES = {
-  rain1: tile(400, 400, 16, drop(26, 2, 0.6)), rain2: tile(400, 400, 26, drop(18, 1.5, 0.45)), rain3: tile(400, 400, 38, drop(12, 1.2, 0.35)),
+  rain0: tile(800, 400, 7, drop(24, 2.2, 0.75)), rain1: tile(400, 400, 16, drop(26, 2, 0.6)), rain2: tile(400, 400, 26, drop(18, 1.5, 0.45)), rain3: tile(400, 400, 38, drop(12, 1.2, 0.35)),
   snow1: tile(400, 400, 14, flake(4, 0.7)), snow2: tile(400, 400, 26, flake(2.5, 0.5)),
   wind: tile(600, 400, 9, streak),
 };
@@ -168,7 +169,7 @@ const TEMPLATE = `
   <section data-page="main">
     <div class="bg" id="bg" aria-hidden="true">
       <div class="sunshine"><i></i></div>
-      <div class="slant rain"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
+      <div class="slant rain"><i class="r0"></i><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
       <div class="slant snow"><i class="s1"></i><i class="s2"></i></div>
       <div class="gusts"><i></i></div>
       <div class="mist"><i></i><i></i></div>
@@ -304,10 +305,12 @@ const FHD8_STYLE = `<style>
   .bg i { position: absolute; will-change: transform; }
   .slant i { inset: -40em 0 0 0; background-size: 40em 40em; animation: fhd8-fall 1s linear infinite; }
   @keyframes fhd8-fall { to { transform: translate3d(0, 40em, 0); } }
+  .r0 { background-image: ${TILES.rain0}; background-size: 80em 40em !important; animation-duration: 1.1s !important; }
   .r1 { background-image: ${TILES.rain1}; animation-duration: .75s !important; }
   .r2 { background-image: ${TILES.rain2}; animation-duration: 1.05s !important; background-position: 17em 9em; }
   .r3 { background-image: ${TILES.rain3}; animation-duration: 1.5s !important; background-position: 5em 23em; }
-  .rain i { opacity: .85; } .bg:not(.heavy) .r1 { display: none; } .bg.heavy .rain i { opacity: 1; }
+  .rain i { opacity: .85; } .bg:not(.heavy) .r1 { display: none; }
+  .bg:not(.drops) .r0, .bg.drops .r2, .bg.drops .r3 { display: none; } .bg.heavy .rain i { opacity: 1; }
   .s1 { background-image: ${TILES.snow1}; animation-duration: 9s !important; }
   .s2 { background-image: ${TILES.snow2}; animation-duration: 14s !important; background-position: 13em 7em; }
   .snow i { opacity: .7; }
@@ -503,7 +506,7 @@ function buildConfigForm() {
       ] },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
         schema: [...GRAPHICS.map((name) => ({ name, selector: { boolean: {} } })),
-          { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["rain", "Rain", "Regen"],
+          { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
       ...FORM_GROUPS.map((g) => ({
@@ -879,18 +882,21 @@ class FireHd8WeatherCard extends HTMLElement {
     return rise != null && set != null && set > rise ? { rise, set } : null;
   }
 
-  /** What the background shows: { sun, rain, heavy, snow, thunder, fog, wind }. */
+  /** What the background shows: { sun, rain, drops, heavy, snow, thunder, fog, wind }. */
   _weatherNow() {
     const c = this._config, demo = c.background_effect;
     if (EFFECTS.includes(demo)) {
-      return { sun: demo === "sunny", rain: ["rain", "heavy_rain", "thunderstorm"].includes(demo), heavy: ["heavy_rain", "thunderstorm"].includes(demo),
+      return { sun: demo === "sunny", rain: ["raindrops", "rain", "heavy_rain", "thunderstorm"].includes(demo), drops: demo === "raindrops", heavy: ["heavy_rain", "thunderstorm"].includes(demo),
         snow: demo === "snow", thunder: demo === "thunderstorm", fog: demo === "fog", wind: demo === "wind" };
     }
     const entity = this._state("weather"), sky = entity ? entity.state : "";
     // The station decides if it rains. Without contact its last report may be hours old: then ask the weather entity
     const flag = this._stationSilent() ? null : this._state("raining");
     const known = flag && ["on", "off"].includes(flag.state);
-    const wet = known ? flag.state === "on" : /rain|pouring|snowy|hail/.test(sky);
+    const rate = this._stationSilent() ? null : this._rainRate();
+    const wet = known ? flag.state === "on" : rate > 0 || /rain|pouring|snowy|hail/.test(sky);
+    // The sensor is wet but the counter does not rise: drizzle or single drops, too little to measure
+    const drops = known && wet && rate === 0;
     const t = this._num("temperature"), celsius = t != null && this._unit("temperature").includes("F") ? (t - 32) * 5 / 9 : t;
     // The rain sensor of the station hardly notices dry snow, so the weather entity may report that alone
     const snow = /snowy/.test(sky) || (wet && celsius != null && celsius <= 1);
@@ -900,9 +906,9 @@ class FireHd8WeatherCard extends HTMLElement {
     const sun = this._sunshine(sky);
     const humidity = this._num("humidity"), beaufort = this._num("beaufort");
     return {
-      sun, rain, snow,
-      heavy: rain && (sky === "pouring" || this._rainIntensity() >= 4),
-      thunder: entity ? sky.startsWith("lightning") : wet && stormForecast,
+      sun, rain, snow, drops: rain && drops,
+      heavy: rain && (rate == null ? sky === "pouring" : rate >= 4),
+      thunder: entity ? sky.startsWith("lightning") : wet && !drops && stormForecast,
       fog: !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95))),
       wind: beaufort != null && beaufort >= 6,
     };
@@ -928,19 +934,49 @@ class FireHd8WeatherCard extends HTMLElement {
     return (this._sunny = measured >= clear * (this._sunny ? 0.45 : 0.6));
   }
 
-  /** Rain in mm/h from the rise of the total counter in the last 10 minutes. */
-  _rainIntensity() {
-    const total = this._num("rain_total"), now = Date.now();
-    if (total == null) return 0;
-    const log = this._rainLog = (this._rainLog || []).filter((p) => now - p.t < 10 * 60000 && p.v <= total);
-    if (!log.length || now - log[log.length - 1].t > 30000) log.push({ t: now, v: total });
-    return (total - log[0].v) / Math.max(5 / 60, (now - log[0].t) / HOUR);
+  /** Rain in mm/h from the rise of the total counter in the last 10 minutes; null without the counter. */
+  _rainRate() {
+    const total = this._num("rain_total"), now = Date.now(), from = now - RAIN_WINDOW;
+    if (total == null) return null;
+    // First call, or the tablet was asleep: the recorder knows what happened before
+    if (now - (this._rainSeen || 0) > RAIN_WINDOW / 2) { this._rainLog = []; this._fetchRain(from); }
+    this._rainSeen = now;
+    let log = this._rainLog;
+    if (log.length && total < log[log.length - 1].v) log = []; // the counter started again
+    if (!log.length || total > log[log.length - 1].v) log.push({ t: now, v: total });
+    // Keep one older value: it is the level at the start of the window
+    while (log.length > 1 && log[1].t <= from) log.shift();
+    this._rainLog = log;
+    const rise = total - log[0].v;
+    return rise < 0.01 ? 0 : rise / (Math.min(RAIN_WINDOW, Math.max(RAIN_WINDOW / 2, now - log[0].t)) / HOUR);
+  }
+
+  async _fetchRain(from) {
+    const id = this._config.entities.rain_total;
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(from).toISOString(), end_time: new Date().toISOString(),
+        entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      const live = this._rainLog, log = [];
+      const rows = (res[id] || []).map((r) => ({ t: Math.max(from, r.lu != null ? r.lu * 1000 : Date.parse(r.last_changed)), v: parseFloat(r.s != null ? r.s : r.state) }));
+      for (const p of [...rows.filter((r) => !live.length || r.t < live[0].t), ...live]) {
+        if (!isFinite(p.v)) continue;
+        if (log.length && p.v < log[log.length - 1].v) log.length = 0;
+        if (!log.length || p.v > log[log.length - 1].v) log.push(p);
+      }
+      this._rainLog = log;
+      this._updateBackground();
+    } catch (e) {
+      console.warn("firehd8-weather-card: rain fetch failed", e);
+    }
   }
 
   _updateBackground() {
     if (this._config.animated_background !== true) return;
     const bg = this._$("#bg"), w = this._weatherNow();
-    for (const [name, on] of [["sun_on", w.sun], ["rain_on", w.rain], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
+    for (const [name, on] of [["sun_on", w.sun], ["rain_on", w.rain], ["drops", w.drops], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
       bg.classList.toggle(name, !!on);
     }
     // Rain falls slanted, away from the side the wind comes from

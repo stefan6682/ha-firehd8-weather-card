@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.9.0 (2026-12-23)
+
+### Changed
+- Animated background: rain now depends on the rain sensor and the rain counter together. If the sensor is only wet,
+  a few drops fall; if the counter rises as well, it rains, and from about 4 mm/h it pours. Without a weather entity,
+  lightning is only shown when the counter rises.
+
+### Added
+- `raindrops` for `background_effect`.
+
 ## 1.8.0 (2026-12-23)
 
 ### Added

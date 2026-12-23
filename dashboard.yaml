@@ -31,7 +31,7 @@ views:
         colored_temperature: false              # blue when cold, orange when hot
         night_mode: false                       # dimmed and warm after sunset
         animated_background: false              # sun, rain, snow, thunderstorm, fog and storm behind the Weather page
-        background_effect: auto                 # to try it out: sunny, rain, heavy_rain, snow, thunderstorm, fog or wind
+        background_effect: auto                 # to try it out: sunny, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:
         #   - title: Solar
