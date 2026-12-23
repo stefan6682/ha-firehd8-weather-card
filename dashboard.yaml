@@ -94,7 +94,7 @@ views:
           receiver_battery: sensor.outdoor_ws90_wetterstation_esp_batteriespannung
           # Animated background
           raining: binary_sensor.outdoor_ws90_wetterstation_regen
-          # weather: weather.home               # optional: your weather entity, for thunderstorms
+          # weather: weather.home               # optional: your weather entity, for the Forecast page and thunderstorms
           # Indoor
           indoor_temperature: sensor.buro_ts0201_temperature
           indoor_humidity: sensor.buro_ts0201_humidity

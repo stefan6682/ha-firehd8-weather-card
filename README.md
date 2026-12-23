@@ -1,7 +1,7 @@
 # Fire HD 8 Weather Card
 
 A full-screen Home Assistant card that turns a Fire HD 8 (or any other tablet) into a weather
-station display. Black background, large values, four pages, no scrolling.
+station display. Black or light background, large values, up to five pages, no scrolling.
 
 ![Weather page](images/weather.jpg)
 
@@ -16,6 +16,7 @@ station display. Black background, large values, four pages, no scrolling.
 | Page | Shows |
 |---|---|
 | **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
+| **Forecast** (optional) | The next 7 days and 24 hours from a weather entity, see [Forecast page](#forecast-page) |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
 | **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure |
 | **Station** | Brightness, solar radiation, rain today, per hour, this week, month and year and in total, batteries, solar storage and reception of the station |
@@ -107,7 +108,8 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
 | Animated background | Main switch, one switch for each weather condition, and an effect to try out |
-| Animated background: sensors | Rain sensor and weather entity |
+| Animated background: sensors | Rain sensor |
+| Forecast page: weather entity | Weather entity for the Forecast page and the animated background |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
 | Weather image: fog | Humidity from which the fog image is shown |
@@ -199,6 +201,25 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
+
+### Forecast page
+
+![Forecast page with seven days and the next 24 hours](images/forecast.jpg)
+
+The page appears between Weather and Air as soon as you select a weather entity. In the visual editor open
+**Forecast page: weather entity**. In YAML:
+
+```yaml
+entities:
+  weather: weather.home      # your weather entity
+```
+
+- Up to 7 days with weather image, highest and lowest temperature, chance and amount of rain.
+- The next 24 hours with the temperature as a line and the rain as bars. If the entity gives no amount of rain, the bars show the chance of rain.
+- It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
+  lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
+- The images are those of the [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card), from `weather_icons`.
+- The forecast text and image on the other pages still come from your own air pressure.
 
 ### Your own fields
 
@@ -409,7 +430,7 @@ has the matching names.
 | `voc` | VOC equivalent |
 | `pressure` | Air pressure at sea level (else set `altitude`). Needed for the weather image and the forecast |
 | `raining` | Rain sensor, a `binary_sensor` (for the animated background) |
-| `weather` | Weather entity (optional, for the animated background) |
+| `weather` | Weather entity (optional, for the Forecast page and the animated background) |
 | `uv_index` | UV index |
 | `illuminance` | Brightness |
 | `solar_radiation` | Solar radiation |
@@ -434,6 +455,7 @@ has the matching names.
 | "Entity not found" in place of the weather image | Select the right pressure sensor |
 | Weather image is missing or broken | Image folder; it must contain `sunny.png`, `rain.png` and so on |
 | Weather image is dimmed | The forecast card is still collecting pressure history (at least 1.5 h) |
+| "No forecast from weather.…" | The weather entity is not available or has no forecast. Choose another one |
 | Fog is shown too often | Raise the fog humidity (default 95 %) |
 | Card is only as wide as a column | Set the view type to **Panel (single card)** |
 | Changes don't show up on the tablet | Raise `?v=` in the resource URL and reload |
@@ -447,7 +469,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&range=week` (also `month`, `year`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ## Changelog

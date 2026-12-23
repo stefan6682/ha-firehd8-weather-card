@@ -1,13 +1,13 @@
 /*
  * Fire HD 8 Weather Card for Home Assistant
  * -----------------------------------------
- * Full-screen, black kiosk display with four pages (weather, air, history, station)
+ * Full-screen kiosk display with the pages weather, forecast (with a weather entity), air, history and station
  * and optional extra pages with any other Home Assistant card.
  * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.16.0";
+const FHD8_VERSION = "1.17.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -37,7 +37,8 @@ const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "r
 
 const TEXT = {
   de: {
-    main: "Wetter", air: "Luft", history: "Verlauf", updated: "Aktualisiert",
+    main: "Wetter", forecast: "Vorhersage", next24: "Nächste 24 Stunden", rain_sum: "Regen", rain_chance: "Regen bis", fc_loading: "Lade Vorhersage…", fc_none: "Keine Vorhersage von",
+    air: "Luft", history: "Verlauf", updated: "Aktualisiert",
     wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", today: "Heute", east: "O",
     humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
@@ -51,7 +52,8 @@ const TEXT = {
     warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
   },
   en: {
-    main: "Weather", air: "Air", history: "History", updated: "Updated",
+    main: "Weather", forecast: "Forecast", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", fc_loading: "Loading forecast…", fc_none: "No forecast from",
+    air: "Air", history: "History", updated: "Updated",
     wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", today: "Today", east: "E",
     humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
@@ -122,7 +124,16 @@ const scale = (id, colors) =>
 const HOUSE = "M3 11l9-7 9 7M5.5 9.5V20.5h13V9.5", BATTERY = "M3 7.5h15v9H3zM21 10.5v3";
 const RAIN = "M7 13.5a4 4 0 0 1 .5-7.9A5.5 5.5 0 0 1 18 7a3.3 3.3 0 0 1-.5 6.5zM8 17l-1.2 3.5M12.7 17l-1.2 3.5M17.4 17l-1.2 3.5";
 const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+// Condition of the weather entity -> weather image [day, night]
+const CONDITION_IMAGES = {
+  sunny: ["sunny", "clear-night"], "clear-night": ["sunny", "clear-night"], partlycloudy: ["partly-cloudy", "partly-cloudy-night"],
+  cloudy: ["cloudy", "cloudy-night"], fog: ["fog", "fog"], rainy: ["rain", "rain"], pouring: ["rain", "rain"], hail: ["sleet", "sleet"],
+  snowy: ["snow", "snow"], "snowy-rainy": ["sleet", "sleet"], lightning: ["thunderstorm", "thunderstorm"], "lightning-rainy": ["thunderstorm", "thunderstorm"],
+  windy: ["windy", "windy"], "windy-variant": ["windy", "windy"], exceptional: ["haze", "haze"],
+};
+const FORECAST_DAYS = 7;
 const NAV_ICONS = {
+  forecast: "M4 5.5h16v15H4zM4 10h16M8 3v4M16 3v4M7.5 13.5h.1M12 13.5h.1M16.5 13.5h.1M7.5 17h.1M12 17h.1",
   main: "M11 2.5v2M4.6 5.2l1.4 1.4M2 11.7h2M17.4 5.2L16 6.6M6.9 13.6a4.5 4.5 0 1 1 8-3.9M9.3 20.5a3.8 3.8 0 0 1 .2-7.6 5 5 0 0 1 9.4 1.2 3.2 3.2 0 0 1-.4 6.4z",
   air: "M6 17.5C3.5 9.5 9.5 4 20 4c0 11-6 16.5-14 13.5zM3.5 21c2-5 5.5-8.7 10-11",
   history: "M3.5 3.5v17h17M7 15.5l4-5 3.5 3L20 6.5",
@@ -307,6 +318,11 @@ const TEMPLATE = `
     </div>
   </section>
 
+  <section data-page="forecast" hidden>
+    <div class="days" id="days" data-more="weather"></div>
+    <div class="hours" id="hours" data-more="weather"><div class="chead"></div><div class="hplot"></div></div>
+  </section>
+
   <section data-page="air" hidden>
     <div class="airtop" data-more="iaq">
       <div class="label" data-t="iaq"></div>
@@ -338,7 +354,7 @@ const TEMPLATE = `
 
   <footer>
     <div class="status"><div class="warning" id="warning" data-goto="station" hidden></div><div class="updated" id="updated"></div></div>
-    <nav><button data-goto="main" data-t="main"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button><button data-goto="station" data-t="station"></button></nav>
+    <nav><button data-goto="main" data-t="main"></button><button data-goto="forecast" data-t="forecast"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button><button data-goto="station" data-t="station"></button></nav>
     <div class="clockbox"><svg class="theme" id="theme" viewBox="0 0 24 24" role="button" hidden><path/></svg><span class="clock" id="clock"></span></div>
   </footer>
   <div class="night"></div>
@@ -512,6 +528,18 @@ const FHD8_STYLE = `<style>
   .plot text { fill: var(--label); }
   .chart.forecast > pressure-forecast-card { font-size: 1.7em; flex: 1; min-height: 0; }
 
+  .days { flex: 1.15; min-height: 0; display: flex; align-items: center; }
+  .day { flex: 1; min-width: 0; text-align: center; white-space: nowrap; } .day + .day { border-left: 1px solid var(--line); }
+  .day .name { font-size: 2.2em; } .day .date { font-size: 1.5em; color: var(--label); margin-top: .3em; }
+  .day img { display: block; height: 8.4em; width: 100%; object-fit: contain; margin: .5em 0; filter: var(--edge, none); }
+  .day .hi { font-size: 3.2em; } .day .lo { font-size: 2.2em; color: ${BLUE}; margin-left: .25em; }
+  .day .wet { font-size: 1.5em; color: var(--label); margin-top: .7em; height: 1.2em; }
+  .day svg { height: 1.1em; width: 1.1em; fill: ${BLUE}; vertical-align: -.15em; margin-right: .25em; }
+  .days > .msg { flex: 1; font-size: 2em; line-height: 1.4; color: var(--label); text-align: center; }
+  .hours { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: .6em; }
+  .hplot { flex: 1; min-height: 0; } .hplot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .hplot text { fill: var(--label); text-anchor: middle; } .hplot .t { fill: var(--fg); } .hplot image { filter: var(--edge, none); }
+
   .area { flex: 1; min-height: 0; position: relative; overflow: hidden; }
   .holder { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: normal; }
   .holder > * { display: block; }
@@ -607,7 +635,9 @@ const FORM_GROUPS = [
   } },
   { title: ["Animated background: sensors", "Animierter Hintergrund: Sensoren"], icon: "mdi:weather-lightning-rainy", keys: {
     raining: ["Rain sensor (on while it rains)", "Regensensor (an, solange es regnet)"],
-    weather: ["Weather entity (optional, for thunderstorms)", "Wetter-Entität (optional, für Gewitter)"],
+  } },
+  { title: ["Forecast page: weather entity", "Seite Vorhersage: Wetter-Entität"], icon: "mdi:calendar-week", keys: {
+    weather: ["Weather entity (also for the animated background)", "Wetter-Entität (auch für den animierten Hintergrund)"],
   } },
 ];
 const FORM_LABELS = {
@@ -826,6 +856,7 @@ class FireHd8WeatherCard extends HTMLElement {
       entities: Object.fromEntries(Object.entries((config && config.entities) || {}).filter(([, id]) => id)),
     };
     this._page = "main";
+    this._dropForecast();
     this._data = null;
     this._week = null;
     this._long = {}; // 30 days and 1 year
@@ -845,6 +876,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._hass = hass;
     if (!this._config) return;
     if (this._builtLang !== this._buildKey) this._build();
+    if (this._page === "forecast") this._subscribeForecast();
     this._updateToday();
     this._updateValues();
     for (const el of this._embedded) el.hass = hass;
@@ -916,6 +948,7 @@ class FireHd8WeatherCard extends HTMLElement {
     window.removeEventListener("resize", this._onResize);
     this._ro.disconnect();
     this._fitTimers.forEach(clearTimeout);
+    this._dropForecast();
     clearInterval(this._clockTimer);
     clearInterval(this._histTimer);
     clearTimeout(this._strikeTimer);
@@ -937,6 +970,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this.style.height = `${h}px`;
     root.style.fontSize = `${size}px`;
     this._drawCharts();
+    this._drawForecast();
     this._fitExtra();
   }
 
@@ -947,6 +981,8 @@ class FireHd8WeatherCard extends HTMLElement {
     this._builtLang = this._buildKey;
     const t = TEXT[this._lang];
     this.shadowRoot.innerHTML = FHD8_STYLE + TEMPLATE;
+    // The forecast comes from a weather entity: no page without one
+    if (!this._config.entities.weather) this._$$(`[data-page="forecast"], [data-goto="forecast"]`).forEach((el) => el.remove());
     this._addExtraPages();
     this._$(".top").insertAdjacentHTML("afterend", fieldRows(this._config.fields));
     this._$$("[data-t]").forEach((el) => {
@@ -971,6 +1007,8 @@ class FireHd8WeatherCard extends HTMLElement {
       else if (go) this._show(go.dataset.goto);
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
+    // An image that is missing in the folder: no broken symbol
+    root.addEventListener("error", (e) => { if (e.target.closest(".day, .hplot")) e.target.style.visibility = "hidden"; }, true);
     this._$("#theme").addEventListener("click", () => this._switchTheme());
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
     this._bindSwipe(root);
@@ -992,6 +1030,11 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
     if (page === "history") this._drawCharts();
     if (page === "main") this._drawCurve();
+    if (page === "forecast") {
+      if (this._fc && this._fc.failed) this._dropForecast(); // try again
+      this._subscribeForecast();
+      this._drawForecast();
+    }
     if (this._needsRainSums()) this._fetchRainSums();
     if (this._needsHistory()) this._fetchHistory();
     if (this._extras[page]) this._showExtra(this._extras[page]);
@@ -1017,7 +1060,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const dx = e.changedTouches[0].clientX - start.clientX, dy = e.changedTouches[0].clientY - start.clientY;
       start = null;
       if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      const pages = ["main", "air", "history", "station", ...Object.keys(this._extras)];
+      const pages = ["main", ...(this._config.entities.weather ? ["forecast"] : []), "air", "history", "station", ...Object.keys(this._extras)];
       const next = pages[pages.indexOf(this._page) + (dx < 0 ? 1 : -1)];
       if (next) this._show(next);
     }, { passive: true });
@@ -1028,6 +1071,142 @@ class FireHd8WeatherCard extends HTMLElement {
     const ev = new Event("hass-more-info", { bubbles: true, composed: true });
     ev.detail = { entityId };
     this.dispatchEvent(ev);
+  }
+
+  /* ----- forecast page ----- */
+
+  /** Home Assistant sends the forecast at once and again whenever it changes. */
+  _subscribeForecast() {
+    const id = this._config.entities.weather, state = id && this._hass && this._hass.states[id], connection = this._hass && this._hass.connection;
+    if (!state || !connection || !this.isConnected) return;
+    const can = state.attributes.supported_features || 0; // 1 = daily, 2 = hourly, 4 = twice daily; 0 while not available
+    const key = `${id}|${can}`;
+    if (this._fc && this._fc.key === key) return;
+    this._dropForecast();
+    const fc = (this._fc = { key, stop: [], rows: {}, waiting: 0 });
+    for (const type of [can & 1 ? "daily" : can & 4 ? "twice_daily" : "", can & 2 ? "hourly" : ""].filter(Boolean)) {
+      fc.waiting++;
+      const show = (rows) => {
+        if (this._fc !== fc) return;
+        if (!fc.rows[type]) fc.waiting--;
+        fc.rows[type] = rows || [];
+        this._drawForecast();
+      };
+      connection.subscribeMessage((event) => show(event.forecast), { type: "weather/subscribe_forecast", forecast_type: type, entity_id: id })
+        .then((stop) => { if (this._fc === fc) fc.stop.push(stop); else stop(); })
+        .catch((e) => { console.warn("firehd8-weather-card: forecast", e); fc.failed = true; show([]); });
+    }
+    this._drawForecast();
+  }
+
+  _dropForecast() {
+    // The connection may be closed already
+    for (const stop of (this._fc && this._fc.stop) || []) Promise.resolve().then(stop).catch(() => {});
+    this._fc = null;
+  }
+
+  /** One entry per day from today on; without a daily forecast put together from the hours or half days. */
+  _forecastDays() {
+    const rows = this._fc.rows, daily = rows.daily || [], half = rows.twice_daily || [];
+    const list = daily.length ? daily : half.length ? half : rows.hourly || [], hourly = list === rows.hourly;
+    const today = new Date().setHours(0, 0, 0, 0), days = new Map();
+    for (const r of list) {
+      const t = Date.parse(r.datetime), day = new Date(t).setHours(0, 0, 0, 0);
+      if (!(day >= today)) continue;
+      if (!days.has(day)) days.set(day, { day, hi: null, lo: null, rain: null, chance: null, off: Infinity });
+      const d = days.get(day), low = r.templow != null ? r.templow : list === daily ? null : r.temperature;
+      if (r.temperature != null) d.hi = d.hi == null ? r.temperature : Math.max(d.hi, r.temperature);
+      if (low != null) d.lo = d.lo == null ? low : Math.min(d.lo, low);
+      if (r.precipitation != null) d.rain = (d.rain || 0) + r.precipitation;
+      if (r.precipitation_probability != null) d.chance = Math.max(d.chance || 0, r.precipitation_probability);
+      const off = Math.abs(new Date(t).getHours() - 13); // the weather around noon stands for the day
+      if (r.condition && off < d.off) { d.off = off; d.condition = r.condition; }
+      d.last = new Date(t).getHours();
+    }
+    // The last day of an hourly forecast may end in the morning: its highest value would be wrong
+    return [...days.values()].filter((d) => !hourly || d.day === today || d.last >= 18).sort((a, b) => a.day - b.day).slice(0, FORECAST_DAYS);
+  }
+
+  _conditionImage(condition, night) {
+    const names = CONDITION_IMAGES[condition];
+    if (!names) return "";
+    const folder = String(this._config.weather_icons || "").replace(/\/?$/, "/");
+    return `${folder}${names[night ? 1 : 0]}.png`;
+  }
+
+  /** Amount of rain; inches need two decimals. */
+  _rainText(v) {
+    const unit = this._state("weather").attributes.precipitation_unit || "mm";
+    return `${this._fmt(v, unit === "in" ? 2 : 1)} ${unit}`;
+  }
+
+  _drawForecast() {
+    const box = this._$("#days"), fc = this._fc, state = this._state("weather");
+    if (this._page !== "forecast" || !box) return;
+    const t = TEXT[this._lang], hours = this._$("#hours");
+    if (fc) fc.hour = new Date().setMinutes(0, 0, 0);
+    const days = fc && state ? this._forecastDays() : [];
+    hours.hidden = !fc || !state || !this._drawHours(hours);
+    if (!days.length) {
+      const msg = document.createElement("div");
+      msg.className = "msg";
+      msg.textContent = fc && fc.waiting ? t.fc_loading : `${t.fc_none} ${this._config.entities.weather}`;
+      box.replaceChildren(msg);
+      return;
+    }
+    const degrees = (v) => `${this._fmt(v, 0)}°`, today = new Date().setHours(0, 0, 0, 0);
+    box.innerHTML = days.map((d) => {
+      const wet = [d.chance == null ? "" : `${this._fmt(d.chance, 0)} %`, d.rain == null || (d.chance != null && d.rain < 0.05) ? "" : this._rainText(d.rain)].filter(Boolean).join(" · ");
+      const image = this._conditionImage(d.condition, false);
+      return `<div class="day"><div class="name">${d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" })}</div>
+        <div class="date">${this._date(d.day)}</div><img alt="" ${image ? `src="${image}"` : `style="visibility:hidden"`}>
+        <div><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
+        <div class="wet">${wet ? `<svg viewBox="0 0 24 24"><path d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg>${wet}` : ""}</div></div>`;
+    }).join("");
+  }
+
+  /** The next 24 hours: temperature as a line, rain as bars, every third hour with image and value. False without data. */
+  _drawHours(el) {
+    const from = new Date().setMinutes(0, 0, 0), rows = (this._fc.rows.hourly || [])
+      .map((r) => ({ ...r, t: Date.parse(r.datetime) })).filter((r) => r.t >= from && r.t < from + DAY && r.temperature != null).sort((a, b) => a.t - b.t);
+    if (rows.length < 3) return false;
+    el.hidden = false; // to measure it
+    const t = TEXT[this._lang], em = this._size || 10, plot = el.querySelector(".hplot"), W = plot.clientWidth, H = plot.clientHeight;
+    if (!W || !H) return true;
+    const amount = rows.some((r) => r.precipitation != null), wet = rows.map((r) => (amount ? r.precipitation : r.precipitation_probability) || 0);
+    const chance = Math.max(...rows.map((r) => r.precipitation_probability || 0));
+    const known = amount || rows.some((r) => r.precipitation_probability != null);
+    const rain = amount ? `${t.rain_sum} <b></b>` : `${t.rain_chance} <b></b>`;
+    el.querySelector(".chead").innerHTML = `<span class="t">${t.next24}</span>${known ? `<span class="s"><small>${rain}</small></span>` : ""}`;
+    if (known) {
+      const b = el.querySelector(".chead b");
+      b.style.cssText = "all:unset;color:var(--fg);font-size:1.33em;margin-left:.2em";
+      b.textContent = amount ? this._rainText(wet.reduce((a, v) => a + v, 0)) : `${this._fmt(chance, 0)} %`;
+    }
+
+    const gap = rows[1].t - rows[0].t, start = rows[0].t, end = rows[rows.length - 1].t + gap, L = 1.5 * em, R = 0.5 * em;
+    const x = (ms) => L + ((ms - start) / (end - start)) * (W - L - R);
+    const image = 6 * em, top = image + 2.4 * em, bottom = H - 2.6 * em; // images, then line and bars, then the hours
+    const temps = rows.map((r) => r.temperature), mid = (Math.max(...temps) + Math.min(...temps)) / 2, span = Math.max(4, Math.max(...temps) - Math.min(...temps));
+    const y = (v) => top + (0.5 - (v - mid) / span) * (bottom - top - 1.5 * em);
+    const most = amount ? Math.max(this._state("weather").attributes.precipitation_unit === "in" ? 0.1 : 2, ...wet) : 100;
+    const sun = this._sunTimes(), clock = (ms) => new Date(ms).getHours() * 60 + new Date(ms).getMinutes();
+    let svg = `<line x1="0" x2="${W}" y1="${bottom}" y2="${bottom}" style="stroke:var(--line)"/>`, line = "", marks = "", next = start;
+    rows.forEach((r, i) => {
+      const h = (wet[i] / most) * (bottom - top) * 0.8, x0 = x(r.t), middle = x(r.t + gap / 2);
+      if (h > 0.5) svg += `<rect x="${x0 + 1.5}" width="${x(r.t + gap) - x0 - 3}" y="${bottom - h}" height="${h}" rx="2" style="fill:${BLUE}" opacity=".6"/>`;
+      line += `${i ? "L" : "M"}${middle.toFixed(1)},${y(r.temperature).toFixed(1)}`;
+      if (r.t < next) return;
+      next = r.t + 3 * HOUR;
+      const night = r.condition === "clear-night" || (!!sun && (clock(r.t) < clock(sun.rise) || clock(r.t) >= clock(sun.set)));
+      const src = this._conditionImage(r.condition, night);
+      if (src) marks += `<image href="${src}" x="${middle - image / 2}" y="0" width="${image}" height="${image}"/>`;
+      marks += `<circle cx="${middle}" cy="${y(r.temperature)}" r="${0.35 * em}" style="fill:${ORANGE}"/>
+        <text class="t" x="${middle}" y="${y(r.temperature) - 0.9 * em}" font-size="${2 * em}">${this._fmt(r.temperature, 0)}°</text>
+        <text x="${middle}" y="${H - 0.7 * em}" font-size="${1.5 * em}">${this._time(r.t)}</text>`;
+    });
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${svg}<path d="${line}" fill="none" style="stroke:${ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>${marks}</svg>`;
+    return true;
   }
 
   /* ----- extra pages (any card) ----- */
@@ -1666,6 +1845,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // New day without new sensor data: do not keep showing the values of yesterday
     if (this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) { this._updateToday(); this._updateValues(); }
     if (this._hass) { this._updateWarning(); this._updateSun(); }
+    if (this._fc && this._fc.hour !== new Date().setMinutes(0, 0, 0)) this._drawForecast(); // the next hour has begun
     const d = new Date();
     el.textContent = `${this._date(d, { year: true, weekday: true })}  ${this._time(d)}`;
   }

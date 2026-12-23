@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.17.0 (2026-12-23)
+
+### Added
+- Forecast page: the next 7 days and 24 hours from a weather entity. It appears when `weather` is set.
+
+### Changed
+- Visual editor: the weather entity has its own group, "Forecast page: weather entity".
+
 ## 1.16.0 (2026-12-23)
 
 ### Added
