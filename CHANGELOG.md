@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.19.0 (2026-12-23)
+
+### Added
+- Visual editor: new tab "Extra pages" to add, edit, move and delete pages with other cards.
+
+### Fixed
+- Visual editor: switches and fields that are not set in YAML looked off or empty although their standard value was in use.
+
 ## 1.18.2 (2026-12-23)
 
 ### Changed

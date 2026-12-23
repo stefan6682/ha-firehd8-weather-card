@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.18.2";
+const FHD8_VERSION = "1.19.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -660,6 +660,10 @@ const FORM_LABELS = {
   station_symbols: ["Battery and signal symbols", "Symbole für Batterie und Signal"],
   color_scales: ["Colour scales for UV and air quality", "Farbskalen für UV und Luftqualität"],
   colored_temperature: ["Coloured temperature", "Farbige Temperatur"],
+  title: ["Text on the button", "Text auf dem Knopf"],
+  icon: ["Icon for the navigation", "Symbol für die Navigation"],
+  width: ["Width of the card (empty = 928; smaller = shown larger)", "Breite der Karte (leer = 928; kleiner = größer dargestellt)"],
+  card: ["Card (YAML)", "Karte (YAML)"],
   version: ["Fire HD 8 Weather Card, version", "Fire HD 8 Weather Card, Version"],
   theme: ["Design", "Design"],
   theme_button: ["Button beside the clock to switch light and dark", "Knopf neben der Uhr zum Umschalten von hell und dunkel"],
@@ -728,8 +732,15 @@ function buildConfigForm() {
         schema: [{ name: "battery_low", selector: number(0, 5, "V", 0.1) }, { name: "data_timeout", selector: number(0, 1440, "min") }] },
     ] },
   ];
+  const text = Object.fromEntries(Object.entries({
+    pages: ["Extra pages", "Eigene Seiten"], add: ["Add page", "Seite hinzufügen"], choose: ["Choose the card for the new page", "Karte für die neue Seite auswählen"],
+    card: ["Card on this page", "Karte auf dieser Seite"], code: ["Code editor", "Code-Editor"], visual: ["Visual editor", "Visueller Editor"],
+    left: ["Move page to the left", "Seite nach links"], right: ["Move page to the right", "Seite nach rechts"], remove: ["Delete page", "Seite löschen"],
+  }).map(([key, value]) => [key, value[l]]));
   return {
-    tabs,
+    tabs, text,
+    pageSchema: [{ name: "", type: "grid", schema: [{ name: "title", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }] },
+      { name: "width", selector: number(200, 3000, "px") }],
     // All on one page, in case the editor with tabs cannot be used; "constant" is text only and not saved
     schema: [...tabs.flatMap((tab) => tab.schema), { name: "version", type: "constant", value: FHD8_VERSION }],
     computeLabel: (s) => (FORM_LABELS[s.name] ? FORM_LABELS[s.name][l] : undefined),
@@ -2285,12 +2296,14 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 }
 
-/** Visual editor: the sections of buildConfigForm() on three tabs, each with a form of Home Assistant. */
+/** Visual editor: the sections of buildConfigForm() on tabs with forms of Home Assistant, and a tab for the extra pages. */
 class FireHd8WeatherCardEditor extends HTMLElement {
   setConfig(config) {
-    this._config = config;
+    this._setData(config);
     if (!this.shadowRoot) this._build();
     this._update();
+    // Changed elsewhere, e.g. in the code editor
+    if (this._pagesBox && JSON.stringify(this._pages) !== this._pagesShown) this._drawPages();
   }
 
   set hass(hass) {
@@ -2298,59 +2311,220 @@ class FireHd8WeatherCardEditor extends HTMLElement {
     if (this.shadowRoot) this._update();
   }
 
+  /** The dashboard; Home Assistant sets it because the editor has this property. The card picker needs it. */
+  set lovelace(lovelace) {
+    this._lovelace = lovelace;
+    if (this.shadowRoot) this._update();
+  }
+  get lovelace() { return this._lovelace; }
+
+  /** Options that are not set are shown with their standard value, or a switch would look off although it is on. */
+  _setData(config) {
+    this._config = config;
+    this._data = { ...DEFAULT_OPTIONS, ...config };
+  }
+
+  /** Save only what is set or was changed, in the order it had. */
+  _formChanged(value) {
+    const config = {};
+    for (const key of [...Object.keys(this._config), ...Object.keys(value).filter((k) => !(k in this._config))]) {
+      if (!(key in value) || (!(key in this._config) && value[key] === DEFAULT_OPTIONS[key])) continue;
+      config[key] = value[key];
+    }
+    this._save(config);
+  }
+
+  _save(config) {
+    this._setData(config);
+    this._update();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+
   _build() {
     this._form = buildConfigForm();
-    this._forms = []; // made when a tab is opened, and kept with the sections opened in it
+    this._panels = []; // made when a tab is opened, and kept with the sections opened in it
     const version = this._form.schema.find((s) => s.name === "version");
     this.attachShadow({ mode: "open" }).innerHTML = `<style>
-      .tabs { display: flex; margin-bottom: 24px; border-bottom: 1px solid var(--divider-color); }
-      button { flex: 1 1 auto; min-height: 48px; padding: 8px 12px; margin-bottom: -1px; font: inherit; font-weight: 500; cursor: pointer;
-        color: var(--secondary-text-color); background: none; border: 0; border-bottom: 2px solid transparent; }
-      button[aria-selected="true"] { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+      button { font: inherit; font-weight: 500; cursor: pointer; color: var(--secondary-text-color); background: none; border: 0; }
       button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+      button:disabled { opacity: .4; cursor: default; }
+      .tabs { display: flex; margin-bottom: 24px; border-bottom: 1px solid var(--divider-color); }
+      .tabs button { flex: 1 1 auto; min-height: 48px; padding: 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+      .tabs [aria-selected="true"] { color: var(--primary-color); border-bottom-color: var(--primary-color); }
       [hidden] { display: none !important; }
       ha-form { display: block; }
       .version { margin-top: 24px; color: var(--secondary-text-color); }
-    </style><div class="tabs" role="tablist"></div><div class="forms"></div>
+      .list, .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+      .list button, .tools button { min-height: 40px; padding: 4px 14px; border: 1px solid var(--divider-color); border-radius: 20px; }
+      .list [aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); }
+      .page { margin-top: 16px; padding: 16px 12px; border: 1px solid var(--divider-color); border-radius: 8px; }
+      .page p { margin: 24px 0 12px; font-weight: 500; }
+      .tools { margin-top: 20px; } .tools .delete { margin-left: auto; color: var(--error-color, #db4437); }
+    </style><div class="tabs" role="tablist"></div><div class="panels"></div>
     <div class="version">${this._form.computeLabel(version)}: ${version.value}</div>`;
     const bar = this.shadowRoot.querySelector(".tabs");
-    this._buttons = this._form.tabs.map((tab, i) => {
-      const button = document.createElement("button");
-      button.type = "button";
+    this._buttons = [...this._form.tabs.map((tab) => tab.title), this._form.text.pages].map((title, i) => {
+      const button = this._button(title, () => this._open(i));
       button.setAttribute("role", "tab");
-      button.textContent = tab.title;
-      button.addEventListener("click", () => this._open(i));
       bar.append(button);
       return button;
     });
     this._open(0);
   }
 
+  _button(text, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  _newForm(schema, changed) {
+    const form = document.createElement("ha-form");
+    form.schema = schema;
+    form.computeLabel = this._form.computeLabel;
+    form.addEventListener("value-changed", (e) => { e.stopPropagation(); changed(e.detail.value); });
+    return form;
+  }
+
   _open(index) {
-    if (!this._forms[index]) {
-      const form = document.createElement("ha-form");
-      form.schema = this._form.tabs[index].schema;
-      form.computeLabel = this._form.computeLabel;
-      form.addEventListener("value-changed", (e) => {
-        e.stopPropagation();
-        this._config = e.detail.value;
-        this._update();
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
-      });
-      this._forms[index] = form;
-      this.shadowRoot.querySelector(".forms").append(form);
+    if (!this._panels[index]) {
+      const tab = this._form.tabs[index];
+      this._panels[index] = tab ? this._newForm(tab.schema, (value) => this._formChanged(value)) : document.createElement("div");
+      this.shadowRoot.querySelector(".panels").append(this._panels[index]);
+      if (!tab) {
+        this._pagesBox = this._panels[index];
+        this._selected = 0;
+        this._drawPages();
+      }
     }
-    this._forms.forEach((form, i) => { form.hidden = i !== index; });
+    this._panels.forEach((panel, i) => { panel.hidden = i !== index; });
     this._buttons.forEach((button, i) => button.setAttribute("aria-selected", String(i === index)));
     this._update();
   }
 
   _update() {
-    for (const form of this._forms.filter(Boolean)) {
-      form.hass = this._hass;
-      form.data = this._config;
+    this._panels.forEach((panel) => { if (panel !== this._pagesBox) { panel.hass = this._hass; panel.data = this._data; } });
+    for (const el of this._pageParts || []) {
+      el.hass = this._hass;
+      if (el.localName !== "ha-form") el.lovelace = this._lovelace;
     }
   }
+
+  /* ----- extra pages ----- */
+
+  get _pages() { return Array.isArray(this._config.pages) ? this._config.pages : []; }
+
+  _savePages(pages) {
+    const { pages: _, ...rest } = this._config;
+    this._pagesShown = JSON.stringify(pages);
+    this._save(pages.length ? { ...this._config, pages } : rest);
+  }
+
+  /** List of the pages with "add", and below it the selected page. A new page is saved once it has a card. */
+  _drawPages() {
+    const t = this._form.text, pages = this._pages, adding = !(this._selected < pages.length), i = adding ? pages.length : this._selected;
+    this._selected = i;
+    this._pagesShown = JSON.stringify(pages);
+    if (adding && !this._draft) this._draft = {};
+    const select = (k) => { this._selected = k; this._drawPages(); };
+    const list = document.createElement("div");
+    list.className = "list";
+    [...pages.map((page, k) => page.title || `${k + 1}`), `+ ${t.add}`].forEach((title, k) => {
+      const button = this._button(title, () => select(k));
+      button.setAttribute("aria-pressed", String(k === i));
+      list.append(button);
+    });
+
+    const box = document.createElement("div"), heading = document.createElement("p");
+    box.className = "page";
+    heading.textContent = adding ? t.choose : t.card;
+    const form = this._newForm(this._form.pageSchema, (value) => {
+      const page = Object.fromEntries(Object.entries(value).filter(([, v]) => v !== "" && v != null));
+      form.data = page;
+      if (adding) { this._draft = page; return; }
+      // The card may have been changed since this form was filled
+      this._savePages(this._pages.map((p, k) => (k === i ? { ...page, card: p.card } : p)));
+      list.children[i].textContent = page.title || `${i + 1}`;
+    });
+    form.data = adding ? this._draft : pages[i];
+    const place = document.createElement("div"), tools = document.createElement("div");
+    tools.className = "tools";
+    box.append(form, heading, place, tools);
+    this._pageParts = [form];
+    this._pagesBox.replaceChildren(list, box);
+    this._update();
+
+    const setCard = (card) => {
+      if (!card || !card.type) return;
+      if (!adding) { this._savePages(this._pages.map((p, k) => (k === i ? { ...p, card } : p))); return; }
+      const page = { ...this._draft, card };
+      this._draft = null;
+      this._savePages([...this._pages, page]);
+      this._drawPages();
+    };
+    const move = (by) => {
+      const moved = [...this._pages];
+      moved.splice(i + by, 0, ...moved.splice(i, 1));
+      this._savePages(moved);
+      select(i + by);
+    };
+    if (!adding) {
+      const left = this._button("←", () => move(-1)), right = this._button("→", () => move(1));
+      left.disabled = i === 0; right.disabled = i === pages.length - 1;
+      left.setAttribute("aria-label", t.left); right.setAttribute("aria-label", t.right);
+      const remove = this._button(t.remove, () => {
+        this._savePages(this._pages.filter((p, k) => k !== i));
+        select(Math.max(0, i - 1));
+      });
+      remove.className = "delete";
+      tools.append(left, right, remove);
+    }
+
+    // The card is chosen and edited with the elements that Home Assistant uses for its stack cards
+    loadCardEditors().then((loaded) => {
+      if (!place.isConnected && this._pagesBox.firstChild !== list) return; // another page was selected meanwhile
+      const el = loaded ? document.createElement(adding ? "hui-card-picker" : "hui-card-element-editor")
+        : this._newForm([{ name: "card", required: true, selector: { object: {} } }], (value) => { el.data = value; setCard(value.card); });
+      if (!loaded) el.data = { card: adding ? undefined : pages[i].card };
+      else {
+        el.hass = this._hass;
+        el.lovelace = this._lovelace;
+        if (!adding) {
+          el.value = pages[i].card;
+          const code = this._button(t.code, () => el.toggleMode());
+          tools.prepend(code);
+          el.addEventListener("GUImode-changed", (e) => {
+            e.stopPropagation();
+            code.textContent = e.detail.guiMode ? t.code : t.visual;
+            code.disabled = e.detail.guiModeAvailable === false;
+          });
+        }
+        el.addEventListener("config-changed", (e) => { e.stopPropagation(); setCard(e.detail.config); });
+      }
+      this._pageParts = [form, el];
+      place.replaceChildren(el);
+      this._update();
+    });
+  }
+}
+
+/** Card picker and card editor of Home Assistant, loaded with the editor of a stack card. False if they are not available. */
+let cardEditors;
+function loadCardEditors() {
+  const ready = () => !!customElements.get("hui-card-picker") && !!customElements.get("hui-card-element-editor");
+  if (ready()) return Promise.resolve(true);
+  cardEditors = cardEditors || (async () => {
+    try {
+      const name = "hui-vertical-stack-card", late = new Promise((resolve) => setTimeout(resolve, 5000));
+      if (!customElements.get(name)) (await window.loadCardHelpers()).createCardElement({ type: "vertical-stack", cards: [] });
+      await Promise.race([customElements.whenDefined(name), late]);
+      await customElements.get(name).getConfigElement();
+    } catch (e) { console.warn("firehd8-weather-card: card editor", e); }
+    return ready();
+  })();
+  return cardEditors;
 }
 
 customElements.define("firehd8-weather-card-editor", FireHd8WeatherCardEditor);

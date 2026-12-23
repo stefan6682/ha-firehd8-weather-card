@@ -97,7 +97,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 4. Open the **Sensors** tab and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
 5. On the **Forecast & warnings** tab, open **Pressure for the forecast** and pick your pressure sensor.
 
-The editor has three tabs. The version number of the card that is loaded is shown at the bottom.
+The editor has four tabs. The version number of the card that is loaded is shown at the bottom.
 
 **Display**
 
@@ -128,6 +128,10 @@ The editor has three tabs. The version number of the card that is loaded is show
 | Weather images and altitude | Image folder, sensor altitude, image scaling |
 | Fog detection | Humidity from which the fog image is shown |
 | Warnings | Battery voltage and time without data that trigger the warning |
+
+**Extra pages**: add pages with any other card, see [Extra pages](#extra-pages).
+
+Options you have not set are shown with their standard value. Only what you change is saved.
 
 The form is in German or English, depending on your Home Assistant language.
 
@@ -392,7 +396,12 @@ of `rain_total`, so the totals start with the first day your station recorded. I
 
 ### Extra pages
 
-Each entry in `pages` adds a button and a page with one Home Assistant card, built-in or custom:
+Add pages with one Home Assistant card each, built-in or custom.
+
+In the visual editor open the **Extra pages** tab, enter a text for the button and an icon, and choose the card. The page is
+saved as soon as it has a card. The arrows change the order of the pages.
+
+In YAML each entry in `pages` adds a button and a page:
 
 ```yaml
 pages:
