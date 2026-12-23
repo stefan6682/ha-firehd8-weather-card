@@ -28,7 +28,7 @@ views:
         minmax_scale: true                      # position between today's minimum and maximum
         compass: true                           # wind direction as a compass
         daylight: true                          # line from sunrise to sunset, fills up during the day
-        rain_bars: true                         # rain per hour as bars (History page)
+        rain_bars: true                         # rain as bars (History and Forecast page)
         moon_phase: true                        # real moon phase in the night image
         station_symbols: true                   # battery and signal symbols (Station page)
         color_scales: false                     # colour scales below UV index and air quality

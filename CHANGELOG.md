@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.23.0 (2026-12-23)
+
+### Added
+- Forecast page: bars behind the days show the expected rain. The option `rain_bars` switches them off.
+
 ## 1.22.0 (2026-12-23)
 
 ### Added

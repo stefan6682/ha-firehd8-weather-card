@@ -234,6 +234,8 @@ entities:
 ```
 
 - Up to 7 days with weather image, highest and lowest temperature, chance and amount of rain.
+- A blue bar behind each day shows how much rain is expected, compared with the wettest day. In a [narrow card](#narrow-card) the bar lies behind the amount.
+  If the entity gives no amounts, the bars show the chance of rain. `rain_bars: false` hides them.
 - The next 24 hours with the temperature as a line and the rain as bars. If the entity gives no amount of rain, the bars show the chance of rain.
 - It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
@@ -334,7 +336,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `minmax_scale` | `true` | Where the current temperature lies between today's minimum and maximum |
 | `compass` | `true` | The wind direction as a compass; the arrow sits where the wind comes from |
 | `daylight` | `true` | Sunrise and sunset, with a line between them that fills up during the day |
-| `rain_bars` | `true` | Rain per hour as bars on the History page instead of the daily total |
+| `rain_bars` | `true` | Rain as bars: per hour on the History page instead of the daily total, and behind the days of the Forecast page |
 | `station_symbols` | `true` | Battery and signal symbols on the Station page |
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |

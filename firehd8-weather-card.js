@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.22.0";
+const FHD8_VERSION = "1.23.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -371,9 +371,9 @@ const FHD8_STYLE = `<style>
     font-family: "Trebuchet MS", Roboto, "Noto Sans", sans-serif; line-height: 1; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent; }
   .root { --bg: #000; --fg: #fff; --label: #b4b4b4; --unit: #d0d0d0; --na: #777; --line: #303030; --line2: #242424; --dim: #474747; --icon: #8fa3b5;
-    --mark: #6aabf1; --active: #24507f; --blue: #338ced; --orange: #e76624; --sun: #f2a600; --warn: #ffb02e; }
+    --low: #86bdf5; --mark: #6aabf1; --active: #24507f; --blue: #338ced; --orange: #e76624; --sun: #f2a600; --warn: #ffb02e; }
   .root.light { --bg: #f3f5f7; --fg: #14202b; --label: #52606d; --unit: #3b4854; --na: #9aa5b0; --line: #d3dae1; --line2: #e0e5ea; --dim: #b9c3cc; --icon: #6b7c8c;
-    --mark: #1f6fc4; --active: #1f6fc4; --blue: #1f6fc4; --orange: #cf4f0c; --sun: #e89300; --warn: #a84f00; }
+    --low: #17528f; --mark: #1f6fc4; --active: #1f6fc4; --blue: #1f6fc4; --orange: #cf4f0c; --sun: #e89300; --warn: #a84f00; }
   /* theme "ha": together with "light" if the theme is a light one. Blue and orange stay, they stand for cold and warm */
   .root.ha { --bg: var(--ha-card-background, var(--card-background-color, #1c1c1c)); --embed: transparent; --fg: var(--primary-text-color, #e1e1e1); --label: var(--secondary-text-color, #9b9b9b); --unit: var(--label);
     --na: var(--disabled-text-color, #777); --line: var(--divider-color, #303030); --line2: var(--line); --icon: var(--label);
@@ -542,9 +542,12 @@ const FHD8_STYLE = `<style>
   .day { flex: 1; min-width: 0; text-align: center; white-space: nowrap; } .day + .day { border-left: 1px solid var(--line); }
   .day .name { font-size: 2.2em; } .day .date { font-size: 1.5em; color: var(--label); margin-top: .3em; }
   .day img { display: block; height: 8.4em; width: 100%; object-fit: contain; margin: .5em 0; filter: var(--edge, none); }
-  .day .hi { font-size: 3.2em; } .day .lo { font-size: 2.2em; color: ${BLUE}; margin-left: .25em; }
+  .day .hi { font-size: 3.2em; } .day .lo { font-size: 2.2em; color: var(--low); margin-left: .25em; }
   .day .wet { font-size: 1.5em; color: var(--label); margin-top: .7em; height: 1.2em; }
   .day svg { height: 1.1em; width: 1.1em; fill: ${BLUE}; vertical-align: -.15em; margin-right: .25em; }
+  /* rain of the day: a bar behind the image and the temperatures, standing on the amount */
+  .day { position: relative; isolation: isolate; }
+  .day .bar { position: absolute; z-index: -1; left: 14%; right: 14%; bottom: 2.2em; height: calc(var(--rain) * 12.4em); min-height: .3em; background: ${BLUE}; opacity: .38; border-radius: .4em .4em 0 0; }
   .days > .msg { flex: 1; font-size: 2em; line-height: 1.4; color: var(--label); text-align: center; }
   .hours { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: .6em; }
   .hplot { flex: 1; min-height: 0; } .hplot svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -596,6 +599,8 @@ const FHD8_STYLE = `<style>
   .narrow .day img { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; }
   .narrow .day > :nth-child(4) { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: right; } .narrow .day .lo { display: inline-block; min-width: 2.6em; }
   .narrow .day .wet { grid-area: 1 / 3 / 3 / 4; align-self: center; margin: 0; }
+  .narrow .day .bar { grid-area: 1 / 3 / 3 / 4; position: static; align-self: center; height: 3em; min-height: 0; width: calc(var(--rain) * 100%); min-width: .3em; border-radius: 0 .4em .4em 0; }
+  .narrow .day .wet { padding-left: .5em; color: var(--unit); }
   .narrow .days > .msg { flex: none; }
   .narrow footer { height: 9.4em; grid-template: 5.8em 1fr / auto 1fr; padding: 0 1.2em .4em; }
   .narrow nav { grid-area: 1 / 1 / 2 / 3; } .narrow nav button { flex: 1 1 auto; min-width: 0; padding: 0 .3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .narrow nav.many button { font-size: 1.6em; }
@@ -721,7 +726,7 @@ const FORM_LABELS = {
   minmax_scale: ["Min/max scale", "Min/Max-Skala"],
   compass: ["Compass for the wind direction", "Kompass für die Windrichtung"],
   daylight: ["Daylight line with sunrise and sunset", "Tageslichtlinie mit Sonnenauf- und -untergang"],
-  rain_bars: ["Rain per hour as bars", "Regen pro Stunde als Balken"],
+  rain_bars: ["Rain as bars (per hour, and per day in the forecast)", "Regen als Balken (pro Stunde, und pro Tag in der Vorhersage)"],
   moon_phase: ["Real moon phase in the night image", "Echte Mondphase im Nachtbild"],
   station_symbols: ["Battery and signal symbols", "Symbole für Batterie und Signal"],
   color_scales: ["Colour scales for UV and air quality", "Farbskalen für UV und Luftqualität"],
@@ -1274,6 +1279,13 @@ class FireHd8WeatherCard extends HTMLElement {
       box.replaceChildren(msg);
       return;
     }
+    // Bars for the amount of rain, or for its chance if the weather entity has no amounts
+    const amounts = days.some((d) => d.rain != null), inch = state.attributes.precipitation_unit === "in";
+    const most = amounts ? Math.max(inch ? 0.2 : 5, ...days.map((d) => d.rain || 0)) : 100;
+    const bar = (d) => {
+      const v = (amounts ? d.rain : d.chance) || 0;
+      return this._config.rain_bars === true && v >= (amounts ? (inch ? 0.005 : 0.05) : 1) ? `<i class="bar" style="--rain:${(v / most).toFixed(3)}"></i>` : "";
+    };
     const degrees = (v) => `${this._fmt(v, 0)}°`, today = new Date().setHours(0, 0, 0, 0);
     box.innerHTML = days.map((d) => {
       const wet = [d.chance == null ? "" : `${this._fmt(d.chance, 0)} %`, d.rain == null || (d.chance != null && d.rain < 0.05) ? "" : this._rainText(d.rain)].filter(Boolean).join(" · ");
@@ -1281,7 +1293,7 @@ class FireHd8WeatherCard extends HTMLElement {
       return `<div class="day"><div class="name">${d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" })}</div>
         <div class="date">${this._date(d.day)}</div><img alt="" ${image ? `src="${image}"` : `style="visibility:hidden"`}>
         <div><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
-        <div class="wet">${wet ? `<svg viewBox="0 0 24 24"><path d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg>${wet}` : ""}</div></div>`;
+        <div class="wet">${wet ? `<svg viewBox="0 0 24 24"><path d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg>${wet}` : ""}</div>${bar(d)}</div>`;
     }).join("");
   }
 
