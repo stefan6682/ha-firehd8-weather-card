@@ -97,7 +97,8 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 
 | Section | Settings |
 |---|---|
-| (top) | Language, time until the card returns to the main page, navigation with text or icons |
+| (top) | Language, time until the card returns to the main page, dark or light design, navigation with text or icons |
+| (bottom) | Version number of the card that is loaded |
 | Outdoor | Temperature, min, max, humidity, rain, dew point, absolute humidity |
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Sun and UV | UV index, brightness, solar radiation |
@@ -186,6 +187,8 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `weather_icons` | `/local/weather_icons/` | Folder with the weather images |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
+| `theme` | `dark` | `dark`, `light` or `auto` (light while the sun is up), see [Light design](#light-design) |
+| `theme_button` | `true` | Button beside the clock to switch light and dark by hand; only with `theme: light` or `auto` |
 | `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
 | `fields` | 12 fields | Which values the Weather page shows, and in what order, see [Your own fields](#your-own-fields) |
 | `field_names` | – | Short names for your own entities on the Weather page (YAML only) |
@@ -228,6 +231,22 @@ field_names:
 
 The upper picture shows `navigation: icons_text`, the lower one `navigation: icons`. For [extra pages](#extra-pages) set an
 icon with `icon`; a page without one keeps its name.
+
+### Light design
+
+![Weather page in the light design](images/light.jpg)
+
+```yaml
+theme: auto        # dark, light or auto
+```
+
+- `auto` is light while the sun is up and dark after sunset. It uses the `sun.sun` entity of Home Assistant.
+- With `light` and `auto` a sun or moon beside the clock switches by hand. With `auto` your choice counts until the next
+  sunrise or sunset, with `light` until you switch back. Each device remembers its own choice.
+- `theme_button: false` hides the button.
+- With `night_mode: true` the card is dark after sunset, also with `theme: light`; the button still switches to light.
+- The animated background has its own colours in the light design. The stars are only shown in the dark one.
+- [Extra pages](#extra-pages) get the light colours too, if their cards use the colours of the Home Assistant theme.
 
 ### Number, date and time format
 

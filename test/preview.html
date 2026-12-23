@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?nav=icons_text|icons, ?nf=comma_decimal|decimal_comma|space_comma|quote_decimal|none|system : number format, ?df=DMY|MDY|YMD|system : date, ?tf=12|24|system : time, ?range=week|month|year, ?fields=wind,rain,sensor.pool, ?newstation : statistics since 3 days, ?nosensors, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?nav=icons_text|icons, ?nf=comma_decimal|decimal_comma|space_comma|quote_decimal|none|system : number format, ?df=DMY|MDY|YMD|system : date, ?tf=12|24|system : time, ?range=week|month|year, ?fields=wind,rain,sensor.pool, ?newstation : statistics since 3 days, ?theme=light|auto, ?nosensors, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -170,7 +170,7 @@
   put("sensor.pool", 24.37, "°C"); Object.assign(states["sensor.pool"].attributes, { friendly_name: "Garten Pool Wassertemperatur Sensor", icon: "mdi:pool" });
   put("sensor.muell", "Biotonne"); states["sensor.muell"].attributes.friendly_name = "Nächste Abfuhr";
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
-  card.setConfig({ ...own, weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", ...graphics, ...fx });
+  card.setConfig({ ...own, weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };

@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.15.0 (2026-12-23)
+
+### Added
+- Light design: `theme: light`, or `theme: auto` for light by day and dark after sunset. The dark design stays the standard.
+- A sun or moon beside the clock switches by hand (`theme_button`).
+- The visual editor shows the version number of the card at the bottom.
+
 ## 1.14.0 (2026-12-23)
 
 ### Added
