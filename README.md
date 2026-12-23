@@ -102,6 +102,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 | Station page | Rain per hour and in total, batteries, solar storage, reception |
 | Warnings | Battery voltage and time without data that trigger the warning |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
+| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols and night mode |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
 | Weather image: fog | Humidity from which the fog image is shown |
@@ -137,10 +138,36 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
+| Graphics | see below | Nine switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | see below | Sensors |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
+
+### Graphics
+
+Each graphic has its own switch, in the visual editor under **Graphics** or in YAML with `true` or `false`:
+
+| Option | Default | Shows |
+|---|---|---|
+| `temperature_curve` | `true` | The last 24 h behind the outdoor temperature |
+| `minmax_scale` | `true` | Where the current temperature lies between today's minimum and maximum |
+| `compass` | `true` | The wind direction as a compass; the arrow sits where the wind comes from |
+| `daylight` | `true` | Sunrise, sunset and the position of the sun, as a line below the temperature |
+| `rain_bars` | `true` | Rain per hour as bars on the History page instead of the daily total |
+| `station_symbols` | `true` | Battery and signal symbols on the Station page |
+| `color_scales` | `false` | Colour scales below the UV index and the air quality |
+| `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
+| `night_mode` | `false` | The whole display dimmed and in warm colours after sunset |
+
+![Night mode with all graphics switched on](images/night.jpg)
+
+*Night mode with all graphics switched on.*
+
+- `daylight` and `night_mode` use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
+  so a time that has passed today is taken from tomorrow and can be off by a few minutes.
+- The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
+- Night mode darkens the picture, not the backlight of the tablet.
 
 ### Extra pages
 
@@ -229,7 +256,7 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
-`?extra` (extra page with a demo card).
+`?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset).
 
 ## Changelog
 

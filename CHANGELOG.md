@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.6.0 (2026-12-23)
+
+### Added
+- Graphics, each with its own switch in the visual editor. On by default:
+  - Main page: temperature curve of the last 24 h, min/max scale, compass for the wind direction, daylight line
+    with sunrise and sunset.
+  - History page: rain per hour as bars instead of the daily total.
+  - Station page: battery and signal symbols.
+- Off by default: colour scales for UV index and air quality, coloured temperature, night mode.
+
 ## 1.5.0 (2026-12-22)
 
 ### Added

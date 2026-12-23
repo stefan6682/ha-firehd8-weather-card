@@ -20,6 +20,16 @@ views:
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
         battery_low: 2.4                        # warning below this station battery voltage (0 = off)
         data_timeout: 10                        # warning after this many minutes without data (0 = off)
+        # Graphics (true = on)
+        temperature_curve: true                 # last 24 h behind the outdoor temperature
+        minmax_scale: true                      # position between today's minimum and maximum
+        compass: true                           # wind direction as a compass
+        daylight: true                          # line with sunrise, sunset and the sun
+        rain_bars: true                         # rain per hour as bars (History page)
+        station_symbols: true                   # battery and signal symbols (Station page)
+        color_scales: false                     # colour scales below UV index and air quality
+        colored_temperature: false              # blue when cold, orange when hot
+        night_mode: false                       # dimmed and warm after sunset
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:
         #   - title: Solar

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?night : after sunset -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -47,7 +47,19 @@
   for (const [k, [v, u]] of Object.entries(mode === "extreme" ? extreme : normal)) put(P + k, mode === "missing" ? "unavailable" : v, u);
   put("sensor.buro_ts0201_temperature", mode === "extreme" ? 28.8 : 22.6, "°C");
   put("sensor.buro_ts0201_humidity", 45, "%");
-  put("sun.sun", "above_horizon");
+  // Normal case: rain showers at fixed hours, as a daily total
+  const RAIN = { 1: 0.6, 2: 1.5, 3: 2.1, 4: 0.9, 8: 0.3, 9: 1.2, 13: 0.6, 19: 1.8, 20: 2.7, 21: 0.9 };
+  const rainTotal = (t) => {
+    const d = new Date(t), h = d.getHours();
+    let sum = (RAIN[h] || 0) * d.getMinutes() / 60;
+    for (let i = 0; i < h; i++) sum += RAIN[i] || 0;
+    return sum;
+  };
+  if (!mode) put(P + "regen_pro_tag", rainTotal(now).toFixed(1), "mm");
+  // Like the real sun.sun: always the next sunrise and sunset. The mock day lasts from 5 h ago to in 3 h
+  const night = q.has("night"), H = 3600000, next = (t) => new Date(t > now ? t : t + 24 * H).toISOString();
+  put("sun.sun", night ? "below_horizon" : "above_horizon");
+  states["sun.sun"].attributes = { next_rising: next(now - (night ? 9 : 5) * H), next_setting: next(now + (night ? -1 : 3) * H) };
 
   // 24 h mock history ending at the current value; a 1 h sensor gap 8 h ago
   const callWS = async ({ entity_ids, start_time }) => Object.fromEntries(entity_ids.map((id) => {
@@ -57,6 +69,7 @@
       if (id.endsWith("temperatur")) v = cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
+      if (id.endsWith("regen_pro_tag") && !mode) v = rainTotal(now - m * 60000);
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
       rows.push({ s: m > 480 && m < 540 && !id.endsWith("luftdruck") ? "unavailable" : v.toFixed(1), lu: (now - m * 60000) / 1000 });
     }
@@ -70,7 +83,9 @@
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
   const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", card: { type: "custom:demo-card", height: 700 } }] : [];
-  card.setConfig({ weather_icons: "/weather_icons/", pages });
+  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "color_scales", "colored_temperature", "night_mode"];
+  const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
+  card.setConfig({ weather_icons: "/weather_icons/", pages, ...graphics });
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS };
