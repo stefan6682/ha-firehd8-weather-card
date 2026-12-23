@@ -7,7 +7,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.25.1";
+const FHD8_VERSION = "1.26.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -364,7 +364,7 @@ const TEMPLATE = `
 
 // 1em of .root = 1/60 of the design height (10 px on a Fire HD 8)
 const PICTURE_STYLE = `
-  img.missing, image.missing, img:not(.missing) + ha-icon, image:not(.missing) + foreignObject { display: none !important; }`;
+  img.missing, image.missing, img:not(.missing) + .drawn, image:not(.missing) + .drawn { display: none !important; }`;
 const FHD8_STYLE = `<style>
   :host { display: block; box-sizing: border-box; background: #000; overflow: hidden; }
   * { box-sizing: border-box; }
@@ -373,9 +373,11 @@ const FHD8_STYLE = `<style>
     font-family: "Trebuchet MS", Roboto, "Noto Sans", sans-serif; line-height: 1; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent; }
   .root { --bg: #000; --fg: #fff; --label: #b4b4b4; --unit: #d0d0d0; --na: #777; --line: #303030; --line2: #242424; --dim: #474747; --icon: #8fa3b5;
-    --low: #86bdf5; --mark: #6aabf1; --active: #24507f; --blue: #338ced; --orange: #e76624; --sun: #f2a600; --warn: #ffb02e; }
+    --low: #86bdf5; --mark: #6aabf1; --active: #24507f; --blue: #338ced; --orange: #e76624; --sun: #f2a600; --warn: #ffb02e;
+    --moon1: #fbfbf4; --moon2: #cfd3d8; --moon3: #8d949e; --pale: #e6f1fb; --mist: #b4c1ce; } /* drawn weather images */
   .root.light { --bg: #f3f5f7; --fg: #14202b; --label: #52606d; --unit: #3b4854; --na: #9aa5b0; --line: #d3dae1; --line2: #e0e5ea; --dim: #b9c3cc; --icon: #6b7c8c;
-    --low: #17528f; --mark: #1f6fc4; --active: #1f6fc4; --blue: #1f6fc4; --orange: #cf4f0c; --sun: #e89300; --warn: #a84f00; }
+    --low: #17528f; --mark: #1f6fc4; --active: #1f6fc4; --blue: #1f6fc4; --orange: #cf4f0c; --sun: #e89300; --warn: #a84f00;
+    --moon1: #a9b5c4; --moon2: #7d8b9d; --moon3: #566476; --pale: #4a90d6; --mist: #8395a7; }
   /* theme "ha": together with "light" if the theme is a light one. Blue and orange stay, they stand for cold and warm */
   .root.ha { --bg: var(--ha-card-background, var(--card-background-color, #1c1c1c)); --embed: transparent; --fg: var(--primary-text-color, #e1e1e1); --label: var(--secondary-text-color, #9b9b9b); --unit: var(--label);
     --na: var(--disabled-text-color, #777); --line: var(--divider-color, #303030); --line2: var(--line); --icon: var(--label);
@@ -543,9 +545,7 @@ const FHD8_STYLE = `<style>
   .days { flex: 1.15; min-height: 0; display: flex; align-items: center; }
   .day { flex: 1; min-width: 0; text-align: center; white-space: nowrap; } .day + .day { border-left: 1px solid var(--line); }
   .day .name { font-size: 2.2em; } .day .date { font-size: 1.5em; color: var(--label); margin-top: .3em; }
-  .day img { display: block; height: 8.4em; width: 100%; object-fit: contain; margin: .5em 0; filter: var(--edge, none); }
-  .day ha-icon, .hplot ha-icon { display: flex; align-items: center; justify-content: center; height: 8.4em; margin: .5em 0; --mdc-icon-size: 6.6em; }
-  .hplot ha-icon { height: 100%; margin: 0; --mdc-icon-size: 4.2em; }
+  .day img, .day .drawn { display: block; height: 8.4em; width: 100%; object-fit: contain; margin: .5em 0; filter: var(--edge, none); }
   .day .hi { font-size: 3.2em; } .day .lo { font-size: 2.2em; color: var(--low); margin-left: .25em; }
   .day .wet { font-size: 1.5em; color: var(--label); margin-top: .7em; height: 1.2em; }
   .day svg { height: 1.1em; width: 1.1em; fill: ${BLUE}; vertical-align: -.15em; margin-right: .25em; }
@@ -600,8 +600,7 @@ const FHD8_STYLE = `<style>
   .narrow .days { flex: 1.9; flex-direction: column; align-items: stretch; justify-content: center; }
   .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
   .narrow .day .name { align-self: end; } .narrow .day .date { grid-area: 2 / 1; }
-  .narrow .day img { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; }
-  .narrow .day ha-icon { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; --mdc-icon-size: 4.6em; }
+  .narrow .day img, .narrow .day .drawn { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; }
   .narrow .day .temps { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: right; } .narrow .day .lo { display: inline-block; min-width: 2.6em; }
   .narrow .day .wet { grid-area: 1 / 3 / 3 / 4; align-self: center; margin: 0; }
   .narrow .day .bar { grid-area: 1 / 3 / 3 / 4; position: static; align-self: center; height: 3em; min-height: 0; width: calc(var(--rain) * 100%); min-width: .3em; border-radius: 0 .4em .4em 0; }
@@ -639,25 +638,58 @@ const EXTRA_WIDTH = 928; // px an extra card is laid out with before it is scale
 
 /* ---------- weather images ---------- */
 
-/** Symbols of Home Assistant in place of images that are missing in the folder: [name after "mdi:weather-", colour]. */
-const PICTURE_ICONS = {
-  sunny: ["sunny", "--sun"], "clear-night": ["night", "--label"], fair: ["partly-cloudy", "--sun"], "fair-night": ["night-partly-cloudy", "--label"],
-  "partly-cloudy": ["partly-cloudy", "--sun"], "partly-cloudy-night": ["night-partly-cloudy", "--label"], cloudy: ["cloudy", "--label"], "cloudy-night": ["cloudy", "--label"],
-  rain: ["pouring", "--blue"], sleet: ["snowy-rainy", "--blue"], snow: ["snowy", "--blue"], snowstorm: ["snowy-heavy", "--blue"],
-  thunderstorm: ["lightning-rainy", "--sun"], "thunderstorm-day": ["lightning-rainy", "--sun"], "thunderstorm-night": ["lightning-rainy", "--sun"],
-  fog: ["fog", "--label"], haze: ["hazy", "--label"], windy: ["windy", "--label"],
-};
 const missingPictures = new Set(); // so that a missing image does not flicker with each update
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const pictureUrl = (folder, name) => (folder ? `${String(folder).replace(/\/?$/, "/")}${name}.png` : "");
-const pictureIcon = (name, cls = "") => {
-  const [icon, color] = PICTURE_ICONS[name] || PICTURE_ICONS.cloudy;
-  return `<ha-icon class="${cls}" icon="mdi:weather-${icon}" style="color:var(${color})"></ha-icon>`;
-};
-/** Class and address of an image; the symbol has to follow right after it. */
+
+/* Drawn weather images, in place of images that are missing in the folder; 175 x 120 like those */
+const DRAWN = (() => {
+  const CLOUD = "M52 92a24 24 0 0 1-3-47.8a34 34 0 0 1 64-10a29 29 0 0 1 22 57.8z", UP = "translate(6 -12) scale(.93)", FRONT = "translate(22 22) scale(.86)", SMALL = "translate(72 50) scale(.5)";
+  // "#name" becomes a fill that only this image uses, see drawPicture()
+  const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r * 1.75}" fill="#glow"/><g stroke="#ffc02e" stroke-width="${r * 0.2}" stroke-linecap="round">${
+    [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M${r * 1.32} 0h${r * 0.3}" transform="translate(${x} ${y}) rotate(${a})"/>`).join("")}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#sun"/>`;
+  const moon = (x, y, r) => `<path d="M${x + r * 0.25} ${y - r}a${r} ${r} 0 1 0 ${r * 0.72} ${r * 1.32}a${r * 0.82} ${r * 0.82} 0 0 1 ${-r * 0.72} ${-r * 1.32}z" fill="#moon"/>`;
+  const star = (x, y, r) => `<path transform="translate(${x} ${y}) scale(${r})" d="M0-1Q.15-.15 1 0Q.15.15 0 1Q-.15.15-1 0Q-.15-.15 0-1z" style="fill:var(--pale)"/>`;
+  const cloud = (place, fill = "cloud") => `<g transform="${place}"><path d="${CLOUD}" fill="#${fill}" filter="#shadow"/><path d="M55 49a27 27 0 0 1 50-9" fill="none" stroke="#fff" stroke-opacity="${fill === "dark" ? 0.35 : 0.8}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  const drop = (x, y) => `<path transform="translate(${x} ${y})" d="M0 0c5 7 7 10.500 7 14a7 7 0 0 1-14 0c0-3.500 2-7 7-14z" fill="#drop"/>`;
+  const flake = (x, y) => `<path transform="translate(${x} ${y})" d="M-7 0H7M-3.500-6.100L3.500 6.100M3.500-6.100L-3.500 6.100" style="fill:none;stroke:var(--pale)" stroke-width="2.6" stroke-linecap="round"/>`;
+  const lines = (d) => `<path d="${d}" style="fill:none;stroke:var(--mist)" stroke-width="7" stroke-linecap="round"/>`;
+  const bolt = `<path d="M96 64l-19 27h13l-7 24 25-32h-14l10-19z" fill="#bolt" filter="#shadow"/>`, mist = lines("M46 80h84M58 94h84M42 108h70");
+  const dark = cloud(UP, "dark"), storm = drop(64, 84) + drop(126, 84) + dark + bolt, cloudy = cloud("translate(74.700 9.500) scale(.62)", "dark") + cloud("translate(-8 8)");
+  return {
+    sunny: sun(88, 60, 30), "clear-night": moon(84, 60, 34) + star(124, 34, 9) + star(138, 62, 6) + star(118, 82, 5),
+    fair: sun(80, 54, 29) + cloud(SMALL), "fair-night": moon(80, 54, 32) + cloud(SMALL),
+    "partly-cloudy": sun(66, 44, 24) + cloud(FRONT), "partly-cloudy-night": moon(64, 42, 28) + cloud(FRONT), cloudy, "cloudy-night": cloudy,
+    rain: drop(66, 82) + drop(92, 90) + drop(118, 82) + dark, sleet: drop(66, 84) + flake(93, 100) + drop(119, 84) + dark,
+    snow: flake(66, 92) + flake(93, 103) + flake(120, 92) + cloud(UP), snowstorm: flake(60, 92) + flake(124, 92) + dark + bolt,
+    thunderstorm: storm, "thunderstorm-day": sun(58, 34, 20) + storm, "thunderstorm-night": moon(56, 32, 22) + storm,
+    fog: cloud(UP) + mist, haze: sun(88, 46, 22) + mist,
+    windy: lines("M36 48h66a14 14 0 1 0-14-14M36 66h92a15 15 0 1 1-15 15M36 84h50a11 11 0 1 1-11 11"),
+  };
+})();
+const DRAWN_FILLS = (() => {
+  const stops = (list) => list.map(([at, color, opacity = 1]) => `<stop offset="${at}" style="stop-color:${color};stop-opacity:${opacity}"/>`).join("");
+  const down = (...list) => ["linearGradient", `x1="0" y1="0" x2="0" y2="1"`, stops(list)], round = (place, ...list) => ["radialGradient", place, stops(list)];
+  return {
+    sun: round(`cx=".38" cy=".34" r=".75"`, [0, "#fff6c2"], [0.45, "#ffd23e"], [1, "#f28c0f"]), glow: round("", [0.5, "#ffc933", 0.55], [1, "#ffb300", 0]),
+    moon: round(`cx=".36" cy=".34" r=".8"`, [0, "var(--moon1)"], [0.6, "var(--moon2)"], [1, "var(--moon3)"]),
+    cloud: down([0, "#fff"], [0.55, "#d3dae2"], [1, "#93a0ae"]), dark: down([0, "#c3ccd6"], [0.55, "#8593a2"], [1, "#53606e"]),
+    drop: down([0, "#8ecbff"], [1, "#1f78d8"]), bolt: down([0, "#fff2a0"], [1, "#ffae00"]),
+    shadow: ["filter", `x="-20%" y="-20%" width="140%" height="150%"`, `<feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".35"/>`],
+  };
+})();
+let drawn = 0;
+function drawPicture(name, cls = "", place = "") {
+  // Each image has fills of its own: those of a hidden image can't be used by another one
+  const id = `drawn${drawn++}`, used = new Set();
+  const body = (DRAWN[name] || DRAWN.cloudy).replace(/(fill|filter)="#([a-z]+)"/g, (_, attribute, fill) => { used.add(fill); return `${attribute}="url(#${id}${fill})"`; });
+  const fills = [...used].map((fill) => { const [tag, attributes, content] = DRAWN_FILLS[fill]; return `<${tag} id="${id}${fill}" ${attributes}>${content}</${tag}>`; }).join("");
+  return `<svg class="drawn ${cls}" viewBox="0 0 175 120" aria-hidden="true" ${place}><defs>${fills}</defs>${body}</svg>`;
+}
+/** Class and address of an image; the drawn one has to follow right after it. */
 const pictureAttributes = (name, src, cls = "", attribute = "src") =>
   `data-picture="${name}" class="${cls}${!src || missingPictures.has(src) ? " missing" : ""}"${src ? ` ${attribute}="${esc(src)}"` : ""}`;
-/** Show the symbol if an image in here can't be loaded, and the image again as soon as it is there. */
+/** Show the drawn image if an image in here can't be loaded, and the image again as soon as it is there. */
 function watchPictures(root) {
   const seen = (e) => {
     const img = e.target;
@@ -898,7 +930,7 @@ class FireHd8PressureForecast extends HTMLElement {
     const image = (cls) => {
       if (!letter) cls += " nodata";
       // Browsers keep files from /local/ for weeks: with another version they load replaced images
-      return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${pictureIcon(name, cls)}`;
+      return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${drawPicture(name, cls)}`;
     };
     if (icon) {
       this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
@@ -946,9 +978,8 @@ class FireHd8PressureForecast extends HTMLElement {
 
 const PRESSURE_ICON_STYLE = `
   :host { display: flex; align-items: center; justify-content: center; height: 100%; box-sizing: border-box; padding: 8px; overflow: hidden; cursor: pointer; }
-  img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-  img.fit-width { flex: none; height: auto; }
-  ha-icon { --mdc-icon-size: 13em; }
+  img, .drawn { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .fit-width { flex: none; height: auto; }
   .nodata { opacity: .35; }
   .warn { font-size: 1.6em; line-height: 1.3; color: var(--warn); overflow-wrap: anywhere; }
 `;
@@ -956,7 +987,6 @@ const PRESSURE_STYLE = `
   :host { display: flex; flex-direction: column; overflow: hidden; line-height: 1.2; cursor: pointer; }
   .main { flex: none; display: flex; align-items: center; gap: .8em; }
   .weather-img { flex: none; width: 8.2em; height: 5.6em; object-fit: contain; filter: var(--edge, none); }
-  ha-icon.weather-img { display: flex; align-items: center; justify-content: center; --mdc-icon-size: 5em; }
   .nodata { opacity: .35; }
   .forecast { font-size: 1.45em; }
   .sub { font-size: .9em; color: var(--label); margin-top: .35em; }
@@ -1608,7 +1638,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const wet = [d.chance == null ? "" : `${this._fmt(d.chance, 0)} %`, d.rain == null || (d.chance != null && d.rain < 0.05) ? "" : this._rainText(d.rain)].filter(Boolean).join(" · ");
       const image = this._conditionImage(d.condition, false), folder = this._config.weather_icons;
       return `<div class="day"><div class="name">${d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" })}</div>
-        <div class="date">${this._date(d.day)}</div>${image ? `<img alt="" ${pictureAttributes(image, pictureUrl(folder, image))}>${pictureIcon(image)}` : `<img alt="" style="visibility:hidden">`}
+        <div class="date">${this._date(d.day)}</div>${image ? `<img alt="" ${pictureAttributes(image, pictureUrl(folder, image))}>${drawPicture(image)}` : `<img alt="" style="visibility:hidden">`}
         <div class="temps"><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
         <div class="wet">${wet ? `<svg viewBox="0 0 24 24"><path d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg>${wet}` : ""}</div>${bar(d)}</div>`;
     }).join("");
@@ -1649,7 +1679,7 @@ class FireHd8WeatherCard extends HTMLElement {
       next = r.t + (this._narrow ? 4 : 3) * HOUR;
       const night = r.condition === "clear-night" || (!!sun && (clock(r.t) < clock(sun.rise) || clock(r.t) >= clock(sun.set)));
       const name = this._conditionImage(r.condition, night), place = `x="${middle - image / 2}" y="0" width="${image}" height="${image}"`;
-      if (name) marks += `<image ${place} ${pictureAttributes(name, pictureUrl(this._config.weather_icons, name), "", "href")}/><foreignObject ${place}>${pictureIcon(name)}</foreignObject>`;
+      if (name) marks += `<image ${place} ${pictureAttributes(name, pictureUrl(this._config.weather_icons, name), "", "href")}/>${drawPicture(name, "", `${place} style="width:${image}px;height:${image}px"`)}`;
       marks += `<circle cx="${middle}" cy="${y(r.temperature)}" r="${0.35 * em}" style="fill:${ORANGE}"/>
         <text class="t" x="${middle}" y="${y(r.temperature) - 0.9 * em}" font-size="${2 * em}">${this._fmt(r.temperature, 0)}°</text>
         <text x="${middle}" y="${H - 0.7 * em}" font-size="${1.5 * em}">${this._time(r.t)}</text>`;

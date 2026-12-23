@@ -19,7 +19,7 @@ views:
         theme: auto                             # dark, light, auto (light while the sun is up) or ha (as Home Assistant)
         theme_button: true                      # sun or moon beside the clock to switch by hand
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
-        weather_icons: /local/weather_icons/    # weather images; without them: icons of Home Assistant
+        weather_icons: /local/weather_icons/    # weather images; without them: the drawn images of the card
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
         battery_low: 2.4                        # warning below this station battery voltage (0 = off)
         data_timeout: 10                        # warning after this many minutes without data (0 = off)

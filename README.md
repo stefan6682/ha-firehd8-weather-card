@@ -36,7 +36,7 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
 ## Requirements
 
 - Home Assistant 2024.10 or newer. No other card is needed.
-- Optional: photo-like [weather images](#weather-images). Without them the card shows the weather icons of Home Assistant.
+- Optional: photo-like [weather images](#weather-images). Without them the card shows its own drawn ones.
 - Optional: **kiosk-mode** from HACS, to hide the Home Assistant header and sidebar.
 
 ## Installation
@@ -198,7 +198,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 |---|---|---|
 | `language` | `auto` | `auto` (follows Home Assistant), `de` or `en` |
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
-| `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = icons of Home Assistant |
+| `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
@@ -246,7 +246,11 @@ forecast:
 
 ### Weather images
 
-The images in the screenshots are the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
+The card has its own drawn weather images, so it works without any image files. They appear wherever an image is missing:
+
+![Weather and Forecast page with the drawn weather images](images/drawn.jpg)
+
+If you prefer photo-like images, copy them into the image folder. The images in the other screenshots are the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
 by VClouds. They have their own terms of use, so they are not part of this repository:
 
 1. Download them there and check the terms.
@@ -256,7 +260,7 @@ by VClouds. They have their own terms of use, so they are not part of this repos
    `37`→`thunderstorm-day`, `43`→`snowstorm`, `47`→`thunderstorm-night` (all `.png`).
 3. Copy them to `/config/www/weather_icons/`, or to another folder that you enter under `weather_icons`.
 
-Other images work too if the files have these names. If a file is missing, the card shows an icon of Home Assistant in its place.
+Other images work too if the files have these names. If a file is missing, the card shows its drawn image in its place.
 
 ### Forecast page
 
@@ -397,7 +401,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
 - `moon_phase` works with the four clear and cloudy night images of the [VClouds set](#weather-images). In the thunderstorm image the
-  moon is almost hidden and stays full. Other image sets are not changed.
+  moon is almost hidden and stays full. Other image sets are not changed. The moon in the drawn images is always a crescent.
 - Night mode darkens the picture, not the backlight of the tablet.
 
 ### Animated background
@@ -548,7 +552,7 @@ has the matching names.
 |---|---|
 | "Custom element doesn't exist" | Is the resource added as a **JavaScript module**? Reload the browser |
 | "Entity not found" in place of the weather image | Select the right pressure sensor |
-| Simple icons instead of the weather images | Image folder; it must contain `sunny.png`, `rain.png` and so on, see [Weather images](#weather-images) |
+| Drawn images instead of your weather images | Image folder; it must contain `sunny.png`, `rain.png` and so on, see [Weather images](#weather-images) |
 | Weather image is dimmed | The card is still collecting pressure history (at least 1 h) |
 | "No forecast from weather.…" | The weather entity is not available or has no forecast. Choose another one |
 | Fog is shown too often | Raise the fog humidity (default 95 %) |
@@ -561,7 +565,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?noimages` (icons instead of weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
