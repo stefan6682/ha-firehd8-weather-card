@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.16.0 (2026-12-23)
+
+### Added
+- Night mode with your own times: `night_from` and `night_to`. Without them it still runs from sunset to sunrise.
+
 ## 1.15.0 (2026-12-23)
 
 ### Added

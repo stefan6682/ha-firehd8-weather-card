@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.15.0";
+const FHD8_VERSION = "1.16.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -86,6 +86,15 @@ const IAQ_MAX = 350;
 const UV_COLORS = ["#0aac23", "#fbb315", "#f18a59", "#dc3c3d", "#a65fd6"];
 const UV_MAX = 12;
 const uvLevel = (v) => [3, 6, 8, 11].filter((min) => Math.round(v) >= min).length;
+
+/** Minutes after midnight of "22:00" or "22:00:00"; null = not set, NaN = not a time. */
+function minuteOfDay(time) {
+  if (time == null || time === "") return null;
+  // YAML can read 22:00 without quotes as a number: 1320 minutes, 22:00:00 as 79200 seconds
+  if (typeof time === "number") return time >= 0 && time < 86400 ? Math.floor(time < 1440 ? time : time / 60) : NaN;
+  const [, h, m] = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(time).trim()) || [];
+  return h < 24 && m < 60 ? h * 60 + Number(m) : NaN;
+}
 
 const BLUE = "var(--blue)", ORANGE = "var(--orange)"; // different in the dark and the light design
 const CHARTS = [
@@ -624,7 +633,9 @@ const FORM_LABELS = {
   version: ["Fire HD 8 Weather Card, version", "Fire HD 8 Weather Card, Version"],
   theme: ["Design", "Design"],
   theme_button: ["Button beside the clock to switch light and dark", "Knopf neben der Uhr zum Umschalten von hell und dunkel"],
-  night_mode: ["Night mode: dimmed after sunset", "Nachtmodus: gedimmt nach Sonnenuntergang"],
+  night_mode: ["Night mode: dimmed at night", "Nachtmodus: nachts gedimmt"],
+  night_from: ["Night mode from (empty: sunset)", "Nachtmodus von (leer: Sonnenuntergang)"],
+  night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
   label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
   background_sunny: ["Sunshine (day)", "Sonnenschein (Tag)"],
@@ -660,7 +671,9 @@ function buildConfigForm() {
         schema: [{ name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown",
           options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }] },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
-        schema: ["theme_button", ...GRAPHICS.filter((name) => name !== "animated_background")].map((name) => ({ name, selector: { boolean: {} } })) },
+        schema: ["theme_button", ...GRAPHICS.filter((name) => name !== "animated_background")].flatMap((name) => [{ name, selector: { boolean: {} } },
+          // Shown while the switch is on; older versions of Home Assistant always show them
+          ...(name === "night_mode" ? ["night_from", "night_to"].map((time) => ({ name: time, selector: { time: { no_second: true } }, visible: { field: "night_mode", value: true } })) : [])]) },
       { name: "", type: "expandable", title: l ? "Animierter Hintergrund" : "Animated background", icon: "mdi:weather-partly-rainy", flatten: true,
         schema: [...["animated_background", ...CONDITIONS].map((name) => ({ name, selector: { boolean: {} } })),
           { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["stars", "Stars", "Sterne"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
@@ -802,6 +815,9 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!Array.isArray(fields)) throw new Error("fields: must be a list");
     const unknown = fields.find((key) => !FIELDS[key] && !isEntity(String(key)));
     if (unknown !== undefined) throw new Error(`fields: "${unknown}" is neither a known field nor an entity`);
+    for (const key of ["night_from", "night_to"]) {
+      if (Number.isNaN(minuteOfDay(config && config[key]))) throw new Error(`${key}: "${config[key]}" is not a time like "22:00"`);
+    }
     this._config = {
       ...DEFAULT_OPTIONS,
       ...config,
@@ -1370,18 +1386,34 @@ class FireHd8WeatherCard extends HTMLElement {
 
   get _sunState() { return (this._hass.states["sun.sun"] || {}).state || ""; }
 
+  /** Night mode is on now: from night_from to night_to, by default from sunset to sunrise. */
+  get _dimmed() {
+    const c = this._config;
+    if (c.night_mode !== true) return false;
+    let from = minuteOfDay(c.night_from), to = minuteOfDay(c.night_to);
+    const minute = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+    if (from == null || to == null) {
+      const sun = this._sunTimes();
+      if ((from == null && to == null) || !sun) return this._sunState === "below_horizon";
+      if (from == null) from = minute(sun.set);
+      if (to == null) to = minute(sun.rise);
+    }
+    const now = minute(Date.now());
+    return from < to ? now >= from && now < to : now >= from || now < to; // the second: over midnight
+  }
+
   /** A choice by hand counts until the next sunrise or sunset with theme "auto", else until the option is changed. */
   get _themeKey() { return this._config.theme === "auto" ? `auto ${this._sunState}` : this._config.theme; }
 
   get _light() {
-    const c = this._config, night = this._sunState === "below_horizon";
+    const c = this._config;
     if (!["light", "auto"].includes(c.theme)) return false;
     let saved = this._byHand;
     try { saved = JSON.parse(localStorage.getItem("firehd8-weather-card:theme")) || saved; } catch (e) { /* no storage: only until the page is loaded again */ }
     // 18 h: the tablet may have been off over a sunrise or sunset
     const valid = saved && saved.key === this._themeKey && (c.theme !== "auto" || Date.now() - saved.at < 18 * 3600e3);
     if (c.theme_button !== false && valid) return saved.light;
-    if (night && c.night_mode === true) return false; // the night mode dims the dark design
+    if (this._dimmed) return false; // the night mode dims the dark design
     return c.theme === "light" || this._sunState === "above_horizon";
   }
 
@@ -1415,8 +1447,8 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   _updateSun() {
-    const c = this._config, sun = this._hass.states["sun.sun"];
-    this._$(".root").classList.toggle("dark", !!sun && sun.state === "below_horizon");
+    const c = this._config;
+    this._$(".root").classList.toggle("dark", this._dimmed);
     this._updateTheme();
     if (c.daylight !== true) return;
     const el = this._$("#daylight"), times = this._sunTimes();

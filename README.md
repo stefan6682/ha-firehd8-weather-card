@@ -244,7 +244,7 @@ theme: auto        # dark, light or auto
 - With `light` and `auto` a sun or moon beside the clock switches by hand. With `auto` your choice counts until the next
   sunrise or sunset, with `light` until you switch back. Each device remembers its own choice.
 - `theme_button: false` hides the button.
-- With `night_mode: true` the card is dark after sunset, also with `theme: light`; the button still switches to light.
+- While `night_mode` dims the display the card is dark, also with `theme: light`; the button still switches to light.
 - The animated background has its own colours in the light design. The stars are only shown in the dark one.
 - [Extra pages](#extra-pages) get the light colours too, if their cards use the colours of the Home Assistant theme.
 
@@ -270,7 +270,9 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
-| `night_mode` | `false` | The whole display dimmed and in warm colours after sunset |
+| `night_mode` | `false` | The whole display dimmed and in warm colours at night |
+| `night_from` | sunset | Night mode starts at this time, e.g. `"22:00"` |
+| `night_to` | sunrise | Night mode ends at this time, e.g. `"06:30"` |
 | `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages |
 | `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
 
@@ -282,7 +284,9 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 
 *Night mode with all graphics switched on.*
 
-- `daylight` and `night_mode` use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
+- `night_from` and `night_to` may go over midnight, and you can set only one of them. The visual editor shows them when night
+  mode is on (older versions of Home Assistant always show them).
+- `daylight` and `night_mode` (without own times) use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
 - `moon_phase` works with the four clear and cloudy night images of the Pressure Forecast Card. In the thunderstorm image the

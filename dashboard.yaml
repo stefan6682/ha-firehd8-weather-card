@@ -33,7 +33,9 @@ views:
         station_symbols: true                   # battery and signal symbols (Station page)
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
-        night_mode: false                       # dimmed and warm after sunset
+        night_mode: false                       # dimmed and warm at night
+        # night_from: "22:00"                   # own times for night mode; without them sunset and sunrise
+        # night_to: "06:30"
         label_icons: false                      # small symbol beside each label
         animated_background: false              # sun, rain, snow, thunderstorm, fog and storm behind the Weather page
         background_sunny: true                  # one switch for each condition of the animated background

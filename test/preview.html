@@ -162,6 +162,10 @@
   const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("icons")) graphics.label_icons = true;
+  if (q.has("dim")) { // ?dim=22:00-06:00 : night mode with own times, either may be missing
+    const [from, to] = q.get("dim").split("-");
+    Object.assign(graphics, { night_mode: true, night_from: from, night_to: to });
+  }
   const fx = q.has("fx") ? { animated_background: true, background_effect: q.get("fx") || "auto" } : {};
   put("binary_sensor.outdoor_ws90_wetterstation_regen", "off");
   // The sensors of the example dashboard
