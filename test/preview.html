@@ -15,6 +15,26 @@
     connectedCallback() { this.textContent = "→"; }
   });
 </script>
+<script>
+  // ?scene=fair|sunny|rain|thunderstorm|snow|fog|stars : matching weather, values, date and time, for the README pictures
+  // [date and time, sunrise, sunset, image, temperature, humidity, wind, gusts, direction, Beaufort, text, rain, UV, indoor temperature]
+  const SCENE = ({
+    fair: ["2026-05-20T15:24", "05:28", "21:02", "fair", 21.4, 54, 9.4, 17.3, "SW", 2, "Leichte Brise", null, 5, 22.6],
+    sunny: ["2026-07-12T14:10", "05:21", "21:19", "sunny", 27.8, 41, 7.2, 13.0, "SO", 2, "Leichte Brise", 0, 7, 24.3],
+    rain: ["2026-10-08T16:42", "07:22", "18:36", "rain", 11.6, 94, 21.6, 38.5, "W", 4, "Mäßige Brise", 9.3, 0, 21.8],
+    thunderstorm: ["2026-08-03T18:35", "05:48", "20:53", "thunderstorm", 19.2, 89, 32.4, 61.2, "WNW", 5, "Frische Brise", 14.7, 1, 24.9],
+    snow: ["2026-01-17T11:20", "07:58", "16:46", "snow", -2.3, 93, 13.7, 24.1, "NO", 3, "Schwache Brise", 0, 0, 21.2],
+    fog: ["2026-11-05T09:15", "07:05", "16:45", "fog", 3.8, 99, 1.8, 3.2, "N", 1, "Leiser Zug", 0, 0, 21.0],
+    stars: ["2026-09-14T22:48", "06:48", "19:27", "clear-night", 12.7, 71, 4.0, 7.6, "O", 1, "Leiser Zug", 0, 0, 22.1],
+  })[new URLSearchParams(location.search).get("scene")];
+  if (SCENE) {
+    const RealDate = Date, shift = new RealDate(SCENE[0]).getTime() - RealDate.now();
+    window.Date = class extends RealDate {
+      constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + shift); }
+      static now() { return RealDate.now() + shift; }
+    };
+  }
+</script>
 <script src="/ha-pressure-forecast-card/pressure-forecast-card.js"></script>
 <script type="module" src="../firehd8-weather-card.js"></script>
 </head>
@@ -61,16 +81,37 @@
   put("sun.sun", night ? "below_horizon" : "above_horizon");
   states["sun.sun"].attributes = { next_rising: next(now - (night ? 9 : 5) * H), next_setting: next(now + (night ? -1 : 3) * H), elevation: night ? -20 : 18 };
 
+  if (SCENE) {
+    const [at, rise, set, , t, rh, wind, gust, dir, bft, bftText, rain, uv, indoor] = SCENE;
+    const ah = (temp, hum) => (216.7 * (hum / 100) * 6.112 * Math.exp((17.62 * temp) / (243.12 + temp))) / (273.15 + temp);
+    const g = Math.log(rh / 100) + (17.62 * t) / (243.12 + t);
+    const values = { temperatur: t, luftfeuchtigkeit: rh, taupunkt: ((243.12 * g) / (17.62 - g)).toFixed(1), absolute_feuchte: ah(t, rh).toFixed(1),
+      windgeschwindigkeit: wind, windboen: gust, windrichtung_text: dir, windstarke: bft, windstarke_text: bftText, uv_index: uv, innen_absolute_feuchte: ah(indoor, 45).toFixed(1) };
+    if (rain != null) values.regen_pro_tag = rain;
+    if (uv === 5) Object.assign(values, { helligkeit: 62380, sonnenstrahlung: 492.3 });
+    for (const [k, v] of Object.entries(values)) states[P + k].state = String(v);
+    states["sensor.buro_ts0201_temperature"].state = String(indoor);
+    const time = (hm) => new Date(`${at.slice(0, 10)}T${hm}`).getTime(), dark = now < time(rise) || now > time(set);
+    states["sun.sun"].state = dark ? "below_horizon" : "above_horizon";
+    states["sun.sun"].attributes = { next_rising: next(time(rise)), next_setting: next(time(set)), elevation: dark ? -20 : 30 };
+  }
+
+  // Scenes: warmest at 15:00, difference to the current time
+  const daily = (t) => {
+    const part = (x) => { const d = new Date(x); return Math.cos(((d.getHours() + d.getMinutes() / 60 - 15) / 12) * Math.PI); };
+    return (SCENE[4] < 5 ? 1.6 : 4.5) * (part(t) - part(now));
+  };
+
   // 24 h mock history ending at the current value; a 1 h sensor gap 8 h ago
   // Hourly statistics of the last days, as in the recorder; the running hour is missing. 5 h without data 3 days ago
   const statistics = ({ statistic_ids, start_time }) => Object.fromEntries(statistic_ids.filter((id) => !(mode === "nostats")).map((id) => {
     const rows = [], cur = parseFloat(states[id] && states[id].state);
     for (let t = Date.parse(start_time); t + 3600000 <= now; t += 3600000) {
       const h = (now - t) / 3600000, hour = new Date(t).getHours();
-      if (h > 70 && h < 75) continue;
+      if (!SCENE && h > 70 && h < 75) continue;
       if (/regen/.test(id)) { rows.push({ start: t, change: h > 100 ? 0 : RAIN[hour] || 0 }); continue; }
       let v = cur;
-      if (id.endsWith("temperatur")) v = cur + 4 * Math.sin((hour - 9) / 3.82) + 2 * Math.sin(h / 30);
+      if (id.endsWith("temperatur")) v = SCENE ? cur + daily(t) + 2.5 * Math.sin(h / 26) : cur + 4 * Math.sin((hour - 9) / 3.82) + 2 * Math.sin(h / 30);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(h / 17));
       if (id.endsWith("windboen")) v = cur + 14 * Math.abs(Math.sin(h / 17));
       if (id.endsWith("luftdruck")) v = cur - 9 * Math.sin(h / 28);
@@ -83,12 +124,12 @@
     const cur = parseFloat(states[id].state), rows = [];
     for (let m = 1440; m >= 0; m -= 4) {
       let v = cur;
-      if (id.endsWith("temperatur")) v = cur + 3 * Math.sin(m / 230);
+      if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
       if (id.endsWith("regen_pro_tag") && !mode) v = rainTotal(now - m * 60000);
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
-      rows.push({ s: m > 480 && m < 540 && !id.endsWith("luftdruck") ? "unavailable" : v.toFixed(1), lu: (now - m * 60000) / 1000 });
+      rows.push({ s: !SCENE && m > 480 && m < 540 && !id.endsWith("luftdruck") ? "unavailable" : v.toFixed(1), lu: (now - m * 60000) / 1000 });
     }
     return [id, rows.filter((r) => r.lu * 1000 >= Date.parse(start_time))];
   }));
@@ -111,10 +152,18 @@
   card.hass = { language: q.get("lang") || "de", states, callWS };
   if (q.get("page")) card._show(q.get("page"));
   if (q.has("week")) card._setRange("week");
+  // The forecast has only invented pressure values: use the image of the scene
+  if (SCENE) {
+    setInterval(() => {
+      const img = card._icon && card._icon.shadowRoot && card._icon.shadowRoot.querySelector("img"), src = `/weather_icons/${SCENE[3]}.png`;
+      if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+    }, 50);
+  }
   // ?strike: a frozen flash of lightning, for the README picture
   if (q.has("strike")) {
+    clearTimeout(card._strikeTimer);
     const $ = (sel) => card.shadowRoot.querySelector(sel);
-    $("#bolt path").setAttribute("d", "M560,0L590,50L572,96L612,150L596,205L640,262L622,318");
+    $("#bolt path").setAttribute("d", "M668,0L690,46L674,92L708,148L692,204L728,262L712,330");
     $("#bolt").style.opacity = 0.85; $("#flash").style.opacity = 0.15;
   }
   window.card = card;

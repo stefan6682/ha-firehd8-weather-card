@@ -180,9 +180,11 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 
 ### Animated background
 
-![Weather page with raindrops on the window in the background](images/background.jpg)
-
-![Weather page with a starry sky at night](images/stars.jpg)
+| Sunshine | Heavy rain | Thunderstorm |
+|---|---|---|
+| ![Sunbeams behind the values](images/sunny.jpg) | ![Falling rain and drops on the window](images/rain.jpg) | ![Rain and lightning](images/thunderstorm.jpg) |
+| **Snow** | **Fog** | **Clear night** |
+| ![Falling snowflakes](images/snow.jpg) | ![Drifting fog](images/fog.jpg) | ![Starry sky](images/stars.jpg) |
 
 Switch it on with `animated_background: true`. It follows the weather at your station:
 
@@ -311,7 +313,8 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`).
+`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ## Changelog
 
