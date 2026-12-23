@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.13.1 (2026-12-23)
+
+### Fixed
+- Dates and times follow the date and time format in the Home Assistant user profile, on every page and in the charts.
+
+### Changed
+- The date in the footer includes the year.
+
 ## 1.13.0 (2026-12-23)
 
 ### Added

@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.13.0";
+const FHD8_VERSION = "1.13.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -770,15 +770,45 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   /** Texts and numbers are written anew when one of these changes. */
-  get _buildKey() { return `${this._lang}|${this._numberFormat.join()}`; }
+  get _buildKey() {
+    const user = this._locale;
+    return [this._lang, this._userLang, this._numberFormat, user.date_format, user.time_format].join("|");
+  }
+
+  /** Settings of the Home Assistant user profile: number_format, date_format, time_format, language. */
+  get _locale() { return (this._hass && this._hass.locale) || {}; }
+  /** Language that decides on a format: that of the user, unless the card has a language of its own. */
+  get _userLang() { return (this._config.language === "auto" && this._locale.language) || this._lang; }
 
   /** [locales, grouping] as set in the user profile of Home Assistant; undefined = format of the device. */
   get _numberFormat() {
-    const user = (this._hass && this._hass.locale) || {}, format = user.number_format;
+    const format = this._locale.number_format;
     if (format === "system") return [undefined, true];
     if (NUMBER_LOCALES[format]) return [NUMBER_LOCALES[format], format !== "none"];
-    // "language": the language of the user, unless the card has a language of its own
-    return [(this._config.language === "auto" && user.language) || this._lang, true];
+    return [this._userLang, true];
+  }
+
+  /** Date in the format of the user profile; the weekday in the language of the card. */
+  _date(time, { year = false, weekday = false } = {}) {
+    const d = new Date(time), format = this._locale.date_format;
+    const parts = new Intl.DateTimeFormat(format === "system" ? undefined : this._userLang,
+      { day: "numeric", month: "numeric", ...(year ? { year: "numeric" } : {}) }).formatToParts(d);
+    let text = parts.map((p) => p.value).join("");
+    if (["DMY", "MDY", "YMD"].includes(format)) {
+      const value = (type) => (parts.find((p) => p.type === type) || {}).value;
+      const order = [...format].map((c) => value({ D: "day", M: "month", Y: "year" }[c])).filter(Boolean);
+      const last = parts[parts.length - 1];
+      text = order.join(value("literal") || "/") + (format === "DMY" && last.type === "literal" ? last.value : ""); // "23.12."
+    }
+    return weekday ? `${d.toLocaleDateString(this._lang, { weekday: "short" })}, ${text}` : text;
+  }
+
+  /** Time in the format of the user profile, with 24 hours or AM/PM. */
+  _time(time, seconds = false) {
+    const format = this._locale.time_format, locale = format === "system" ? undefined : this._userLang;
+    const h12 = format === "12" || (format !== "24" && new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hour12);
+    return new Date(time).toLocaleTimeString(locale,
+      { hour: h12 ? "numeric" : "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), hourCycle: h12 ? "h12" : "h23" });
   }
 
   get _lang() {
@@ -1275,7 +1305,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$(".root").classList.toggle("daylight_on", !!times);
     if (!times) return;
     const f = (Date.now() - times.rise) / (times.set - times.rise);
-    const hm = (t) => new Date(t).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    const hm = (t) => this._time(t);
     const [from, to] = el.querySelectorAll("span");
     from.textContent = hm(times.rise); to.textContent = hm(times.set);
     el.querySelector("b").style.width = f > 0 && f < 1 ? `${f * 100}%` : 0; // the part of the day that has passed
@@ -1442,8 +1472,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (times.length) {
       const d = new Date(Math.max(...times));
       const today = d.toDateString() === new Date().toDateString();
-      when = (today ? "" : d.toLocaleDateString(this._lang, { day: "2-digit", month: "2-digit" }) + " ") +
-        d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      when = (today ? "" : `${this._date(d)} `) + this._time(d, true);
     }
     this._$("#updated").textContent = `${TEXT[this._lang].updated} ${when}`;
     if (this._page === "history") this._$$(".chart[data-chart]").forEach((el) => this._chartHead(el));
@@ -1456,8 +1485,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) { this._updateToday(); this._updateValues(); }
     if (this._hass) { this._updateWarning(); this._updateSun(); }
     const d = new Date();
-    el.textContent = d.toLocaleDateString(this._lang, { weekday: "short", day: "2-digit", month: "2-digit" }) + "  " +
-      d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    el.textContent = `${this._date(d, { year: true, weekday: true })}  ${this._time(d)}`;
   }
 
   /* ----- history charts ----- */
@@ -1668,15 +1696,15 @@ class FireHd8WeatherCard extends HTMLElement {
     const bars = this._barsOf(c), week = this._range === "week", data = this._shown;
     let title = bars ? (week ? t.per_day : t.rate) : t[c.id];
     if (c.id !== "temp") title += ` · ${week ? t.last7 : t.last24}`; // the switch stands there
-    const day = (ms) => new Date(ms).toLocaleDateString(this._lang, { weekday: "short", day: "2-digit", month: "2-digit" });
+    const day = (ms) => this._date(ms, { weekday: true });
     if (i != null && data && week) {
       const at = this._timeAt(i);
-      title = bars ? day(at) : `${day(at)} ${new Date(at).toLocaleTimeString(this._lang, { hour: "2-digit" })}`;
+      title = bars ? day(at) : `${day(at)} ${this._time(at)}`;
     } else if (i != null && data) {
       const at = new Date(this._timeAt(i));
-      title = at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+      title = this._time(at);
       const hour = bars && this._rainAt(i);
-      if (hour) title = [0, 1].map((h) => new Date(hour.t + h * 3600000).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" })).join(" – ");
+      if (hour) title = [0, 1].map((h) => this._time(hour.t + h * 3600000)).join(" – ");
     }
     el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>` + c.series.map((s) => {
       let v = i != null && data ? (data[s.key] || [])[i] : this._num(s.key);
@@ -1741,7 +1769,7 @@ class FireHd8WeatherCard extends HTMLElement {
     } else for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
       const tx = L + ((tick.getTime() - start) / (end - start)) * (W - L - R);
       if (tx < L + 1.5 * em || tx > W - R - 1.5 * em) continue;
-      svg += `<text x="${tx}" y="${H - 0.3 * em}" text-anchor="middle">${String(tick.getHours()).padStart(2, "0")}:00</text>`;
+      svg += `<text x="${tx}" y="${H - 0.3 * em}" text-anchor="middle">${this._time(tick)}</text>`;
     }
     if (bars) {
       const at = (ms) => L + Math.min(1, Math.max(0, (ms - start) / (end - start))) * (W - L - R);

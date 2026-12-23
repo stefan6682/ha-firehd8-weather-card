@@ -201,11 +201,11 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 The upper picture shows `navigation: icons_text`, the lower one `navigation: icons`. For [extra pages](#extra-pages) set an
 icon with `icon`; a page without one keeps its name.
 
-### Number format
+### Number, date and time format
 
-Numbers follow the number format in your Home Assistant user profile (**Profile → Number format**), for example `1.234,5`
-or `1,234.5`. The setting belongs to the user, so check it for the user that is logged in on the tablet. The pressure in the
-forecast panel on the History page is written by the Pressure Forecast Card and does not follow this setting yet.
+Numbers, dates and times follow the formats in your Home Assistant user profile (**Profile → Number format, Date format,
+Time format**), for example `1.234,5` or `1,234.5`, `23.12.2026` or `2026/12/23`, 24 hours or AM/PM. The setting belongs to the user, so check it for the user that is logged in on the tablet. The pressure in the
+forecast panel on the History page is written by the Pressure Forecast Card and does not follow the number format yet.
 
 ### Graphics
 
