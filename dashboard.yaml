@@ -48,7 +48,7 @@ views:
         background_wind: true
         background_effect: auto                 # to try it out: sunny, stars, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
         # Values on the Weather page, in this order (at most 12). Without it: the 12 standard fields. Remove the "# " to use it:
-        # fields: [wind, gust, wind_direction, beaufort, rain, humidity, absolute_humidity, dew_point, indoor_temperature, indoor_humidity, uv_index, iaq]
+        # fields: [wind, gust, wind_direction, beaufort, rain_24h, humidity, absolute_humidity, dew_point, indoor_temperature, indoor_humidity, uv_index, iaq]
         # field_names:
         #   sensor.my_sensor: Name            # short name for an entity of your own in "fields"
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
@@ -68,6 +68,7 @@ views:
           temperature_max: sensor.outdoor_ws90_wetterstation_temperatur_max_day
           humidity: sensor.outdoor_ws90_wetterstation_luftfeuchtigkeit
           rain: sensor.outdoor_ws90_wetterstation_regen_pro_tag
+          rain_24h: sensor.outdoor_ws90_wetterstation_regen_letzte_24h   # replaces "rain" on the Weather page
           dew_point: sensor.outdoor_ws90_wetterstation_taupunkt
           absolute_humidity: sensor.outdoor_ws90_wetterstation_absolute_feuchte
           # Wind

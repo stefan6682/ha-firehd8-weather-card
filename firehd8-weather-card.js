@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.19.0";
+const FHD8_VERSION = "1.20.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -39,7 +39,7 @@ const TEXT = {
   de: {
     main: "Wetter", forecast: "Vorhersage", next24: "Nächste 24 Stunden", rain_sum: "Regen", rain_chance: "Regen bis", fc_loading: "Lade Vorhersage…", fc_none: "Keine Vorhersage von",
     air: "Luft", history: "Verlauf", updated: "Aktualisiert",
-    wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", today: "Heute", east: "O",
+    wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", rain24: "Regen 24 h", today: "Heute", east: "O",
     humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
@@ -54,7 +54,7 @@ const TEXT = {
   en: {
     main: "Weather", forecast: "Forecast", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", fc_loading: "Loading forecast…", fc_none: "No forecast from",
     air: "Air", history: "History", updated: "Updated",
-    wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", today: "Today", east: "E",
+    wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", rain24: "Rain 24 h", today: "Today", east: "E",
     humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
@@ -144,7 +144,7 @@ const LABEL_ICONS = {
   gust: "M2 7.5h9.5A2.5 2.5 0 1 0 9 5M2 12h16.5A2.7 2.7 0 1 0 15.8 9.3M2 16.5h10.5A2.5 2.5 0 1 1 10 19",
   direction: `${circle(12, 12, 9)}M12 6.5l3.2 10-3.2-2.3-3.2 2.3z`,
   bft: "M5 3v18.5M5 4l14.5 3v4.5L5 14.500",
-  rain: RAIN, rate: RAIN, week: RAIN, month: RAIN, year: RAIN,
+  rain: RAIN, rain24: RAIN, rate: RAIN, week: RAIN, month: RAIN, year: RAIN,
   total: "M7 3.500v15a2.500 2.500 0 0 0 2.500 2.500h5a2.500 2.500 0 0 0 2.500-2.500v-15M7 13h10M13.500 6.500h3.500M13.500 9.700h3.500",
   humidity: "M12 3c4.2 5 6.300 8 6.300 11.200a6.300 6.300 0 0 1-12.600 0C5.700 11 7.800 8 12 3z",
   abs: "M9 4c3.400 4.200 5 6.700 5 9.200a5 5 0 0 1-10 0C4 10.700 5.600 8.200 9 4zM18 12.500c1.800 2.300 2.700 3.700 2.700 5a2.700 2.700 0 0 1-5.400 0c0-1.300.9-2.700 2.700-5z",
@@ -177,12 +177,14 @@ const FIELDS = {
   rain: ["rain", 1], humidity: ["humidity", 0], absolute_humidity: ["abs", 1], dew_point: ["dew", 1],
   indoor_temperature: ["in_temp", 1], indoor_humidity: ["in_hum", 0], uv_index: ["uv"], iaq: ["iaq"],
   indoor_absolute_humidity: ["in_abs", 1], co2: ["co2", 0], voc: ["voc", 2], pressure: ["pressure", 1],
-  illuminance: ["lux", 0], solar_radiation: ["solar", 0], rain_rate: ["rate", 1], rain_week: ["week", 1], rain_month: ["month", 1],
+  illuminance: ["lux", 0], solar_radiation: ["solar", 0], rain_24h: ["rain24", 1], rain_rate: ["rate", 1], rain_week: ["week", 1], rain_month: ["month", 1],
   rain_year: ["year", 1], rain_total: ["total", 1], battery: ["battery", 2, "battery"], solar_storage: ["storage", 1],
   signal: ["signal", 0, "signal"], last_packet: ["last", 0], reception_rate: ["reception", 0], packets: ["packets", 0],
   crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"],
 };
 const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
+/** The standard fields; a sensor for the rain of the last 24 hours takes the place of the rain today. */
+const standardFields = (config) => DEFAULT_FIELDS.map((key) => (key === "rain" && ((config && config.entities) || {}).rain_24h ? "rain_24h" : key));
 const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
 const SPECIAL_FIELDS = {
   wind_direction: `<div class="cell" data-more="wind_direction">
@@ -594,6 +596,7 @@ const FORM_GROUPS = [
     temperature_max: ["Maximum today (calculated if missing)", "Maximum heute (berechnet, falls nicht vorhanden)"],
     humidity: ["Humidity", "Luftfeuchte"],
     rain: ["Rain today", "Regen heute"],
+    rain_24h: ["Rain in the last 24 hours (optional helper)", "Regen der letzten 24 Stunden (optionaler Helfer)"],
     dew_point: ["Dew point", "Taupunkt"],
     absolute_humidity: ["Absolute humidity", "Absolute Feuchte"],
   } },
@@ -857,7 +860,7 @@ class FireHd8WeatherCard extends HTMLElement {
   static getStubConfig() {
     return {
       ...DEFAULT_OPTIONS,
-      entities: {}, fields: DEFAULT_FIELDS, forecast: { fog_humidity: 95 },
+      entities: {}, forecast: { fog_humidity: 95 },
     };
   }
 
@@ -880,7 +883,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._config = {
       ...DEFAULT_OPTIONS,
       ...config,
-      fields: fields.length ? [...new Set(fields)].slice(0, MAX_FIELDS) : DEFAULT_FIELDS,
+      fields: fields.length ? [...new Set(fields)].slice(0, MAX_FIELDS) : standardFields(config),
       // Fields cleared in the editor count as not set
       entities: Object.fromEntries(Object.entries((config && config.entities) || {}).filter(([, id]) => id)),
     };
@@ -888,6 +891,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._dropForecast();
     this._data = null;
     this._week = null;
+    this._rain24 = null;
     this._long = {}; // 30 days and 1 year
     this._range = "day";
     this._today = null;
@@ -1065,6 +1069,7 @@ class FireHd8WeatherCard extends HTMLElement {
       this._drawForecast();
     }
     if (this._needsRainSums()) this._fetchRainSums();
+    if (this._needsRain24()) this._fetchRain24();
     if (this._needsHistory()) this._fetchHistory();
     if (this._extras[page]) this._showExtra(this._extras[page]);
     this._restartIdle();
@@ -1406,6 +1411,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const v = s ? parseFloat(s.state) : NaN;
     if (isFinite(v)) return v;
     if (RAIN_SUMS.includes(key)) return this._rainSum(key);
+    if (key === "rain_24h") return this._rain24 && this._rain24.v != null ? this._rain24.v : null;
     if (this._calculated(key) && this._today) return this._today[key === "temperature_min" ? "min" : "max"];
     return null;
   }
@@ -1419,7 +1425,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _entityFor(key) {
     if (isEntity(key)) return key;
-    if (RAIN_SUMS.includes(key) && !this._state(key)) key = this._config.entities.rain_total ? "rain_total" : "rain";
+    if ([...RAIN_SUMS, "rain_24h"].includes(key) && !this._state(key)) key = this._config.entities.rain_total ? "rain_total" : "rain";
     return this._config.entities[this._calculated(key) ? "temperature" : key];
   }
 
@@ -1778,11 +1784,33 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   _unit(key) {
-    const s = this._state(key) || (RAIN_SUMS.includes(key) ? this._state("rain_total") || this._state("rain") : null);
+    const s = this._state(key) || ([...RAIN_SUMS, "rain_24h"].includes(key) ? this._state("rain_total") || this._state("rain") : null);
     return (s && s.attributes.unit_of_measurement) || "";
   }
 
   _needsRainSums() { return this._page === "station" || (this._page === "main" && this._config.fields.some((key) => RAIN_SUMS.includes(key))); }
+
+  /** Rain of the last 24 hours without a helper: how much the counter has risen in that time. */
+  _needsRain24() { return this._page === "main" && this._config.fields.includes("rain_24h") && !this._state("rain_24h"); }
+
+  async _fetchRain24() {
+    const id = this._config.entities.rain_total || this._config.entities.rain, now = Date.now();
+    if (!this._hass || !id || (this._rain24 && now - this._rain24.fetched < 5 * 60000)) return;
+    const rain = (this._rain24 = { ...this._rain24, fetched: now });
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(now - DAY).toISOString(), end_time: new Date(now).toISOString(),
+        entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      const rows = res[id] || [];
+      rain.v = rows.length ? this._rainHours(rows, now - DAY, now).reduce((sum, hour) => sum + hour.v, 0) : null;
+    } catch (e) {
+      console.warn("firehd8-weather-card: rain fetch failed", e);
+      rain.fetched = now - 4 * 60000; // again in a minute
+    }
+    this._updateValues();
+  }
 
   /** Field with any entity of Home Assistant: name, value and unit come from there. */
   _updateOwn(el) {
@@ -1854,6 +1882,7 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     this._updateWarning();
     if (this._needsRainSums()) this._fetchRainSums();
+    if (this._needsRain24()) this._fetchRain24();
 
     // Newest change of any live outdoor value
     const times = ["temperature", "humidity", "wind", "gust"]
@@ -2322,13 +2351,14 @@ class FireHd8WeatherCardEditor extends HTMLElement {
   _setData(config) {
     this._config = config;
     this._data = { ...DEFAULT_OPTIONS, ...config };
+    if (!(config.fields || []).length) this._data.fields = standardFields(config);
   }
 
   /** Save only what is set or was changed, in the order it had. */
   _formChanged(value) {
     const config = {};
     for (const key of [...Object.keys(this._config), ...Object.keys(value).filter((k) => !(k in this._config))]) {
-      if (!(key in value) || (!(key in this._config) && value[key] === DEFAULT_OPTIONS[key])) continue;
+      if (!(key in value) || (!(key in this._config) && value[key] === this._data[key])) continue;
       config[key] = value[key];
     }
     this._save(config);

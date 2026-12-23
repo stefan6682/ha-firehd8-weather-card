@@ -15,7 +15,7 @@ station display. Black or light background, large values, up to five pages, no s
 
 | Page | Shows |
 |---|---|
-| **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
+| **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain today or in the last 24 h, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Forecast** (optional) | The next 7 days and 24 hours from a weather entity, see [Forecast page](#forecast-page) |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
 | **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure |
@@ -260,10 +260,10 @@ field_names:
 - Up to 12 fields. With fewer fields the rows are filled evenly, and the values get more space.
 - Names you can use: `wind`, `gust`, `wind_direction`, `beaufort`, `rain`, `humidity`, `absolute_humidity`, `dew_point`,
   `indoor_temperature`, `indoor_humidity`, `uv_index`, `iaq` (these are the standard), and `indoor_absolute_humidity`, `co2`, `voc`,
-  `pressure`, `illuminance`, `solar_radiation`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
+  `pressure`, `illuminance`, `solar_radiation`, `rain_24h`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
   `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`.
 - For any other value enter the ID of its entity. Name, unit and icon come from Home Assistant; `field_names` gives it a shorter name.
-- Without `fields` the page stays as it is.
+- Without `fields` the 12 standard fields are shown. If a sensor for `rain_24h` is selected, it takes the place of `rain`.
 
 ### Navigation
 
@@ -374,6 +374,10 @@ The Station page shows the rain of this week (from Monday), month and year. The 
 of `rain_total`, so the totals start with the first day your station recorded. If you have helpers for this, for example a
 `utility_meter`, enter them as `rain_week`, `rain_month` and `rain_year`; the card then shows those values.
 
+**Last 24 hours:** select a sensor as `rain_24h`, and the Weather page shows it instead of the rain today. If you have none, create a
+**Statistics** helper in Home Assistant with your total rain counter, the characteristic **Change**, a **Max age** of 24 hours and
+**Keep last sample** switched on. If you add the field `rain_24h` without a sensor, the card calculates it from the history of `rain_total` or `rain`.
+
 ### 7-day history
 
 ![History page with the last 7 days](images/history_week.jpg)
@@ -438,6 +442,7 @@ has the matching names.
 | `temperature_max` | Highest temperature today (helper; if missing, calculated from today's history) |
 | `humidity` | Outdoor humidity |
 | `rain` | Rain today (daily total) |
+| `rain_24h` | Rain in the last 24 hours (optional helper, see [Rain totals](#rain-totals)) |
 | `dew_point` | Dew point |
 | `absolute_humidity` | Absolute humidity outdoors |
 | `wind` | Wind speed |

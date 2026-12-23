@@ -83,6 +83,8 @@
   put("sun.sun", night ? "below_horizon" : "above_horizon");
   states["sun.sun"].attributes = { next_rising: next(now - (night ? 9 : 5) * H), next_setting: next(now + (night ? -1 : 3) * H), elevation: night ? -20 : 18 };
 
+  // Rain of the last 24 hours; ?no24 : without this sensor
+  put(P + "regen_letzte_24h", mode === "missing" ? "unavailable" : mode === "extreme" ? 128.6 : SCENE && SCENE[11] != null ? SCENE[11] : 12.6, "mm");
   if (SCENE) {
     const [at, rise, set, , t, rh, wind, gust, dir, bft, bftText, rain, uv, indoor] = SCENE;
     const ah = (temp, hum) => (216.7 * (hum / 100) * 6.112 * Math.exp((17.62 * temp) / (243.12 + temp))) / (273.15 + temp);
@@ -147,6 +149,10 @@
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
       if (id.endsWith("regen_pro_tag") && !mode) v = rainTotal(now - m * 60000);
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
+      if (id.endsWith("regen_gesamt") && !mode) { // counter: 12.6 mm every day
+        const t = now - m * 60000, days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+        v = cur - days * 12.6 - rainTotal(now) + rainTotal(t);
+      }
       rows.push({ s: !SCENE && m > 480 && m < 540 && !id.endsWith("luftdruck") ? "unavailable" : v.toFixed(1), lu: (now - m * 60000) / 1000 });
     }
     return [id, rows.filter((r) => r.lu * 1000 >= Date.parse(start_time))];
@@ -171,6 +177,7 @@
   // The sensors of the example dashboard
   const yaml = await (await fetch("../dashboard.yaml")).text();
   const entities = q.has("nosensors") ? {} : Object.fromEntries([...yaml.split("entities:")[1].matchAll(/^ +(\w+): (\S+)/gm)].map((m) => [m[1], m[2]]));
+  if (q.has("no24")) { delete entities.rain_24h; delete states[P + "regen_letzte_24h"]; }
   put("sensor.pool", 24.37, "°C"); Object.assign(states["sensor.pool"].attributes, { friendly_name: "Garten Pool Wassertemperatur Sensor", icon: "mdi:pool" });
   put("sensor.muell", "Biotonne"); states["sensor.muell"].attributes.friendly_name = "Nächste Abfuhr";
   // ?forecast (also with =daily, hourly, twice_daily, none, error, chance) or ?page=forecast : weather entity with a forecast

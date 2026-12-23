@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.20.0 (2026-12-23)
+
+### Added
+- Rain in the last 24 hours: sensor and field `rain_24h`. With a sensor it takes the place of "Rain today" among the
+  standard fields of the Weather page; "Rain today" stays on the Station page.
+
+### Changed
+- Visual editor: the list of fields shows the standard fields if none are set.
+
 ## 1.19.0 (2026-12-23)
 
 ### Added
