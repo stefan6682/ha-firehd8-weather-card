@@ -243,8 +243,11 @@
   // The forecast has only invented pressure values: use the image of the scene
   if (SCENE) {
     setInterval(() => {
-      const img = card._icon && card._icon.shadowRoot && card._icon.shadowRoot.querySelector("img"), src = `/weather_icons/${SCENE[3]}.png`;
-      if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+      const el = card._icon;
+      if (!el || el.scene) return;
+      el.scene = true;
+      el._image = () => ({ name: SCENE[3], fog: "" });
+      el._update(true);
     }, 50);
   }
   // ?strike: a frozen flash of lightning, for the README picture

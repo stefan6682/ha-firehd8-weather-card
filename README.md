@@ -248,9 +248,9 @@ forecast:
 
 The card has its own drawn weather images, so it works without any image files. They appear wherever an image is missing:
 
-![Weather and Forecast page with the drawn weather images](images/drawn.jpg)
+![All drawn weather images with their names](images/drawn.jpg)
 
-If you prefer photo-like images, copy them into the image folder. The images in the other screenshots are the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
+If you prefer photo-like images, copy them into the image folder. The card is made to fit the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
 by VClouds. They have their own terms of use, so they are not part of this repository:
 
 1. Download them there and check the terms.
@@ -577,5 +577,5 @@ See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 ## License
 
 The card's code is released under the [MIT License](LICENSE).
-The weather images shown in the screenshots belong to VClouds and are not covered by this license; see the
-[VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045) page for their terms.
+The drawn weather images are part of the card and covered by this license. The optional [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
+are not part of this repository and have their own terms.
