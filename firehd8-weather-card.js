@@ -7,7 +7,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.24.0";
+const FHD8_VERSION = "1.25.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -983,10 +983,18 @@ const FORM_GROUPS = [
     temperature_min: ["Minimum today (calculated if missing)", "Minimum heute (berechnet, falls nicht vorhanden)"],
     temperature_max: ["Maximum today (calculated if missing)", "Maximum heute (berechnet, falls nicht vorhanden)"],
     humidity: ["Humidity", "Luftfeuchte"],
-    rain: ["Rain today", "Regen heute"],
-    rain_24h: ["Rain in the last 24 hours (optional helper)", "Regen der letzten 24 Stunden (optionaler Helfer)"],
     dew_point: ["Dew point", "Taupunkt"],
     absolute_humidity: ["Absolute humidity", "Absolute Feuchte"],
+  } },
+  { title: ["Rain", "Regen"], icon: "mdi:weather-rainy", keys: {
+    rain: ["Rain today", "Regen heute"],
+    rain_24h: ["Rain in the last 24 hours (optional helper)", "Regen der letzten 24 Stunden (optionaler Helfer)"],
+    rain_rate: ["Rain per hour", "Regen pro Stunde"],
+    rain_week: ["Rain this week (optional helper)", "Regen Woche (optionaler Helfer)"],
+    rain_month: ["Rain this month (optional helper)", "Regen Monat (optionaler Helfer)"],
+    rain_year: ["Rain this year (optional helper)", "Regen Jahr (optionaler Helfer)"],
+    rain_total: ["Total rain", "Regen gesamt"],
+    raining: ["Rain sensor for the animated background (on while it rains)", "Regensensor für den animierten Hintergrund (an, solange es regnet)"],
   } },
   { title: ["Wind", "Wind"], icon: "mdi:weather-windy", keys: {
     wind: ["Wind speed", "Windgeschwindigkeit"],
@@ -1010,11 +1018,6 @@ const FORM_GROUPS = [
     voc: ["VOC equivalent", "VOC-Äquivalent"],
   } },
   { title: ["Station page", "Seite Station"], icon: "mdi:radio-tower", keys: {
-    rain_rate: ["Rain per hour", "Regen pro Stunde"],
-    rain_week: ["Rain this week (optional helper)", "Regen Woche (optionaler Helfer)"],
-    rain_month: ["Rain this month (optional helper)", "Regen Monat (optionaler Helfer)"],
-    rain_year: ["Rain this year (optional helper)", "Regen Jahr (optionaler Helfer)"],
-    rain_total: ["Total rain", "Regen gesamt"],
     battery: ["Station battery", "Batterie der Station"],
     solar_storage: ["Solar storage", "Solarspeicher"],
     signal: ["Signal strength", "Signalstärke"],
@@ -1023,9 +1026,6 @@ const FORM_GROUPS = [
     packets: ["Packets per hour", "Pakete pro Stunde"],
     crc_errors: ["Checksum errors per hour", "Prüffehler pro Stunde"],
     receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
-  } },
-  { title: ["Animated background: sensors", "Animierter Hintergrund: Sensoren"], icon: "mdi:weather-lightning-rainy", keys: {
-    raining: ["Rain sensor (on while it rains)", "Regensensor (an, solange es regnet)"],
   } },
   { title: ["Forecast page: weather entity", "Seite Vorhersage: Wetter-Entität"], icon: "mdi:calendar-week", keys: {
     weather: ["Weather entity (also for the animated background)", "Wetter-Entität (auch für den animierten Hintergrund)"],

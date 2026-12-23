@@ -105,12 +105,12 @@ The editor has four tabs. The version number of the card that is loaded is shown
 
 | Section | Settings |
 |---|---|
-| Outdoor | Temperature, min, max, humidity, rain, dew point, absolute humidity |
+| Outdoor | Temperature, min, max, humidity, dew point, absolute humidity |
+| Rain | Today, last 24 hours, per hour, week, month, year and total, rain sensor for the animated background |
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Sun and UV | UV index, brightness, solar radiation |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
-| Station page | Rain per hour and in total, batteries, solar storage, reception |
-| Animated background: sensors | Rain sensor |
+| Station page | Batteries, solar storage, reception |
 
 **Forecast & warnings**
 
