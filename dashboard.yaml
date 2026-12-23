@@ -43,6 +43,10 @@ views:
         background_fog: true
         background_wind: true
         background_effect: auto                 # to try it out: sunny, stars, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
+        # Values on the Weather page, in this order (at most 12). Without it: the 12 standard fields. Remove the "# " to use it:
+        # fields: [wind, gust, wind_direction, beaufort, rain, humidity, absolute_humidity, dew_point, indoor_temperature, indoor_humidity, uv_index, iaq]
+        # field_names:
+        #   sensor.my_sensor: Name            # short name for an entity of your own in "fields"
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:
         #   - title: Solar

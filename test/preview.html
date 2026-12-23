@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?nav=icons_text|icons, ?nf=comma_decimal|decimal_comma|space_comma|quote_decimal|none|system : number format, ?df=DMY|MDY|YMD|system : date, ?tf=12|24|system : time, ?nosensors, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?nav=icons_text|icons, ?nf=comma_decimal|decimal_comma|space_comma|quote_decimal|none|system : number format, ?df=DMY|MDY|YMD|system : date, ?tf=12|24|system : time, ?range=week|month|year, ?fields=wind,rain,sensor.pool, ?newstation : statistics since 3 days, ?nosensors, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -112,7 +112,15 @@
       // Rain every third day, more in summer
       for (let d = new Date(start_time); d <= now; d.setDate(d.getDate() + 1)) {
         const n = d.getDate() + 31 * d.getMonth();
-        rows.push({ start: d.getTime(), change: n % 3 ? 0 : 2 + (n * 7) % 11 });
+        if (q.has("newstation") && now - d > 3 * 24 * H) continue;
+        const season = -10 * Math.cos(((n - 20) / 372) * 2 * Math.PI), wave = 4 * Math.sin(n / 3.1) + 2 * Math.sin(n / 1.3);
+        const row = { start: d.getTime() };
+        if (/regen/.test(id)) row.change = n % 3 ? 0 : 2 + (n * 7) % 11;
+        else if (id.endsWith("temperatur")) Object.assign(row, { min: 6 + season + wave, max: 14 + 1.2 * season + wave + 2 * Math.sin(n) });
+        else if (id.endsWith("windgeschwindigkeit")) row.mean = 8 + 5 * Math.sin(n / 2.7);
+        else if (id.endsWith("windboen")) row.max = 28 + 16 * Math.sin(n / 2.7) + 6 * Math.sin(n);
+        else if (id.endsWith("luftdruck")) row.mean = 1014 + 11 * Math.sin(n / 4.3);
+        rows.push(row);
       }
       return [id, rows];
     }
@@ -159,12 +167,15 @@
   // The sensors of the example dashboard
   const yaml = await (await fetch("../dashboard.yaml")).text();
   const entities = q.has("nosensors") ? {} : Object.fromEntries([...yaml.split("entities:")[1].matchAll(/^ +(\w+): (\S+)/gm)].map((m) => [m[1], m[2]]));
-  card.setConfig({ weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", ...graphics, ...fx });
+  put("sensor.pool", 24.37, "°C"); Object.assign(states["sensor.pool"].attributes, { friendly_name: "Garten Pool Wassertemperatur Sensor", icon: "mdi:pool" });
+  put("sensor.muell", "Biotonne"); states["sensor.muell"].attributes.friendly_name = "Nächste Abfuhr";
+  const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
+  card.setConfig({ ...own, weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", ...graphics, ...fx });
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"));
-  if (q.has("week")) card._setRange("week");
+  if (q.has("week") || q.has("range")) card._setRange(q.get("range") || "week");
   // The forecast has only invented pressure values: use the image of the scene
   if (SCENE) {
     setInterval(() => {

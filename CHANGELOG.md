@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.14.0 (2026-12-23)
+
+### Added
+- History page: 30 days and 1 year, with the highest and lowest temperature of each day and rain per day or month.
+- `fields`: choose the values of the Weather page and their order, also with any other entity of Home Assistant.
+  `field_names` gives those a short name.
+
+### Changed
+- The switch for the time range has its own row above the charts.
+
 ## 1.13.1 (2026-12-23)
 
 ### Fixed

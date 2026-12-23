@@ -17,14 +17,15 @@ station display. Black background, large values, four pages, no scrolling.
 |---|---|
 | **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
-| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to the last 7 days with rain per day and pressure |
+| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure |
 | **Station** | Brightness, solar radiation, rain today, per hour, this week, month and year and in total, batteries, solar storage and reception of the station |
 
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
 - The card returns to the main page after 60 s without a touch (adjustable).
 - Tap a value to open its Home Assistant history. Tap the weather image to open the History page.
-- **24 h** and **7 days** at the top of the History page switch the period of all charts, see [7-day history](#7-day-history).
+- **24 h**, **7 days**, **30 days** and **1 year** at the top of the History page switch the period of all charts, see
+  [7-day history](#7-day-history) and [30 days and 1 year](#30-days-and-1-year).
 - Touch a chart to read the values at that time.
 - A warning appears at the bottom left if the station battery is low or no data arrives. Tap it to open the Station page.
 - "Updated" is the last time an outdoor temperature, humidity or wind value changed.
@@ -186,6 +187,8 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
+| `fields` | 12 fields | Which values the Weather page shows, and in what order, see [Your own fields](#your-own-fields) |
+| `field_names` | – | Short names for your own entities on the Weather page (YAML only) |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
@@ -193,6 +196,31 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
+
+### Your own fields
+
+Choose what the Weather page shows below the temperature, and in what order. In the visual editor open **Weather page: fields**.
+In YAML:
+
+```yaml
+fields:
+  - wind
+  - gust
+  - rain
+  - rain_month
+  - pressure
+  - sensor.pool_temperature     # any entity of Home Assistant
+field_names:
+  sensor.pool_temperature: Pool
+```
+
+- Up to 12 fields. With fewer fields the rows are filled evenly, and the values get more space.
+- Names you can use: `wind`, `gust`, `wind_direction`, `beaufort`, `rain`, `humidity`, `absolute_humidity`, `dew_point`,
+  `indoor_temperature`, `indoor_humidity`, `uv_index`, `iaq` (these are the standard), and `indoor_absolute_humidity`, `co2`, `voc`,
+  `pressure`, `illuminance`, `solar_radiation`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
+  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`.
+- For any other value enter the ID of its entity. Name, unit and icon come from Home Assistant; `field_names` gives it a shorter name.
+- Without `fields` the page stays as it is.
 
 ### Navigation
 
@@ -293,6 +321,16 @@ of `rain_total`, so the totals start with the first day your station recorded. I
 - Rain per day comes from `rain_total`. Without statistics for it, the card uses those of `rain`.
 - A new sensor has no history yet, so the charts fill up day by day.
 
+### 30 days and 1 year
+
+| 30 days | 1 year |
+|---|---|
+| ![History page with the last 30 days](images/history_month.jpg) | ![History page with the last year](images/history_year.jpg) |
+
+- Temperature: highest and lowest value of each day. Wind: daily mean and strongest gust. Pressure: daily mean.
+- Rain: per day, or per month in the 1-year view, which shows the last 12 calendar months.
+- The values come from the long-term statistics, which Home Assistant keeps permanently. They start with the day the sensor was added.
+
 ### Extra pages
 
 Each entry in `pages` adds a button and a page with one Home Assistant card, built-in or custom:
@@ -386,7 +424,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=history&range=week` (also `month`, `year`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ## Changelog

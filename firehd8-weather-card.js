@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.13.1";
+const FHD8_VERSION = "1.14.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -40,7 +40,7 @@ const TEXT = {
     humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
-    last24: "24 h", last7: "7 Tage", per_day: "Regen pro Tag", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
+    last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
     nocard: "pressure-forecast-card nicht geladen", nopressure: "Kein Luftdrucksensor ausgewählt",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
@@ -54,7 +54,7 @@ const TEXT = {
     humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
-    last24: "24 h", last7: "7 days", per_day: "Rain per day", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
+    last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
     nocard: "pressure-forecast-card not loaded", nopressure: "No pressure sensor selected",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
@@ -86,15 +86,18 @@ const uvLevel = (v) => [3, 6, 8, 11].filter((min) => Math.round(v) >= min).lengt
 
 const BLUE = "#338ced", ORANGE = "#e76624";
 const CHARTS = [
-  { id: "temp", series: [{ key: "temperature", color: BLUE }], digits: 1, minSpan: 4 },
+  // "long": highest and lowest value of each day, for 30 days and 1 year
+  { id: "temp", series: [{ key: "temperature", color: BLUE }], digits: 1, minSpan: 4, long: [
+    { key: "temperature_max", unit: "temperature", color: ORANGE, label: "max" }, { key: "temperature_min", unit: "temperature", color: BLUE, label: "min" }] },
   { id: "wind", series: [{ key: "wind", color: BLUE, label: "wind" }, { key: "gust", color: ORANGE, label: "gust", agg: "max" }],
     digits: 1, zero: true, minSpan: 10 },
   { id: "rain", series: [{ key: "rain", color: BLUE, agg: "last" }], digits: 1, zero: true, minSpan: 2, bars: true },
-  // Only in the 7-day view, in place of the forecast
+  // Not in the 24-hour view, which shows the forecast in this place
   { id: "pressure", series: [{ key: "pressure", color: BLUE }], digits: 1, minSpan: 8, week: true },
 ];
 const HOURS = 24, BUCKETS = 144; // 10-minute buckets
-const HOUR = 3600000, WEEK_DAYS = 7;
+const HOUR = 3600000, DAY = 24 * HOUR, WEEK_DAYS = 7;
+const RANGES = { day: "last24", week: "last7", month: "last30", year: "last365" }; // with their text keys
 
 const cell = (key, label, digits, cls = "") =>
   `<div class="cell ${cls}" data-more="${key}"><div class="label" data-t="${label}"></div>
@@ -136,6 +139,7 @@ const LABEL_ICONS = {
   signal: "M4.500 20v-3M9.500 20v-7M14.500 20V9M19.500 20V4.500",
   last: `${circle(12, 12, 9)}M12 6.500V12l3.700 2.200`,
   reception: "M12 12v9M8.800 15.200a4.500 4.500 0 0 1 0-6.400M15.200 8.800a4.500 4.500 0 0 1 0 6.400M5.600 18.400a9 9 0 0 1 0-12.800M18.400 5.600a9 9 0 0 1 0 12.800",
+  pressure: `${circle(12, 12, 9)}M12 12l4-4.5M6.5 14.5h.1M8 8h.1M17.4 14.5h.1`,
   packets: "M4 7.500l8-4 8 4v9l-8 4-8-4zM4 7.500l8 4 8-4M12 11.500v9",
   crc: "M12 3.500L2.500 20h19zM12 9.500v5M12 17v.4",
 };
@@ -143,6 +147,52 @@ const LABEL_ICONS = {
 // Station page: value with a symbol in front
 const symbolCell = (key, label, digits, symbol) => cell(key, label, digits, "with_symbol")
   .replace(`<div class="value">`, `<div class="value"><svg class="symbol" data-symbol="${symbol}" data-key="${key}" viewBox="0 0 44 26"></svg>`);
+
+// Fields for the weather page: text key and decimals, some with a symbol. Named like the sensors
+const FIELDS = {
+  wind: ["wind", 1], gust: ["gust", 1], wind_direction: ["direction"], beaufort: ["bft"],
+  rain: ["rain", 1], humidity: ["humidity", 0], absolute_humidity: ["abs", 1], dew_point: ["dew", 1],
+  indoor_temperature: ["in_temp", 1], indoor_humidity: ["in_hum", 0], uv_index: ["uv"], iaq: ["iaq"],
+  indoor_absolute_humidity: ["in_abs", 1], co2: ["co2", 0], voc: ["voc", 2], pressure: ["pressure", 1],
+  illuminance: ["lux", 0], solar_radiation: ["solar", 0], rain_rate: ["rate", 1], rain_week: ["week", 1], rain_month: ["month", 1],
+  rain_year: ["year", 1], rain_total: ["total", 1], battery: ["battery", 2, "battery"], solar_storage: ["storage", 1],
+  signal: ["signal", 0, "signal"], last_packet: ["last", 0], reception_rate: ["reception", 0], packets: ["packets", 0],
+  crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"],
+};
+const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
+const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
+const SPECIAL_FIELDS = {
+  wind_direction: `<div class="cell" data-more="wind_direction">
+      <svg class="compass" viewBox="-54 -54 108 108"><circle r="40"/><text y="-34">N</text><text y="46">S</text><text x="40" y="6" data-t="east"></text>
+        <text x="-40" y="6">W</text><path id="needle" d="M0,-26 L-9,-46 L0,-41 L9,-46 Z"/><text class="name" id="dirname" y="8"></text></svg>
+      <div class="label plain" data-t="direction"></div>
+      <div class="value dir plain"><span id="dir"></span>
+        <svg id="arrow" viewBox="-12 -12 24 24"><path d="M0,-11 L7,9 L0,5 L-7,9 Z"/></svg></div></div>`,
+  beaufort: `<div class="cell" data-more="beaufort"><div class="label" data-t="bft"></div>
+      <div class="value iaq"><span data-v="beaufort" data-d="0"></span><span class="quality" data-text="beaufort_text"></span></div></div>`,
+  uv_index: `<div class="cell" data-more="uv_index"><div class="label" data-t="uv"></div>
+      <div class="value iaq"><span data-v="uv_index" data-d="0"></span><span class="quality"><b class="dot" id="uvdot"></b><span id="uvtext"></span></span></div>
+      ${scale("uvmark", [[2.5, UV_COLORS[0]], [3, UV_COLORS[1]], [2, UV_COLORS[2]], [3, UV_COLORS[3]], [1.5, UV_COLORS[4]]])}</div>`,
+  iaq: `<div class="cell" data-goto="air"><div class="label" data-t="iaq"></div>
+      <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot iaqdot"></b><span data-text="air_quality"></span></span></div>
+      ${scale("iaqmark", [[100, "#0aac23"], [50, "#fbb315"], [50, "#f18a59"], [150, "#dc3c3d"]])}</div>`,
+};
+const fieldCell = (key) => {
+  if (SPECIAL_FIELDS[key]) return SPECIAL_FIELDS[key];
+  if (!FIELDS[key]) return `<div class="cell own" data-more="${key}" data-own="${key}"><div class="label"></div><div class="value"><span></span><span class="unit"></span></div></div>`;
+  const [label, digits, symbol] = FIELDS[key];
+  return symbol ? symbolCell(key, label, digits, symbol) : cell(key, label, digits);
+};
+/** Rows with up to four fields, filled evenly: 9 fields are 3 + 3 + 3. */
+const fieldRows = (fields) => {
+  const n = Math.ceil(fields.length / 4), rows = [];
+  for (let i = 0, from = 0; i < n; i++) {
+    const count = Math.ceil((fields.length - from) / (n - i));
+    rows.push(`<div class="row" style="grid-template-columns:repeat(${count},1fr)">${fields.slice(from, from + count).map(fieldCell).join("")}</div>`);
+    from += count;
+  }
+  return rows.join("");
+};
 
 /*
  * Images of the animated background. Each layer is one image that is only shifted by CSS,
@@ -239,29 +289,6 @@ const TEMPLATE = `
       <div class="weather" id="weather"></div>
       <div class="daylight" id="daylight"><span></span><i><b></b></i><span></span></div>
     </div>
-    <div class="row">
-      ${cell("wind", "wind", 1)}${cell("gust", "gust", 1)}
-      <div class="cell" data-more="wind_direction">
-        <svg class="compass" viewBox="-54 -54 108 108"><circle r="40"/><text y="-34">N</text><text y="46">S</text><text x="40" y="6" data-t="east"></text>
-          <text x="-40" y="6">W</text><path id="needle" d="M0,-26 L-9,-46 L0,-41 L9,-46 Z"/><text class="name" id="dirname" y="8"></text></svg>
-        <div class="label plain" data-t="direction"></div>
-        <div class="value dir plain"><span id="dir"></span>
-          <svg id="arrow" viewBox="-12 -12 24 24"><path d="M0,-11 L7,9 L0,5 L-7,9 Z"/></svg></div></div>
-      <div class="cell" data-more="beaufort"><div class="label" data-t="bft"></div>
-        <div class="value iaq"><span data-v="beaufort" data-d="0"></span><span class="quality" data-text="beaufort_text"></span></div></div>
-    </div>
-    <div class="row">
-      ${cell("rain", "rain", 1)}${cell("humidity", "humidity", 0)}${cell("absolute_humidity", "abs", 1)}${cell("dew_point", "dew", 1)}
-    </div>
-    <div class="row">
-      ${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}
-      <div class="cell" data-more="uv_index"><div class="label" data-t="uv"></div>
-        <div class="value iaq"><span data-v="uv_index" data-d="0"></span><span class="quality"><b class="dot" id="uvdot"></b><span id="uvtext"></span></span></div>
-        ${scale("uvmark", [[2.5, UV_COLORS[0]], [3, UV_COLORS[1]], [2, UV_COLORS[2]], [3, UV_COLORS[3]], [1.5, UV_COLORS[4]]])}</div>
-      <div class="cell" data-goto="air"><div class="label" data-t="iaq"></div>
-        <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot iaqdot"></b><span data-text="air_quality"></span></span></div>
-        ${scale("iaqmark", [[100, "#0aac23"], [50, "#fbb315"], [50, "#f18a59"], [150, "#dc3c3d"]])}</div>
-    </div>
   </section>
 
   <section data-page="air" hidden>
@@ -279,10 +306,10 @@ const TEMPLATE = `
   </section>
 
   <section data-page="history" hidden>
+    <div class="range">${Object.entries(RANGES).map(([range, text]) => `<b data-range="${range}" data-t="${text}"></b>`).join("")}</div>
     <div class="charts">
       ${CHARTS.map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
       <div class="chart forecast" id="forecast"></div>
-      <div class="range"><b data-range="day" data-t="last24"></b><b data-range="week" data-t="last7"></b></div>
     </div>
   </section>
 
@@ -419,6 +446,9 @@ const FHD8_STYLE = `<style>
   .cell { min-width: 0; text-align: center; }
   [data-page="station"] .row:first-child { border-top: 0; }
   [data-page="station"] .value { font-size: 4.6em; }
+  .own .label { overflow: hidden; text-overflow: ellipsis; padding: .1em .4em; margin: -.1em 0; }
+  .own .text { font-size: .5em; line-height: 2; display: block; overflow: hidden; text-overflow: ellipsis; }
+  .label ha-icon { display: none; --mdc-icon-size: 1.2em; color: #8fa3b5; margin-right: .4em; } .label_icons .label ha-icon { display: inline-block; vertical-align: -.15em; }
   .dir { display: flex; align-items: center; justify-content: center; }
   .dir svg { width: 1.05em; height: 1.05em; margin-left: .45em; fill: #6aabf1; }
   .iaq { display: flex; align-items: center; justify-content: center; }
@@ -441,8 +471,7 @@ const FHD8_STYLE = `<style>
   .chead .t { font-size: 1.8em; color: #b4b4b4; margin-right: auto; }
   .chead .s { font-size: 2em; margin-left: .55em; } .chead .s small { font-size: .75em; color: #b4b4b4; }
   .chead .s b { display: inline-block; width: .9em; height: .2em; border-radius: .1em; vertical-align: .28em; margin-right: .3em; }
-  .charts { position: relative; }
-  .range { position: absolute; left: 17.5em; top: -.4em; display: flex; }
+  .range { display: flex; justify-content: center; gap: .6em; margin: -.6em 0 .3em; }
   .range b { font-weight: normal; cursor: pointer; padding: .5em .3em; }
   .range b::before { content: attr(data-label); display: block; font-size: 1.6em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: #b4b4b4; border: 1px solid #474747; }
   .range b.active::before { color: #fff; background: #24507f; border-color: #24507f; }
@@ -555,6 +584,7 @@ const FORM_LABELS = {
   weather_icons: ["Weather image folder", "Ordner der Wetterbilder"],
   altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
   navigation: ["Navigation", "Navigation"],
+  fields: ["Fields in this order, at most 12 (empty = standard). Any entity: type its ID", "Felder in dieser Reihenfolge, höchstens 12 (leer = Standard). Beliebige Entität: ID eintippen"],
   image_fit: ["Image scaling", "Skalierung des Bildes"],
   battery_low: ["Battery warning below (0 = off)", "Batteriewarnung unter (0 = aus)"],
   data_timeout: ["Warning without data after (0 = off)", "Warnung ohne Daten nach (0 = aus)"],
@@ -598,6 +628,9 @@ function buildConfigForm() {
         { name: "idle_return", selector: number(0, 3600, "s") },
         { name: "navigation", selector: options([["text", "Text", "Text"], ["icons_text", "Icons and text", "Symbole und Text"], ["icons", "Icons only", "Nur Symbole"]]) },
       ] },
+      { name: "", type: "expandable", title: l ? "Wetterseite: Felder" : "Weather page: fields", icon: "mdi:view-grid-outline", flatten: true,
+        schema: [{ name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown",
+          options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }] },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
         schema: GRAPHICS.filter((name) => name !== "animated_background").map((name) => ({ name, selector: { boolean: {} } })) },
       { name: "", type: "expandable", title: l ? "Animierter Hintergrund" : "Animated background", icon: "mdi:weather-partly-rainy", flatten: true,
@@ -723,7 +756,7 @@ class FireHd8WeatherCard extends HTMLElement {
   static getStubConfig() {
     return {
       ...DEFAULT_OPTIONS,
-      entities: {}, forecast: { fog_humidity: 95 },
+      entities: {}, fields: DEFAULT_FIELDS, forecast: { fog_humidity: 95 },
     };
   }
 
@@ -736,15 +769,21 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!Array.isArray(pages) || pages.some((p) => !p || !p.card || !p.card.type)) {
       throw new Error("pages: must be a list, and every page needs a card with a type");
     }
+    const fields = (config && config.fields) || [];
+    if (!Array.isArray(fields)) throw new Error("fields: must be a list");
+    const unknown = fields.find((key) => !FIELDS[key] && !isEntity(String(key)));
+    if (unknown !== undefined) throw new Error(`fields: "${unknown}" is neither a known field nor an entity`);
     this._config = {
       ...DEFAULT_OPTIONS,
       ...config,
+      fields: fields.length ? [...new Set(fields)].slice(0, MAX_FIELDS) : DEFAULT_FIELDS,
       // Fields cleared in the editor count as not set
       entities: Object.fromEntries(Object.entries((config && config.entities) || {}).filter(([, id]) => id)),
     };
     this._page = "main";
     this._data = null;
     this._week = null;
+    this._long = {}; // 30 days and 1 year
     this._range = "day";
     this._today = null;
     this._builtLang = null;
@@ -864,6 +903,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const t = TEXT[this._lang];
     this.shadowRoot.innerHTML = FHD8_STYLE + TEMPLATE;
     this._addExtraPages();
+    this._$(".top").insertAdjacentHTML("afterend", fieldRows(this._config.fields));
     this._$$("[data-t]").forEach((el) => {
       if (el.dataset.range) el.dataset.label = t[el.dataset.t]; // drawn by CSS, inside a larger touch area
       else el.textContent = t[el.dataset.t];
@@ -906,7 +946,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
     if (page === "history") this._drawCharts();
     if (page === "main") this._drawCurve();
-    if (page === "station") this._fetchRainSums();
+    if (this._needsRainSums()) this._fetchRainSums();
     if (this._needsHistory()) this._fetchHistory();
     if (this._extras[page]) this._showExtra(this._extras[page]);
     this._restartIdle();
@@ -1105,7 +1145,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /* ----- values ----- */
 
-  _state(key) { return this._hass.states[this._config.entities[key]]; }
+  _state(key) { return this._hass.states[this._config.entities[key] || (isEntity(key) ? key : "")]; }
 
   _num(key) {
     const s = this._state(key);
@@ -1124,6 +1164,7 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   _entityFor(key) {
+    if (isEntity(key)) return key;
     if (RAIN_SUMS.includes(key) && !this._state(key)) key = this._config.entities.rain_total ? "rain_total" : "rain";
     return this._config.entities[this._calculated(key) ? "temperature" : key];
   }
@@ -1323,6 +1364,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
     const mark = (id, v, max) => {
       const el = this._$(id);
+      if (!el) return; // field not chosen
       el.hidden = v == null;
       if (v != null) el.style.left = `${Math.min(1, Math.max(0, v / max)) * 100}%`;
     };
@@ -1423,6 +1465,32 @@ class FireHd8WeatherCard extends HTMLElement {
     return (s && s.attributes.unit_of_measurement) || "";
   }
 
+  _needsRainSums() { return this._page === "station" || (this._page === "main" && this._config.fields.some((key) => RAIN_SUMS.includes(key))); }
+
+  /** Field with any entity of Home Assistant: name, value and unit come from there. */
+  _updateOwn(el) {
+    const id = el.dataset.own, s = this._hass.states[id], a = (s && s.attributes) || {};
+    const [value, unit] = el.querySelectorAll(".value span"), label = el.querySelector(".label");
+    const name = (this._config.field_names || {})[id] || a.friendly_name || id;
+    if (label.dataset.name !== `${name}|${a.icon}`) {
+      label.dataset.name = `${name}|${a.icon}`;
+      label.textContent = name;
+      if (a.icon) {
+        const icon = document.createElement("ha-icon");
+        icon.setAttribute("icon", a.icon);
+        label.prepend(icon);
+      }
+    }
+    const known = !!s && !["unknown", "unavailable", ""].includes(s.state), number = known && /^-?\d+(\.\d+)?$/.test(s.state);
+    const entry = (this._hass.entities || {})[id] || {};
+    const digits = entry.display_precision != null ? entry.display_precision : number ? Math.min(2, (s.state.split(".")[1] || "").length) : 0;
+    value.textContent = !known ? "–" : number ? this._fmt(Number(s.state), digits) : this._hass.formatEntityState ? this._hass.formatEntityState(s) : s.state;
+    value.classList.toggle("text", known && !number);
+    value.classList.toggle("na", !known);
+    unit.textContent = number ? a.unit_of_measurement || "" : "";
+    unit.hidden = !unit.textContent;
+  }
+
   _updateValues() {
     this._$$("[data-v]").forEach((el) => {
       const v = this._num(el.dataset.v);
@@ -1437,18 +1505,21 @@ class FireHd8WeatherCard extends HTMLElement {
       return !s || ["unknown", "unavailable", ""].includes(s.state) ? null : s.state;
     };
     this._$$("[data-text]").forEach((el) => { el.textContent = text(el.dataset.text) || "–"; });
+    this._$$("[data-own]").forEach((el) => this._updateOwn(el));
 
     // The arrow points where the wind blows to (NW wind -> arrow to SE)
     const dir = text("wind_direction");
     const i = dir ? COMPASS.indexOf(dir.trim().toUpperCase().replace(/O/g, "E")) : -1;
-    this._$("#dir").textContent = dir || "–";
-    this._$("#arrow").style.visibility = i < 0 ? "hidden" : "visible";
-    this._$("#arrow").style.transform = `rotate(${i * 22.5 + 180}deg)`;
-    // The compass needle sits where the wind comes from
-    this._$("#dirname").textContent = dir || "–";
-    this._$("#dirname").classList.toggle("long", !!dir && dir.trim().length > 2);
-    this._$("#needle").style.visibility = i < 0 ? "hidden" : "visible";
-    this._$("#needle").setAttribute("transform", `rotate(${i * 22.5})`);
+    if (this._$("#dir")) {
+      this._$("#dir").textContent = dir || "–";
+      this._$("#arrow").style.visibility = i < 0 ? "hidden" : "visible";
+      this._$("#arrow").style.transform = `rotate(${i * 22.5 + 180}deg)`;
+      // The compass needle sits where the wind comes from
+      this._$("#dirname").textContent = dir || "–";
+      this._$("#dirname").classList.toggle("long", !!dir && dir.trim().length > 2);
+      this._$("#needle").style.visibility = i < 0 ? "hidden" : "visible";
+      this._$("#needle").setAttribute("transform", `rotate(${i * 22.5})`);
+    }
     this._updateGraphics();
     this._updateBackground();
     this._updateSun();
@@ -1460,10 +1531,12 @@ class FireHd8WeatherCard extends HTMLElement {
     if (iaq != null) marker.style.left = `${(Math.min(iaq, IAQ_MAX) / IAQ_MAX) * 100}%`;
 
     const uv = this._num("uv_index");
-    this._$("#uvdot").style.background = uv == null ? "#777" : UV_COLORS[uvLevel(uv)];
-    this._$("#uvtext").textContent = uv == null ? "–" : TEXT[this._lang].uv_level[uvLevel(uv)];
+    if (this._$("#uvdot")) {
+      this._$("#uvdot").style.background = uv == null ? "#777" : UV_COLORS[uvLevel(uv)];
+      this._$("#uvtext").textContent = uv == null ? "–" : TEXT[this._lang].uv_level[uvLevel(uv)];
+    }
     this._updateWarning();
-    if (this._page === "station") this._fetchRainSums();
+    if (this._needsRainSums()) this._fetchRainSums();
 
     // Newest change of any live outdoor value
     const times = ["temperature", "humidity", "wind", "gust"]
@@ -1491,22 +1564,24 @@ class FireHd8WeatherCard extends HTMLElement {
   /* ----- history charts ----- */
 
   /** Data of the selected range: { start, end, n: number of points, <series>: [...], bars: [{ t, end, v }] } */
-  get _shown() { return this._range === "week" ? this._week : this._data; }
+  get _shown() { return this._range === "day" ? this._data : this._range === "week" ? this._week : this._long[this._range]; }
+  get _isLong() { return this._range === "month" || this._range === "year"; }
+  _seriesOf(c) { return (this._isLong && c.long) || c.series; }
 
   _setRange(range) {
     this._range = range;
     this._$$("[data-range]").forEach((b) => b.classList.toggle("active", b.dataset.range === range));
     this._$$(".chart[data-chart]").forEach((el) => {
       el._pick = null;
-      if (CHARTS.find((c) => c.id === el.dataset.chart).week) el.hidden = range !== "week";
+      if (CHARTS.find((c) => c.id === el.dataset.chart).week) el.hidden = range === "day";
     });
-    this._$("#forecast").hidden = range === "week";
+    this._$("#forecast").hidden = range !== "day";
     this._drawCharts();
     if (this._page === "history") this._fetchHistory();
   }
 
   /** Rain is drawn as bars per hour (option) or, over 7 days, always per day. */
-  _barsOf(c) { return !!c.bars && (this._range === "week" || this._config.rain_bars === true); }
+  _barsOf(c) { return !!c.bars && (this._range !== "day" || this._config.rain_bars === true); }
 
   /**
    * Last 7 calendar days from the hourly long-term statistics of Home Assistant:
@@ -1610,8 +1685,61 @@ class FireHd8WeatherCard extends HTMLElement {
     this._drawCharts();
   }
 
+  /** 30 days, or the last 12 calendar months, from the daily long-term statistics: one value per day. */
+  async _fetchLong(range) {
+    const old = this._long[range], today = new Date().setHours(0, 0, 0, 0);
+    if (!this._hass || (old && (old.loading || (old.today === today && Date.now() - old.fetched < 10 * 60000)))) return;
+    const e = this._config.entities, d = new Date(today), y = d.getFullYear(), m = d.getMonth();
+    const start = (range === "year" ? new Date(y, m - 11, 1) : new Date(y, m, d.getDate() - 29)).getTime();
+    const end = (range === "year" ? new Date(y, m + 1, 1) : new Date(y, m, d.getDate() + 1)).getTime();
+    const day = (ms) => Math.round((ms - start) / DAY), n = day(end), now = day(today); // rounded: days with a clock change
+    const data = { start, end, n, today, fetched: Date.now() };
+    const ids = [e.temperature, e.wind, e.gust, e.pressure, e.rain, e.rain_total].filter(Boolean);
+    if (old) old.loading = true;
+    try {
+      const res = !ids.length ? {} : await this._hass.callWS({
+        type: "recorder/statistics_during_period", period: "day",
+        start_time: new Date(start).toISOString(), end_time: new Date().toISOString(),
+        statistic_ids: ids, types: ["mean", "min", "max", "change"],
+      });
+      const at = (r) => day(typeof r.start === "number" ? r.start : Date.parse(r.start));
+      const list = (rows, value) => {
+        const l = Array(n).fill(null);
+        for (const r of rows || []) { const i = at(r), v = value(r); if (i >= 0 && i < n && v != null) l[i] = v; }
+        return l;
+      };
+      data.temperature_max = list(res[e.temperature], (r) => r.max);
+      data.temperature_min = list(res[e.temperature], (r) => r.min);
+      data.wind = list(res[e.wind], (r) => r.mean);
+      data.gust = list(res[e.gust], (r) => r.max);
+      data.pressure = list(res[e.pressure], (r) => r.mean);
+      // Rain: from the total counter, else from the highest daily total
+      const total = (res[e.rain_total] || []).some((r) => r.change != null);
+      const rain = list(total ? res[e.rain_total] : res[e.rain], (r) => (total || r.max == null ? (r.change == null ? null : Math.max(0, r.change)) : r.max));
+      if (this._num("rain") != null) rain[now] = this._num("rain");
+      if (rain.some((v) => v != null)) {
+        const bar = (t, to) => {
+          const known = rain.slice(day(t), day(to)).filter((v) => v != null);
+          return { t, end: to, v: known.length ? known.reduce((a, b) => a + b, 0) : null };
+        };
+        const s = new Date(start);
+        data.bars = range === "year"
+          ? Array.from({ length: 12 }, (_, i) => bar(new Date(s.getFullYear(), s.getMonth() + i, 1).getTime(), new Date(s.getFullYear(), s.getMonth() + i + 1, 1).getTime()))
+          : Array.from({ length: n }, (_, i) => bar(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i).getTime(), new Date(s.getFullYear(), s.getMonth(), s.getDate() + i + 1).getTime()));
+        data.rain = data.bars.map((b) => b.v);
+      }
+      this._long[range] = data;
+    } catch (err) {
+      console.warn("firehd8-weather-card: statistics fetch failed", err);
+      if (old) old.loading = false;
+      else this._long[range] = { ...data, fetched: 0 }; // retry next time
+    }
+    this._drawCharts();
+  }
+
   async _fetchHistory() {
     if (this._page === "history" && this._range === "week") return this._fetchWeek();
+    if (this._page === "history" && this._isLong) return this._fetchLong(this._range);
     if (this._fetching || !this._hass) return;
     if (this._data && Date.now() - this._data.end < 60000) return;
     this._fetching = true;
@@ -1693,11 +1821,14 @@ class FireHd8WeatherCard extends HTMLElement {
   _chartHead(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const i = el._pick;
-    const bars = this._barsOf(c), week = this._range === "week", data = this._shown;
-    let title = bars ? (week ? t.per_day : t.rate) : t[c.id];
-    if (c.id !== "temp") title += ` · ${week ? t.last7 : t.last24}`; // the switch stands there
+    const range = this._range, bars = this._barsOf(c), week = range === "week", data = this._shown;
+    let title = `${bars ? { day: t.rate, year: t.per_month }[range] || t.per_day : t[c.id]} · ${t[RANGES[range]]}`;
     const day = (ms) => this._date(ms, { weekday: true });
-    if (i != null && data && week) {
+    if (i != null && data && this._isLong) {
+      const at = this._timeAt(i);
+      title = range === "month" ? day(at) : bars ? new Date(at).toLocaleDateString(this._lang, { month: "long", year: "numeric" })
+        : this._date(at, { weekday: true, year: true });
+    } else if (i != null && data && week) {
       const at = this._timeAt(i);
       title = bars ? day(at) : `${day(at)} ${this._time(at)}`;
     } else if (i != null && data) {
@@ -1706,18 +1837,29 @@ class FireHd8WeatherCard extends HTMLElement {
       const hour = bars && this._rainAt(i);
       if (hour) title = [0, 1].map((h) => this._time(hour.t + h * 3600000)).join(" – ");
     }
-    el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>` + c.series.map((s) => {
+    el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>` + this._seriesOf(c).map((s, k, all) => {
       let v = i != null && data ? (data[s.key] || [])[i] : this._num(s.key);
       if (bars && i != null && data) { const hour = this._rainAt(i); v = hour ? hour.v : null; }
-      const key = bars && i == null ? `<small>${t.today}</small> ` : s.label ? `<b style="background:${s.color}"></b><small>${t[s.label]}</small> ` : "";
+      const month = bars && i == null && range === "year"; // the bars are months, so is the value beside them
+      if (month) { const hour = ((data || {}).bars || [])[11]; v = hour ? hour.v : null; }
+      const key = bars && i == null ? `<small>${month ? t.this_month : t.today}</small> ` : s.label ? `<b style="background:${s.color}"></b><small>${t[s.label]}</small> ` : "";
       const unit = document.createElement("i");
-      unit.textContent = this._unit(s.key);
+      unit.textContent = s.unit && k < all.length - 1 ? "" : this._unit(s.unit || s.key); // same unit: only once
       return `<span class="s">${key}${v == null ? "–" : this._fmt(v, c.digits)} <small>${unit.innerHTML}</small></span>`;
     }).join("");
   }
 
   _drawCharts() {
     if (this._page !== "history" || !this._builtLang) return;
+    // Today is not over, and the statistics are up to an hour behind
+    const long = this._isLong && this._shown;
+    if (long && long.temperature_max) {
+      const i = Math.round((long.today - long.start) / DAY);
+      for (const [key, pick] of [["temperature_max", Math.max], ["temperature_min", Math.min]]) {
+        const v = this._num(key), list = long[key];
+        if (v != null) list[i] = list[i] == null ? v : pick(list[i], v);
+      }
+    }
     this._$$(".chart[data-chart]").forEach((el) => {
       this._chartHead(el);
       this._drawPlot(el);
@@ -1727,9 +1869,9 @@ class FireHd8WeatherCard extends HTMLElement {
   _drawPlot(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const plot = el.querySelector(".plot");
-    const data = this._shown, week = this._range === "week";
+    const data = this._shown, week = this._range === "week", series = this._seriesOf(c);
     if (!data) { plot.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
-    const all = c.series.flatMap((s) => data[s.key] || []).filter((v) => v != null);
+    const all = series.flatMap((s) => data[s.key] || []).filter((v) => v != null);
     if (!all.length) { plot.innerHTML = `<div class="msg">${t.nodata}</div>`; return; }
 
     const em = this._size || 10;
@@ -1756,44 +1898,64 @@ class FireHd8WeatherCard extends HTMLElement {
       svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#303030"/>` +
         `<text x="${L - 0.6 * em}" y="${y(v) + fs * 0.35}" text-anchor="end">${this._fmt(v, step < 1 ? 1 : 0)}</text>`;
     }
+    const at = (ms) => L + Math.min(1, Math.max(0, (ms - start) / (end - start))) * (W - L - R);
     const tick = new Date(start);
     tick.setMinutes(0, 0, 0);
-    if (week) {
+    if (this._range === "month") {
+      // Every fifth date, ending near today
+      for (let k = n - 3; k > 0; k -= 5) svg += `<text x="${x(k)}" y="${H - 0.5 * em}" text-anchor="middle">${this._date(start + (k + 0.5) * DAY)}</text>`;
+    } else if (this._range === "year") {
+      for (let k = 0; k < 12; k++) {
+        const from = new Date(tick.getFullYear(), tick.getMonth() + k, 1), to = new Date(tick.getFullYear(), tick.getMonth() + k + 1, 1);
+        if (k && !bars) svg += `<line x1="${at(from)}" x2="${at(from)}" y1="${T}" y2="${H - B}" stroke="#242424"/>`;
+        svg += `<text x="${(at(from) + at(to)) / 2}" y="${H - 0.5 * em}" text-anchor="middle">${from.toLocaleDateString(this._lang, { month: "short" })}</text>`;
+      }
+    } else if (week) {
       // Name of each day in its middle, with a faint line between the days
       for (let k = 0; k < WEEK_DAYS; k++) {
         const left = L + (k / WEEK_DAYS) * (W - L - R), middle = L + ((k + 0.5) / WEEK_DAYS) * (W - L - R);
         const name = new Date(start + (k + 0.5) * 24 * HOUR).toLocaleDateString(this._lang, { weekday: "short" });
         if (k && !bars) svg += `<line x1="${left}" x2="${left}" y1="${T}" y2="${H - B}" stroke="#242424"/>`;
-        svg += `<text x="${middle}" y="${H - 0.3 * em}" text-anchor="middle">${name}</text>`;
+        svg += `<text x="${middle}" y="${H - 0.5 * em}" text-anchor="middle">${name}</text>`;
       }
     } else for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
       const tx = L + ((tick.getTime() - start) / (end - start)) * (W - L - R);
       if (tx < L + 1.5 * em || tx > W - R - 1.5 * em) continue;
-      svg += `<text x="${tx}" y="${H - 0.3 * em}" text-anchor="middle">${this._time(tick)}</text>`;
+      svg += `<text x="${tx}" y="${H - 0.5 * em}" text-anchor="middle">${this._time(tick)}</text>`;
     }
     if (bars) {
-      const at = (ms) => L + Math.min(1, Math.max(0, (ms - start) / (end - start))) * (W - L - R);
       const picked = el._pick != null ? this._rainAt(el._pick) : null;
       for (const h of bars) {
-        const gap = week ? (at(h.end) - at(h.t)) * 0.25 : 1.5;
+        const gap = this._range !== "day" ? (at(h.end) - at(h.t)) * 0.25 : 1.5;
         const x0 = at(h.t) + gap, w = at(h.end) - gap - x0;
         if (h === picked) svg += `<rect x="${x0 - gap}" y="${T}" width="${Math.max(0, w + 2 * gap)}" height="${H - B - T}" fill="#fff" opacity=".12"/>`;
         if (h.v == null || h.v < 0.05 || w <= 0) continue;
         svg += `<rect x="${x0}" y="${y(h.v)}" width="${w}" height="${y(0) - y(h.v)}" rx="2" fill="${c.series[0].color}"/>`;
       }
-    } else for (const s of c.series) {
+    } else for (const s of series) {
       let d = "", pen = false;
-      (data[s.key] || []).forEach((v, i) => {
+      const list = data[s.key] || [];
+      if (this._isLong && c.long && s === series[0]) { // area between the highest and the lowest value
+        const low = data[series[1].key] || [];
+        list.forEach((v, i) => {
+          if ([v, low[i], list[i + 1], low[i + 1]].some((p) => p == null)) return;
+          d += `M${x(i).toFixed(1)},${y(v).toFixed(1)}L${x(i + 1).toFixed(1)},${y(list[i + 1]).toFixed(1)}V${y(low[i + 1]).toFixed(1)}L${x(i).toFixed(1)},${y(low[i]).toFixed(1)}Z`;
+        });
+        svg += `<path d="${d}" fill="#8fa3b5" opacity=".16" shape-rendering="crispEdges"/>`;
+        d = "";
+      }
+      list.forEach((v, i) => {
         if (v == null) { pen = false; return; }
         d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+        if (!pen && list[i + 1] == null) d += "h.1"; // a single value, e.g. of a new sensor: a dot
         pen = true;
       });
-      svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${this._range === "year" ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
     if (el._pick != null && !bars) {
       const px = x(el._pick);
       svg += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="#9c9c9c"/>`;
-      for (const s of c.series) {
+      for (const s of series) {
         const v = (data[s.key] || [])[el._pick];
         if (v != null) svg += `<circle cx="${px}" cy="${y(v)}" r="5" fill="${s.color}" stroke="#000" stroke-width="2"/>`;
       }
