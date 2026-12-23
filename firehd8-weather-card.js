@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.21.2";
+const FHD8_VERSION = "1.21.3";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -590,14 +590,21 @@ const FORECAST_STYLE = `
 `;
 
 // Theme of the embedded cards: black, like the rest of the display
-const EMBED_THEME = "--ha-card-background:var(--embed,var(--bg));--card-background-color:var(--bg);--ha-card-border-width:0;--ha-card-box-shadow:none;" +
+const EMBED_THEME = "--ha-card-background:var(--embed,var(--bg));--card-background-color:var(--bg);--ha-card-border-width:0;--ha-card-box-shadow:none;--ha-card-backdrop-filter:none;" +
   "--restore-card-border-width:0;--restore-card-border-radius:0;--restore-card-box-shadow:none;" + // stacks give these to their cards
   "--primary-text-color:var(--fg);--secondary-text-color:var(--label);--ha-card-header-color:var(--label);";
 /** Theme "ha": the frame is around the whole card, so the cards in it have none, not even one set by their own or the theme's styles. */
-function removeFrame(el) {
+// A theme can also draw on the card in other ways than with its variables. The parts of this card therefore get no box at all: "contents"
+const NO_FRAME = `ha-card, ha-card::before, ha-card::after { border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }`;
+const NO_BOX = `ha-card { display: contents !important; } ha-card::before, ha-card::after { display: none !important; }
+  :host { display: flex !important; box-sizing: border-box; box-shadow: none !important; border: 0 !important; }`;
+const NO_BOX_ICON = `${NO_BOX} :host { align-items: center; justify-content: center; padding: 8px; overflow: hidden; }`;
+const NO_BOX_FORECAST = `${NO_BOX} :host { flex-direction: column; overflow: hidden; line-height: 1.2; }`;
+function removeFrame(el, style = NO_FRAME) {
   if (!el.shadowRoot) return;
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync("ha-card { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }");
+  sheet.replaceSync(style);
   el.shadowRoot.adoptedStyleSheets = [...el.shadowRoot.adoptedStyleSheets, sheet];
 }
 const EXTRA_WIDTH = 928; // px an extra card is laid out with before it is scaled to the page
@@ -1396,7 +1403,7 @@ class FireHd8WeatherCard extends HTMLElement {
         new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
         update();
       }
-      if (c.theme === "ha") removeFrame(el);
+      if (c.theme === "ha") removeFrame(el, cfg.mode === "icon" ? NO_BOX_ICON : NO_BOX_FORECAST);
       return el;
     };
     const icon = add(weather, { ...base, mode: "icon", image_fit: c.image_fit });

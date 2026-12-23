@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.21.3 (2026-12-23)
+
+### Fixed
+- Design "Home Assistant theme": themes with a glow or glass effect drew a frame around the weather image and the forecast.
+
 ## 1.21.2 (2026-12-23)
 
 ### Added
