@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire HD 8 Weather Card – preview (mock data)</title>
-<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
+<!-- ?case=extreme : long values, ?case=missing : unavailable sensors, ?lang=en, ?header : 56 px HA header, ?nav=icons_text|icons, ?nf=comma_decimal|decimal_comma|space_comma|quote_decimal|none|system : number format, ?nosensors, ?page=air|history|station|extra0, ?extra : extra page with a demo card, ?all : all graphics on, ?none : all off, ?icons : symbols beside the labels, ?night : after sunset, ?week : 7-day history, ?fx=sunny|stars|raindrops|rain|heavy_rain|snow|thunderstorm|fog|wind : animated background -->
 <style>
   body { margin: 0; background: #444; }
   ha-card { display: block; background: var(--ha-card-background, #1c1c1c); color: var(--primary-text-color); font-family: Roboto, sans-serif; }
@@ -12,7 +12,7 @@
 </style>
 <script>
   customElements.define("ha-icon", class extends HTMLElement {
-    connectedCallback() { this.textContent = "→"; }
+    connectedCallback() { this.textContent = this.getAttribute("icon") === "mdi:solar-power" ? "◆" : "→"; }
   });
 </script>
 <script>
@@ -150,16 +150,19 @@
     setConfig(c) { this.innerHTML = `<ha-card style="display:block;height:${c.height}px;outline:2px solid #888;outline-offset:-2px"><input type="range"> <span></span></ha-card>`; }
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
-  const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", card: { type: "custom:demo-card", height: 700 } }] : [];
+  const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", icon: "mdi:solar-power", card: { type: "custom:demo-card", height: 700 } }] : [];
   const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("icons")) graphics.label_icons = true;
   const fx = q.has("fx") ? { animated_background: true, background_effect: q.get("fx") || "auto" } : {};
   put("binary_sensor.outdoor_ws90_wetterstation_regen", "off");
-  card.setConfig({ weather_icons: "/weather_icons/", pages, ...graphics, ...fx });
+  // The sensors of the example dashboard
+  const yaml = await (await fetch("../dashboard.yaml")).text();
+  const entities = q.has("nosensors") ? {} : Object.fromEntries([...yaml.split("entities:")[1].matchAll(/^ +(\w+): (\S+)/gm)].map((m) => [m[1], m[2]]));
+  card.setConfig({ weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", ...graphics, ...fx });
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
-  card.hass = { language: q.get("lang") || "de", states, callWS };
+  card.hass = { language: q.get("lang") || "de", states, callWS, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language" } };
   if (q.get("page")) card._show(q.get("page"));
   if (q.has("week")) card._setRange("week");
   // The forecast has only invented pressure values: use the image of the scene

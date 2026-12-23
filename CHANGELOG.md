@@ -5,6 +5,20 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.13.0 (2026-12-23)
+
+### Added
+- `navigation`: buttons with icon and text (`icons_text`) or with icons only (`icons`). Extra pages get theirs with `icon`.
+- README: example configuration.
+
+### Changed
+- Numbers follow the number format in the Home Assistant user profile, including the thousands separator.
+- **No sensors are preset any more.** If your configuration does not list its sensors, add them under `entities`;
+  `dashboard.yaml` has the names that were preset until now.
+
+### Fixed
+- Without a pressure sensor the card says so instead of failing to load the weather image.
+
 ## 1.12.0 (2026-12-23)
 
 ### Added

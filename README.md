@@ -92,11 +92,11 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 1. Create a new dashboard and open it.
 2. Add a view and set its type to **Panel (single card)**, so the card fills the screen.
 3. Add a card, search for **Fire HD 8 Weather Card** and select it.
-4. Fill in the form. New cards start with the default sensors listed below; pick your own where they differ.
+4. Fill in the form and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
 
 | Section | Settings |
 |---|---|
-| (top) | Language, time until the card returns to the main page |
+| (top) | Language, time until the card returns to the main page, navigation with text or icons |
 | Outdoor | Temperature, min, max, humidity, rain, dew point, absolute humidity |
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Sun and UV | UV index, brightness, solar radiation |
@@ -114,8 +114,54 @@ The form is in German or English, depending on your Home Assistant language.
 
 ### With YAML
 
-Create a new dashboard, open **Edit → ⋮ → Raw configuration editor** and paste in
-[dashboard.yaml](dashboard.yaml). It contains the panel view, all sensors and the kiosk-mode settings.
+Create a new dashboard, open **Edit → ⋮ → Raw configuration editor** and paste in this example. Replace the sensors with your
+own and delete the lines you have no sensor for:
+
+```yaml
+kiosk_mode:                # only with the HACS plugin kiosk-mode
+  hide_header: true
+  hide_sidebar: true
+
+views:
+  - title: Weather
+    path: weather
+    icon: mdi:weather-partly-cloudy
+    type: panel
+    cards:
+      - type: custom:firehd8-weather-card
+        weather_icons: /local/weather_icons/
+        navigation: icons_text        # text, icons_text or icons
+        entities:
+          # Outdoor
+          temperature: sensor.outdoor_temperature
+          humidity: sensor.outdoor_humidity
+          rain: sensor.rain_today
+          dew_point: sensor.outdoor_dew_point
+          absolute_humidity: sensor.outdoor_absolute_humidity
+          pressure: sensor.pressure_sea_level
+          # Wind
+          wind: sensor.wind_speed
+          gust: sensor.wind_gust
+          wind_direction: sensor.wind_direction_text
+          beaufort: sensor.wind_beaufort
+          beaufort_text: sensor.wind_beaufort_text
+          # Sun
+          uv_index: sensor.uv_index
+          illuminance: sensor.illuminance
+          solar_radiation: sensor.solar_radiation
+          # Indoor
+          indoor_temperature: sensor.living_room_temperature
+          indoor_humidity: sensor.living_room_humidity
+          iaq: sensor.living_room_iaq
+          air_quality: sensor.living_room_air_quality
+          # Station page
+          rain_rate: sensor.rain_per_hour
+          rain_total: sensor.rain_total
+          battery: sensor.station_battery_voltage
+          signal: sensor.station_signal_strength
+```
+
+[dashboard.yaml](dashboard.yaml) is a complete setup with every option, for an Ecowitt WS90 received with ESPHome.
 
 ### Kiosk mode
 
@@ -139,13 +185,27 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `weather_icons` | `/local/weather_icons/` | Folder with the weather images |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
+| `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
-| `entities` | see below | Sensors |
+| `entities` | – | Your sensors, see [Sensors](#sensors) |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
+
+### Navigation
+
+![Navigation with icons and text, and with icons only](images/navigation.jpg)
+
+The upper picture shows `navigation: icons_text`, the lower one `navigation: icons`. For [extra pages](#extra-pages) set an
+icon with `icon`; a page without one keeps its name.
+
+### Number format
+
+Numbers follow the number format in your Home Assistant user profile (**Profile → Number format**), for example `1.234,5`
+or `1,234.5`. The setting belongs to the user, so check it for the user that is logged in on the tablet. The pressure in the
+forecast panel on the History page is written by the Pressure Forecast Card and does not follow this setting yet.
 
 ### Graphics
 
@@ -239,6 +299,7 @@ Each entry in `pages` adds a button and a page with one Home Assistant card, bui
 ```yaml
 pages:
   - title: Solar
+    icon: mdi:solar-power
     card:
       type: custom:balcony-solar-card-overengineered
       widescreen: true
@@ -249,6 +310,7 @@ pages:
 | Key | Default | Description |
 |---|---|---|
 | `title` | number | Text on the button; keep it short |
+| `icon` | – | Icon for the navigation, e.g. `mdi:solar-power`; used with `navigation: icons_text` or `icons` |
 | `card` | required | The configuration of the card, as in any dashboard |
 | `width` | `928` | Width in px the card is laid out with. The card is then scaled to fit the page. A smaller width makes a narrow card larger |
 
@@ -259,47 +321,47 @@ pages:
 
 ### Sensors
 
-The defaults match an Ecowitt WS90 received with ESPHome. A sensor that is left out or cleared uses the default. A sensor without a value shows "–".
-Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstation_`.
+No sensor is preset. A value without a sensor shows "–". For an Ecowitt WS90 received with ESPHome, [dashboard.yaml](dashboard.yaml)
+has the matching names.
 
-| Key | Default |
+| Key | Sensor |
 |---|---|
-| `temperature` | `…temperatur` |
-| `temperature_min` | `…temperatur_min_day` (helper; if missing, calculated from today's temperature history) |
-| `temperature_max` | `…temperatur_max_day` (helper; if missing, calculated from today's temperature history) |
-| `humidity` | `…luftfeuchtigkeit` |
-| `rain` | `…regen_pro_tag` |
-| `dew_point` | `…taupunkt` |
-| `absolute_humidity` | `…absolute_feuchte` |
-| `wind` | `…windgeschwindigkeit` |
-| `gust` | `…windboen` |
-| `wind_direction` | `…windrichtung_text` (16-point compass text such as `NW` or `NNE`) |
-| `beaufort` | `…windstarke` |
-| `beaufort_text` | `…windstarke_text` |
-| `indoor_temperature` | `sensor.buro_ts0201_temperature` |
-| `indoor_humidity` | `sensor.buro_ts0201_humidity` |
-| `indoor_absolute_humidity` | `…innen_absolute_feuchte` |
-| `iaq` | `…innen_iaq` |
-| `air_quality` | `…innen_luftqualitat` |
-| `co2` | `…innen_co2_aquivalent` |
-| `voc` | `…innen_voc_aquivalent` |
-| `pressure` | `…luftdruck` |
-| `raining` | `binary_sensor.outdoor_ws90_wetterstation_regen` (for the animated background) |
-| `weather` | – (optional weather entity, for the animated background) |
-| `uv_index` | `…uv_index` |
-| `illuminance` | `…helligkeit` |
-| `solar_radiation` | `…sonnenstrahlung` |
-| `rain_rate` | `…regen_pro_stunde` |
-| `rain_total` | `…regen_gesamt` |
-| `rain_week`, `rain_month`, `rain_year` | – (optional helpers; if missing, calculated from the statistics of `rain_total`) |
-| `battery` | `…station_batteriespannung` |
-| `solar_storage` | `…station_solarspeicher` |
-| `signal` | `…empfang_signalstarke` |
-| `last_packet` | `…letztes_paket_vor` (unit s, min, h or d) |
-| `reception_rate` | `…empfangsrate` |
-| `packets` | `…empfang_pakete_pro_stunde` |
-| `crc_errors` | `…empfang_pruffehler_pro_stunde` |
-| `receiver_battery` | `…esp_batteriespannung` |
+| `temperature` | Outdoor temperature |
+| `temperature_min` | Lowest temperature today (helper; if missing, calculated from today's history) |
+| `temperature_max` | Highest temperature today (helper; if missing, calculated from today's history) |
+| `humidity` | Outdoor humidity |
+| `rain` | Rain today (daily total) |
+| `dew_point` | Dew point |
+| `absolute_humidity` | Absolute humidity outdoors |
+| `wind` | Wind speed |
+| `gust` | Gusts |
+| `wind_direction` | Wind direction as 16-point compass text such as `NW` or `NNE` |
+| `beaufort` | Wind force as a number |
+| `beaufort_text` | Wind force as text |
+| `indoor_temperature` | Indoor temperature |
+| `indoor_humidity` | Indoor humidity |
+| `indoor_absolute_humidity` | Absolute humidity indoors |
+| `iaq` | IAQ index of a BME680/BME688 |
+| `air_quality` | Air quality as text |
+| `co2` | CO₂ equivalent |
+| `voc` | VOC equivalent |
+| `pressure` | Air pressure at sea level (else set `altitude`). Needed for the weather image and the forecast |
+| `raining` | Rain sensor, a `binary_sensor` (for the animated background) |
+| `weather` | Weather entity (optional, for the animated background) |
+| `uv_index` | UV index |
+| `illuminance` | Brightness |
+| `solar_radiation` | Solar radiation |
+| `rain_rate` | Rain per hour |
+| `rain_total` | Rain counter that only rises. Also used for the rain totals, the 7-day history and the animated background |
+| `rain_week`, `rain_month`, `rain_year` | Rain this week, month and year (optional helpers; if missing, calculated from the statistics of `rain_total`) |
+| `battery` | Battery voltage of the station |
+| `solar_storage` | Voltage of the solar storage |
+| `signal` | Signal strength |
+| `last_packet` | Time since the last packet (unit s, min, h or d) |
+| `reception_rate` | Share of packets received |
+| `packets` | Packets per hour |
+| `crc_errors` | Checksum errors per hour |
+| `receiver_battery` | Battery voltage of the receiver |
 
 ## Troubleshooting
 
