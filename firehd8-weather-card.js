@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.17.0";
+const FHD8_VERSION = "1.18.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -688,9 +688,10 @@ function buildConfigForm() {
   const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: domains[name] || "sensor" }] } } });
   const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
   const number = (min, max, unit, step = 1) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
+  const group = (g) => ({ name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor) });
   // A named "expandable" edits config[name]; several may share the name "entities"
-  return {
-    schema: [
+  const tabs = [
+    { title: l ? "Anzeige" : "Display", schema: [
       { name: "", type: "grid", schema: [
         { name: "language", selector: options([["auto", "Auto", "Automatisch"], ["de", "Deutsch", "Deutsch"], ["en", "English", "English"]]) },
         { name: "idle_return", selector: number(0, 3600, "s") },
@@ -709,11 +710,10 @@ function buildConfigForm() {
           { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["stars", "Stars", "Sterne"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
-      ...FORM_GROUPS.map((g) => ({
-        name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor),
-      })),
-      { name: "", type: "expandable", title: l ? "Warnungen" : "Warnings", icon: "mdi:alert-outline", flatten: true,
-        schema: [{ name: "battery_low", selector: number(0, 5, "V", 0.1) }, { name: "data_timeout", selector: number(0, 1440, "min") }] },
+    ] },
+    { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather).map(group) },
+    { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
+      ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
       { name: "entities", type: "expandable", title: l ? "Wetterbild: Sensor" : "Weather image: sensor", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbild: Darstellung" : "Weather image: display", icon: "mdi:weather-partly-cloudy", flatten: true,
@@ -724,8 +724,14 @@ function buildConfigForm() {
         ] },
       { name: "forecast", type: "expandable", title: l ? "Wetterbild: Nebel" : "Weather image: fog", icon: "mdi:weather-fog",
         schema: [{ name: "fog_humidity", selector: number(80, 100, "%") }] },
-      { name: "version", type: "constant", value: FHD8_VERSION }, // text only, not saved
-    ],
+      { name: "", type: "expandable", title: l ? "Warnungen" : "Warnings", icon: "mdi:alert-outline", flatten: true,
+        schema: [{ name: "battery_low", selector: number(0, 5, "V", 0.1) }, { name: "data_timeout", selector: number(0, 1440, "min") }] },
+    ] },
+  ];
+  return {
+    tabs,
+    // All on one page, in case the editor with tabs cannot be used; "constant" is text only and not saved
+    schema: [...tabs.flatMap((tab) => tab.schema), { name: "version", type: "constant", value: FHD8_VERSION }],
     computeLabel: (s) => (FORM_LABELS[s.name] ? FORM_LABELS[s.name][l] : undefined),
   };
 }
@@ -823,7 +829,19 @@ async function drawPhase(folder, src, angle, south) {
 }
 
 class FireHd8WeatherCard extends HTMLElement {
-  static getConfigForm() { return buildConfigForm(); }
+  /** Editor with tabs. Its form element belongs to Home Assistant and is loaded with the editor of a built-in card. */
+  static async getConfigElement() {
+    if (!customElements.get("ha-form")) {
+      try { await customElements.get("hui-button-card").getConfigElement(); } catch (e) { /* see below */ }
+    }
+    // undefined: Home Assistant takes getConfigForm(), the same form without tabs
+    return customElements.get("ha-form") ? document.createElement("firehd8-weather-card-editor") : undefined;
+  }
+
+  static getConfigForm() {
+    const { schema, computeLabel } = buildConfigForm();
+    return { schema, computeLabel };
+  }
 
   static getStubConfig() {
     return {
@@ -2267,6 +2285,75 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 }
 
+/** Visual editor: the sections of buildConfigForm() on three tabs, each with a form of Home Assistant. */
+class FireHd8WeatherCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    if (!this.shadowRoot) this._build();
+    this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this.shadowRoot) this._update();
+  }
+
+  _build() {
+    this._form = buildConfigForm();
+    this._forms = []; // made when a tab is opened, and kept with the sections opened in it
+    const version = this._form.schema.find((s) => s.name === "version");
+    this.attachShadow({ mode: "open" }).innerHTML = `<style>
+      .tabs { display: flex; margin-bottom: 24px; border-bottom: 1px solid var(--divider-color); }
+      button { flex: 1 1 auto; min-height: 48px; padding: 8px 12px; margin-bottom: -1px; font: inherit; font-weight: 500; cursor: pointer;
+        color: var(--secondary-text-color); background: none; border: 0; border-bottom: 2px solid transparent; }
+      button[aria-selected="true"] { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+      button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+      [hidden] { display: none !important; }
+      ha-form { display: block; }
+      .version { margin-top: 24px; color: var(--secondary-text-color); }
+    </style><div class="tabs" role="tablist"></div><div class="forms"></div>
+    <div class="version">${this._form.computeLabel(version)}: ${version.value}</div>`;
+    const bar = this.shadowRoot.querySelector(".tabs");
+    this._buttons = this._form.tabs.map((tab, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "tab");
+      button.textContent = tab.title;
+      button.addEventListener("click", () => this._open(i));
+      bar.append(button);
+      return button;
+    });
+    this._open(0);
+  }
+
+  _open(index) {
+    if (!this._forms[index]) {
+      const form = document.createElement("ha-form");
+      form.schema = this._form.tabs[index].schema;
+      form.computeLabel = this._form.computeLabel;
+      form.addEventListener("value-changed", (e) => {
+        e.stopPropagation();
+        this._config = e.detail.value;
+        this._update();
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
+      });
+      this._forms[index] = form;
+      this.shadowRoot.querySelector(".forms").append(form);
+    }
+    this._forms.forEach((form, i) => { form.hidden = i !== index; });
+    this._buttons.forEach((button, i) => button.setAttribute("aria-selected", String(i === index)));
+    this._update();
+  }
+
+  _update() {
+    for (const form of this._forms.filter(Boolean)) {
+      form.hass = this._hass;
+      form.data = this._config;
+    }
+  }
+}
+
+customElements.define("firehd8-weather-card-editor", FireHd8WeatherCardEditor);
 customElements.define("firehd8-weather-card", FireHd8WeatherCard);
 
 window.customCards = window.customCards || [];

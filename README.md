@@ -94,25 +94,40 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 1. Create a new dashboard and open it.
 2. Add a view and set its type to **Panel (single card)**, so the card fills the screen.
 3. Add a card, search for **Fire HD 8 Weather Card** and select it.
-4. Fill in the form and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
+4. Open the **Sensors** tab and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
+5. The pressure sensor for the weather image is on the **Forecast & warnings** tab.
+
+The editor has three tabs. The version number of the card that is loaded is shown at the bottom.
+
+**Display**
 
 | Section | Settings |
 |---|---|
 | (top) | Language, time until the card returns to the main page, dark or light design, navigation with text or icons |
-| (bottom) | Version number of the card that is loaded |
+| Weather page: fields | Values on the Weather page and their order |
+| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
+| Animated background | Main switch, one switch for each weather condition, and an effect to try out |
+
+**Sensors**
+
+| Section | Settings |
+|---|---|
 | Outdoor | Temperature, min, max, humidity, rain, dew point, absolute humidity |
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Sun and UV | UV index, brightness, solar radiation |
-| Station page | Rain per hour and in total, batteries, solar storage, reception |
-| Warnings | Battery voltage and time without data that trigger the warning |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
-| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
-| Animated background | Main switch, one switch for each weather condition, and an effect to try out |
+| Station page | Rain per hour and in total, batteries, solar storage, reception |
 | Animated background: sensors | Rain sensor |
+
+**Forecast & warnings**
+
+| Section | Settings |
+|---|---|
 | Forecast page: weather entity | Weather entity for the Forecast page and the animated background |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
 | Weather image: fog | Humidity from which the fog image is shown |
+| Warnings | Battery voltage and time without data that trigger the warning |
 
 The form is in German or English, depending on your Home Assistant language.
 
