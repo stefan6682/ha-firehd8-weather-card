@@ -26,6 +26,7 @@ views:
         compass: true                           # wind direction as a compass
         daylight: true                          # line from sunrise to sunset, fills up during the day
         rain_bars: true                         # rain per hour as bars (History page)
+        moon_phase: true                        # real moon phase in the night image
         station_symbols: true                   # battery and signal symbols (Station page)
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
@@ -72,6 +73,7 @@ views:
           # Station page
           rain_rate: sensor.outdoor_ws90_wetterstation_regen_pro_stunde
           rain_total: sensor.outdoor_ws90_wetterstation_regen_gesamt
+          # rain_week: sensor.regen_woche       # optional helpers, also rain_month and rain_year
           battery: sensor.outdoor_ws90_wetterstation_station_batteriespannung
           solar_storage: sensor.outdoor_ws90_wetterstation_station_solarspeicher
           signal: sensor.outdoor_ws90_wetterstation_empfang_signalstarke

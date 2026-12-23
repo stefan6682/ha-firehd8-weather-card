@@ -18,6 +18,7 @@
 <script>
   // ?scene=fair|sunny|rain|thunderstorm|snow|fog|stars : matching weather, values, date and time, for the README pictures
   // [date and time, sunrise, sunset, image, temperature, humidity, wind, gusts, direction, Beaufort, text, rain, UV, indoor temperature]
+  const at = new URLSearchParams(location.search).get("at"); // ?at=2026-09-18T22:00 : other date in a scene
   const SCENE = ({
     fair: ["2026-05-20T15:24", "05:28", "21:02", "fair", 21.4, 54, 9.4, 17.3, "SW", 2, "Leichte Brise", null, 5, 22.6],
     sunny: ["2026-07-12T14:10", "05:21", "21:19", "sunny", 27.8, 41, 7.2, 13.0, "SO", 2, "Leichte Brise", 0, 7, 24.3],
@@ -25,8 +26,9 @@
     thunderstorm: ["2026-08-03T18:35", "05:48", "20:53", "thunderstorm", 19.2, 89, 32.4, 61.2, "WNW", 5, "Frische Brise", 14.7, 1, 24.9],
     snow: ["2026-01-17T11:20", "07:58", "16:46", "snow", -2.3, 93, 13.7, 24.1, "NO", 3, "Schwache Brise", 0, 0, 21.2],
     fog: ["2026-11-05T09:15", "07:05", "16:45", "fog", 3.8, 99, 1.8, 3.2, "N", 1, "Leiser Zug", 0, 0, 21.0],
-    stars: ["2026-09-14T22:48", "06:48", "19:27", "clear-night", 12.7, 71, 4.0, 7.6, "O", 1, "Leiser Zug", 0, 0, 22.1],
+    stars: ["2026-09-22T22:48", "06:59", "19:10", "clear-night", 12.7, 71, 4.0, 7.6, "O", 1, "Leiser Zug", 0, 0, 22.1],
   })[new URLSearchParams(location.search).get("scene")];
+  if (SCENE && at) SCENE[0] = at;
   if (SCENE) {
     const RealDate = Date, shift = new RealDate(SCENE[0]).getTime() - RealDate.now();
     window.Date = class extends RealDate {
@@ -104,8 +106,16 @@
 
   // 24 h mock history ending at the current value; a 1 h sensor gap 8 h ago
   // Hourly statistics of the last days, as in the recorder; the running hour is missing. 5 h without data 3 days ago
-  const statistics = ({ statistic_ids, start_time }) => Object.fromEntries(statistic_ids.filter((id) => !(mode === "nostats")).map((id) => {
+  const statistics = ({ statistic_ids, start_time, period }) => Object.fromEntries(statistic_ids.filter((id) => !(mode === "nostats")).map((id) => {
     const rows = [], cur = parseFloat(states[id] && states[id].state);
+    if (period === "day") {
+      // Rain every third day, more in summer
+      for (let d = new Date(start_time); d <= now; d.setDate(d.getDate() + 1)) {
+        const n = d.getDate() + 31 * d.getMonth();
+        rows.push({ start: d.getTime(), change: n % 3 ? 0 : 2 + (n * 7) % 11 });
+      }
+      return [id, rows];
+    }
     for (let t = Date.parse(start_time); t + 3600000 <= now; t += 3600000) {
       const h = (now - t) / 3600000, hour = new Date(t).getHours();
       if (!SCENE && h > 70 && h < 75) continue;
@@ -141,7 +151,7 @@
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
   const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", card: { type: "custom:demo-card", height: 700 } }] : [];
-  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "color_scales", "colored_temperature", "night_mode", "label_icons"];
+  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("icons")) graphics.label_icons = true;
   const fx = q.has("fx") ? { animated_background: true, background_effect: q.get("fx") || "auto" } : {};

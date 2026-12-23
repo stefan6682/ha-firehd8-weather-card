@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.11.0";
+const FHD8_VERSION = "1.12.0";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -35,6 +35,7 @@ const DEFAULT_ENTITIES = {
   illuminance: P + "helligkeit",
   solar_radiation: P + "sonnenstrahlung",
   rain_rate: P + "regen_pro_stunde",
+  rain_week: "", rain_month: "", rain_year: "", // optional helpers; without them calculated from the statistics
   rain_total: P + "regen_gesamt",
   battery: P + "station_batteriespannung",
   solar_storage: P + "station_solarspeicher",
@@ -52,7 +53,7 @@ const DEFAULT_OPTIONS = {
   battery_low: 2.4, // V; the WS90 runs on two AA cells
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   // Graphics; each one can be switched off
-  temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true,
+  temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
   color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_raindrops: true, background_rain: true, background_snow: true,
@@ -60,9 +61,10 @@ const DEFAULT_OPTIONS = {
   background_effect: "auto", // or one of EFFECTS, to try it out
 };
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
+const RAIN_SUMS = ["rain_week", "rain_month", "rain_year"];
 const EFFECTS = ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
-const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols",
+const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
   "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
@@ -75,7 +77,7 @@ const TEXT = {
     last24: "24 h", last7: "7 Tage", per_day: "Regen pro Tag", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
     nocard: "pressure-forecast-card nicht geladen",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
-    lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", total: "Regen gesamt",
+    lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
     warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
@@ -89,7 +91,7 @@ const TEXT = {
     last24: "24 h", last7: "7 days", per_day: "Rain per day", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
     nocard: "pressure-forecast-card not loaded",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
-    lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", total: "Total rain",
+    lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
     warn_battery: "Battery low", warn_data: "No data for",
@@ -144,7 +146,7 @@ const LABEL_ICONS = {
   gust: "M2 7.5h9.5A2.5 2.5 0 1 0 9 5M2 12h16.5A2.7 2.7 0 1 0 15.8 9.3M2 16.5h10.5A2.5 2.5 0 1 1 10 19",
   direction: `${circle(12, 12, 9)}M12 6.5l3.2 10-3.2-2.3-3.2 2.3z`,
   bft: "M5 3v18.5M5 4l14.5 3v4.5L5 14.500",
-  rain: RAIN, rate: RAIN,
+  rain: RAIN, rate: RAIN, week: RAIN, month: RAIN, year: RAIN,
   total: "M7 3.500v15a2.500 2.500 0 0 0 2.500 2.500h5a2.500 2.500 0 0 0 2.500-2.500v-15M7 13h10M13.500 6.500h3.500M13.500 9.700h3.500",
   humidity: "M12 3c4.2 5 6.300 8 6.300 11.200a6.300 6.300 0 0 1-12.600 0C5.700 11 7.800 8 12 3z",
   abs: "M9 4c3.400 4.200 5 6.700 5 9.200a5 5 0 0 1-10 0C4 10.700 5.600 8.200 9 4zM18 12.500c1.800 2.300 2.700 3.700 2.700 5a2.700 2.700 0 0 1-5.400 0c0-1.300.9-2.700 2.700-5z",
@@ -313,7 +315,8 @@ const TEMPLATE = `
   </section>
 
   <section data-page="station" hidden>
-    <div class="row">${cell("illuminance", "lux", 0)}${cell("solar_radiation", "solar", 0)}${cell("rain_rate", "rate", 1)}${cell("rain_total", "total", 1)}</div>
+    <div class="row">${cell("illuminance", "lux", 0)}${cell("solar_radiation", "solar", 0)}${cell("rain", "rain", 1)}${cell("rain_rate", "rate", 1)}</div>
+    <div class="row">${cell("rain_week", "week", 1)}${cell("rain_month", "month", 1)}${cell("rain_year", "year", 1)}${cell("rain_total", "total", 1)}</div>
     <div class="row">${symbolCell("battery", "battery", 2, "battery")}${cell("solar_storage", "storage", 1)}${symbolCell("signal", "signal", 0, "signal")}${cell("last_packet", "last", 0)}</div>
     <div class="row">${cell("reception_rate", "reception", 0)}${cell("packets", "packets", 0)}${cell("crc_errors", "crc", 0)}${symbolCell("receiver_battery", "esp", 2, "battery")}</div>
   </section>
@@ -551,6 +554,9 @@ const FORM_GROUPS = [
   } },
   { title: ["Station page", "Seite Station"], icon: "mdi:radio-tower", keys: {
     rain_rate: ["Rain per hour", "Regen pro Stunde"],
+    rain_week: ["Rain this week (optional helper)", "Regen Woche (optionaler Helfer)"],
+    rain_month: ["Rain this month (optional helper)", "Regen Monat (optionaler Helfer)"],
+    rain_year: ["Rain this year (optional helper)", "Regen Jahr (optionaler Helfer)"],
     rain_total: ["Total rain", "Regen gesamt"],
     battery: ["Station battery", "Batterie der Station"],
     solar_storage: ["Solar storage", "Solarspeicher"],
@@ -580,6 +586,7 @@ const FORM_LABELS = {
   compass: ["Compass for the wind direction", "Kompass für die Windrichtung"],
   daylight: ["Daylight line with sunrise and sunset", "Tageslichtlinie mit Sonnenauf- und -untergang"],
   rain_bars: ["Rain per hour as bars", "Regen pro Stunde als Balken"],
+  moon_phase: ["Real moon phase in the night image", "Echte Mondphase im Nachtbild"],
   station_symbols: ["Battery and signal symbols", "Symbole für Batterie und Signal"],
   color_scales: ["Colour scales for UV and air quality", "Farbskalen für UV und Luftqualität"],
   colored_temperature: ["Coloured temperature", "Farbige Temperatur"],
@@ -638,6 +645,98 @@ function buildConfigForm() {
     ],
     computeLabel: (s) => (FORM_LABELS[s.name] ? FORM_LABELS[s.name][l] : undefined),
   };
+}
+
+/* ----- moon ----- */
+
+/** Angle between moon and sun as seen from the earth: 0 new, 90 first quarter, 180 full, 270 last quarter. */
+function moonAngle(ms) {
+  const T = (ms / 86400000 + 2440587.5 - 2451545) / 36525, sin = (deg) => Math.sin((deg * Math.PI) / 180);
+  const D = 297.8502 + 445267.1114 * T, M = 357.5291 + 35999.0503 * T, N = 134.9634 + 477198.8675 * T; // Meeus, main terms
+  const angle = D + 6.289 * sin(N) - 2.1 * sin(M) + 1.274 * sin(2 * D - N) + 0.658 * sin(2 * D) + 0.214 * sin(2 * N) + 0.11 * sin(D);
+  return ((angle % 360) + 360) % 360;
+}
+
+// Night images with the moon at the same place; position for a width of 175
+const MOON_IMAGES = ["clear-night", "fair-night", "partly-cloudy-night", "cloudy-night"];
+const MOON = { width: 175, height: 120, x: 103.8, y: 61.5, r: 39.8 };
+const phaseImages = new Map();
+
+function phaseImage(key, folder, src, angle, south) {
+  if (!phaseImages.has(key)) {
+    if (phaseImages.size > 8) phaseImages.clear();
+    phaseImages.set(key, drawPhase(folder, src, angle, south).catch((e) => {
+      console.warn("firehd8-weather-card: moon phase not possible", e);
+      return null;
+    }));
+  }
+  return phaseImages.get(key);
+}
+
+/**
+ * Darken the part of the moon the sun does not reach. Clouds in front of it stay as they are: how much cloud covers
+ * a spot follows from the difference to the image with the clear moon.
+ */
+async function drawPhase(folder, src, angle, south) {
+  const load = (url) => new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(img); img.onerror = () => fail(new Error(`no image ${url}`));
+    img.src = url;
+  });
+  const [image, clear] = await Promise.all([load(src), load(`${folder}clear-night.png`)]);
+  const W = image.naturalWidth, H = image.naturalHeight, k = W / MOON.width;
+  if (Math.abs(H / k - MOON.height) > 1) return null; // other images
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const read = (img) => { ctx.clearRect(0, 0, W, H); ctx.drawImage(img, 0, 0, W, H); return ctx.getImageData(0, 0, W, H); };
+  const moon = read(clear).data, out = read(image), p = out.data;
+  const cx = MOON.x * k, cy = MOON.y * k, r = MOON.r * k;
+  // Is there really a moon at this place?
+  const alpha = (dx, dy) => moon[4 * (Math.round(cy + dy * r) * W + Math.round(cx + dx * r)) + 3];
+  if ([[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([x, y]) => alpha(x, y) < 200) || alpha(-1.1, 0) > 100) return null;
+
+  const light = (data, i) => (data[i] + data[i + 1] + data[i + 2]) / 3;
+  // Cloud in front weakens the pattern of the moon: the slope between both images is the part of the moon still visible
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x - cx, y - cy) < r * 0.96;
+  const around = (x0, y0, reach, add) => {
+    for (let y = y0 - reach; y <= y0 + reach; y++) for (let x = x0 - reach; x <= x0 + reach; x++) if (inside(x, y)) add(x, y);
+  };
+  const original = p.slice(), same = image.src === clear.src, raw = new Float32Array(W * H);
+  const x0 = Math.floor(cx - r - 1), x1 = Math.ceil(cx + r + 1), y0 = Math.floor(cy - r - 1), y1 = Math.ceil(cy + r + 1);
+  const pattern = Math.round(4 * k), smooth = Math.max(1, Math.round(2 * k));
+  for (let y = y0; y <= y1 && !same; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!inside(x, y)) continue;
+      let n = 0, sm = 0, sp = 0, mm = 0, mp = 0, diff = 0;
+      around(x, y, pattern, (X, Y) => {
+        const i = 4 * (Y * W + X), m = light(moon, i), q = light(original, i);
+        n++; sm += m; sp += q; mm += m * m; mp += m * q; diff += Math.abs(m - q);
+      });
+      const slope = (mp - (sm * sp) / n) / Math.max(1, mm - (sm * sm) / n);
+      raw[y * W + x] = diff / n < 1.5 ? 0 : 1 - Math.min(1, Math.max(0, slope));
+    }
+  }
+  const cover = (x, y) => {
+    if (same) return 0;
+    let n = 0, sum = 0;
+    around(x, y, smooth, (X, Y) => { n++; sum += raw[Y * W + X]; });
+    return n ? sum / n : 0;
+  };
+  const waxing = angle < 180, edge = Math.cos((angle * Math.PI) / 180), side = waxing !== south ? 1 : -1; // north: waxing moon lit on the right
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) {
+    for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const u = ((x - cx) / r) * side, v = (y - cy) / r;
+      if (u * u + v * v > 1.04) continue;
+      const shadow = Math.min(1, Math.max(0, (edge * Math.sqrt(Math.max(0, 1 - v * v)) - u) / 0.14 + (1 + edge) / 2));
+      if (!shadow) continue;
+      const i = 4 * (y * W + x), dark = shadow * 0.9 * (1 - cover(x, y));
+      for (let c = 0; c < 3; c++) p[i + c] = Math.max(0, p[i + c] - moon[i + c] * dark);
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return canvas.toDataURL();
 }
 
 class FireHd8WeatherCard extends HTMLElement {
@@ -785,6 +884,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
     if (page === "history") this._drawCharts();
     if (page === "main") this._drawCurve();
+    if (page === "station") this._fetchRainSums();
     if (this._needsHistory()) this._fetchHistory();
     if (this._extras[page]) this._showExtra(this._extras[page]);
     this._restartIdle();
@@ -923,6 +1023,13 @@ class FireHd8WeatherCard extends HTMLElement {
       box.appendChild(el);
       el.hass = this._hass;
       this._embedded.push(el);
+      if (c.moon_phase === true) {
+        // The other card renders its image anew with each update
+        const sheet = new CSSStyleSheet(), update = () => this._updateMoon(el, sheet);
+        el.shadowRoot.adoptedStyleSheets = [sheet];
+        new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
+        update();
+      }
       return el;
     };
     const icon = add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
@@ -933,9 +1040,23 @@ class FireHd8WeatherCard extends HTMLElement {
     // An adopted sheet survives the card's own re-rendering
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(FORECAST_STYLE);
-    regular.shadowRoot.adoptedStyleSheets = [sheet];
+    regular.shadowRoot.adoptedStyleSheets = [...regular.shadowRoot.adoptedStyleSheets, sheet];
     // Tap on the weather image: go to the page with the forecast text
     weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
+  }
+
+  /** Replace the full moon in a night image by the present phase. */
+  async _updateMoon(el, sheet) {
+    const img = el.shadowRoot.querySelector("img"), src = (img && img.getAttribute("src")) || "";
+    const [, folder, name] = /^(.*\/)([a-z-]+)\.png/.exec(src) || [];
+    if (!MOON_IMAGES.includes(name)) return;
+    const south = ((this._hass && this._hass.config) || {}).latitude < 0, angle = moonAngle(Date.now());
+    const key = `${src}|${Math.round(angle / 3)}|${south}`;
+    if (sheet.moon === key) return;
+    sheet.moon = key;
+    const url = await phaseImage(key, folder, src, angle, south);
+    // Bound to this very image, so any other image stays as it is
+    if (sheet.moon === key) sheet.replaceSync(url ? `img[src="${src}"] { content: url("${url}"); }` : "");
   }
 
   /* ----- values ----- */
@@ -946,6 +1067,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const s = this._state(key);
     const v = s ? parseFloat(s.state) : NaN;
     if (isFinite(v)) return v;
+    if (RAIN_SUMS.includes(key)) return this._rainSum(key);
     if (this._calculated(key) && this._today) return this._today[key === "temperature_min" ? "min" : "max"];
     return null;
   }
@@ -957,7 +1079,10 @@ class FireHd8WeatherCard extends HTMLElement {
     return !s || !isFinite(parseFloat(s.state));
   }
 
-  _entityFor(key) { return this._config.entities[this._calculated(key) ? "temperature" : key]; }
+  _entityFor(key) {
+    if (RAIN_SUMS.includes(key) && !this._state(key)) key = "rain_total";
+    return this._config.entities[this._calculated(key) ? "temperature" : key];
+  }
 
   _needsHistory() { return this._page === "history" || (this._page === "main" && this._config.temperature_curve === true); }
 
@@ -1248,7 +1373,7 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   _unit(key) {
-    const s = this._state(key);
+    const s = this._state(key) || (RAIN_SUMS.includes(key) ? this._state("rain_total") || this._state("rain") : null);
     return (s && s.attributes.unit_of_measurement) || "";
   }
 
@@ -1292,6 +1417,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$("#uvdot").style.background = uv == null ? "#777" : UV_COLORS[uvLevel(uv)];
     this._$("#uvtext").textContent = uv == null ? "–" : TEXT[this._lang].uv_level[uvLevel(uv)];
     this._updateWarning();
+    if (this._page === "station") this._fetchRainSums();
 
     // Newest change of any live outdoor value
     const times = ["temperature", "humidity", "wind", "gust"]
@@ -1342,6 +1468,51 @@ class FireHd8WeatherCard extends HTMLElement {
    * Last 7 calendar days from the hourly long-term statistics of Home Assistant:
    * 168 values per sensor instead of tens of thousands of readings.
    */
+  /** Rain of the finished days since the start of the week, month or year plus the rain of today. */
+  _rainSum(key) {
+    const sums = this._rainSums;
+    if (!sums || sums[key] == null || sums.midnight !== new Date().setHours(0, 0, 0, 0)) return null;
+    const live = this._num("rain");
+    return sums[key] + (live != null ? live : sums.today);
+  }
+
+  async _fetchRainSums() {
+    const e = this._config.entities, sums = this._rainSums, midnight = new Date().setHours(0, 0, 0, 0);
+    if (!this._hass || this._fetchingSums || (sums && sums.midnight === midnight && Date.now() - sums.fetched < 10 * 60000)) return;
+    if (RAIN_SUMS.every((key) => this._state(key))) return; // helpers for all three
+    this._fetchingSums = true;
+    const d = new Date(midnight);
+    const from = {
+      rain_week: new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(), // Monday
+      rain_month: new Date(d.getFullYear(), d.getMonth(), 1).getTime(),
+      rain_year: new Date(d.getFullYear(), 0, 1).getTime(),
+    };
+    const next = { midnight, fetched: Date.now(), today: 0 };
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period", period: "day",
+        start_time: new Date(Math.min(from.rain_week, from.rain_year)).toISOString(), end_time: new Date().toISOString(),
+        statistic_ids: [e.rain_total, e.rain].filter(Boolean), types: ["max", "change"],
+      });
+      // Added up from the total counter, else from the highest daily total of each day
+      const total = (res[e.rain_total] || []).some((r) => r.change != null);
+      const days = (res[total ? e.rain_total : e.rain] || []).map((r) => ({
+        t: typeof r.start === "number" ? r.start : Date.parse(r.start), v: Math.max(0, (total ? r.change : r.max != null ? r.max : r.change) || 0) }));
+      for (const key of days.length ? RAIN_SUMS : []) {
+        next[key] = days.filter((p) => p.t >= from[key] && p.t < midnight).reduce((a, p) => a + p.v, 0);
+      }
+      next.today = days.filter((p) => p.t >= midnight).reduce((a, p) => a + p.v, 0);
+      this._rainSums = next;
+    } catch (err) {
+      console.warn("firehd8-weather-card: rain statistics fetch failed", err);
+      // Try again in a minute
+      this._rainSums = { ...(sums && sums.midnight === midnight ? sums : { midnight }), fetched: Date.now() - 9 * 60000 };
+    } finally {
+      this._fetchingSums = false;
+    }
+    this._updateValues();
+  }
+
   async _fetchWeek() {
     if (this._fetchingWeek || !this._hass) return;
     if (this._week && Date.now() - this._week.fetched < 10 * 60000) return;

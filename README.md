@@ -18,7 +18,7 @@ station display. Black background, large values, four pages, no scrolling.
 | **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
 | **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to the last 7 days with rain per day and pressure |
-| **Station** | Brightness, solar radiation, rain per hour and in total, batteries, solar storage and reception of the station |
+| **Station** | Brightness, solar radiation, rain today, per hour, this week, month and year and in total, batteries, solar storage and reception of the station |
 
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
@@ -141,7 +141,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
-| Graphics | see below | Eleven switches, see [Graphics](#graphics) |
+| Graphics | see below | Twelve switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | see below | Sensors |
@@ -159,6 +159,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `daylight` | `true` | Sunrise and sunset, with a line between them that fills up during the day |
 | `rain_bars` | `true` | Rain per hour as bars on the History page instead of the daily total |
 | `station_symbols` | `true` | Battery and signal symbols on the Station page |
+| `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours after sunset |
@@ -176,6 +177,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 - `daylight` and `night_mode` use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
+- `moon_phase` works with the four clear and cloudy night images of the Pressure Forecast Card. In the thunderstorm image the
+  moon is almost hidden and stays full. Other image sets are not changed.
 - Night mode darkens the picture, not the backlight of the tablet.
 
 ### Animated background
@@ -212,6 +215,12 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 - If the station sends no data, sunshine, rain and snow come from the weather entity only.
 - It runs only while the Weather page is visible, and not at all if the device asks for reduced motion. If the tablet
   becomes slow, switch it off.
+
+### Rain totals
+
+The Station page shows the rain of this week (from Monday), month and year. The card adds it up from the long-term statistics
+of `rain_total`, so the totals start with the first day your station recorded. If you have helpers for this, for example a
+`utility_meter`, enter them as `rain_week`, `rain_month` and `rain_year`; the card then shows those values.
 
 ### 7-day history
 
@@ -282,6 +291,7 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 | `solar_radiation` | `…sonnenstrahlung` |
 | `rain_rate` | `…regen_pro_stunde` |
 | `rain_total` | `…regen_gesamt` |
+| `rain_week`, `rain_month`, `rain_year` | – (optional helpers; if missing, calculated from the statistics of `rain_total`) |
 | `battery` | `…station_batteriespannung` |
 | `solar_storage` | `…station_solarspeicher` |
 | `signal` | `…empfang_signalstarke` |

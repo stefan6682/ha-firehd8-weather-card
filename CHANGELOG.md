@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.12.0 (2026-12-23)
+
+### Added
+- Station page: rain today and rain totals for this week, month and year, calculated from the long-term statistics. Your own
+  helpers are used instead if you enter them as `rain_week`, `rain_month` and `rain_year`.
+- `moon_phase`: the night image shows the real phase of the moon instead of always a full moon. On by default.
+
 ## 1.11.0 (2026-12-23)
 
 ### Added
