@@ -5,6 +5,18 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.7.0 (2026-12-23)
+
+### Added
+- 7-day history: a switch on the History page changes all charts from 24 h to the last 7 days, with rain per day
+  and the pressure curve. It uses the long-term statistics of Home Assistant, which keeps it fast on a tablet.
+
+### Changed
+- The daylight line has no sun dot any more; the yellow part ends at the current time.
+
+### Fixed
+- The HACS links in the README point to the right repository, `stefan6682/ha-firehd8-weather-card`.
+
 ## 1.6.0 (2026-12-23)
 
 ### Added

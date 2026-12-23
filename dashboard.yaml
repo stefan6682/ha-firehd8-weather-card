@@ -24,7 +24,7 @@ views:
         temperature_curve: true                 # last 24 h behind the outdoor temperature
         minmax_scale: true                      # position between today's minimum and maximum
         compass: true                           # wind direction as a compass
-        daylight: true                          # line with sunrise, sunset and the sun
+        daylight: true                          # line from sunrise to sunset, fills up during the day
         rain_bars: true                         # rain per hour as bars (History page)
         station_symbols: true                   # battery and signal symbols (Station page)
         color_scales: false                     # colour scales below UV index and air quality

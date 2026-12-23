@@ -17,13 +17,14 @@ station display. Black background, large values, four pages, no scrolling.
 |---|---|
 | **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
-| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve |
+| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to the last 7 days with rain per day and pressure |
 | **Station** | Brightness, solar radiation, rain per hour and in total, batteries, solar storage and reception of the station |
 
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
 - The card returns to the main page after 60 s without a touch (adjustable).
 - Tap a value to open its Home Assistant history. Tap the weather image to open the History page.
+- **24 h** and **7 days** at the top of the History page switch the period of all charts, see [7-day history](#7-day-history).
 - Touch a chart to read the values at that time.
 - A warning appears at the bottom left if the station battery is low or no data arrives. Tap it to open the Station page.
 - "Updated" is the last time an outdoor temperature, humidity or wind value changed.
@@ -41,7 +42,7 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
 
 ### HACS
 
-[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stefan6682&repository=ha-firehd8-dashboard&category=plugin)
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stefan6682&repository=ha-firehd8-weather-card&category=plugin)
 
 You need [HACS](https://hacs.xyz/docs/use/) in your Home Assistant. Both cards are custom repositories,
 so you won't find them in the HACS search until you add them.
@@ -52,7 +53,7 @@ Open **HACS → ⋮ (top right) → Custom repositories** and add each of these 
 
 | Card | Repository |
 |---|---|
-| Fire HD 8 Weather Card | `https://github.com/stefan6682/ha-firehd8-dashboard` |
+| Fire HD 8 Weather Card | `https://github.com/stefan6682/ha-firehd8-weather-card` |
 | Pressure Forecast Card | `https://github.com/stefan6682/ha-pressure-forecast-card` |
 
 **2. Download the cards**
@@ -153,7 +154,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `temperature_curve` | `true` | The last 24 h behind the outdoor temperature |
 | `minmax_scale` | `true` | Where the current temperature lies between today's minimum and maximum |
 | `compass` | `true` | The wind direction as a compass; the arrow sits where the wind comes from |
-| `daylight` | `true` | Sunrise, sunset and the position of the sun, as a line below the temperature |
+| `daylight` | `true` | Sunrise and sunset, with a line between them that fills up during the day |
 | `rain_bars` | `true` | Rain per hour as bars on the History page instead of the daily total |
 | `station_symbols` | `true` | Battery and signal symbols on the Station page |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
@@ -168,6 +169,16 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
 - Night mode darkens the picture, not the backlight of the tablet.
+
+### 7-day history
+
+![History page with the last 7 days](images/history_week.jpg)
+
+- The 7 days are calendar days: today and the six days before.
+- The values are hourly means (gusts: hourly maximum) from the long-term statistics of Home Assistant. They exist for
+  sensors with a `state_class`; the outdoor sensors of the WS90 receiver have one.
+- Rain per day comes from `rain_total`. Without statistics for it, the card uses those of `rain`.
+- A new sensor has no history yet, so the charts fill up day by day.
 
 ### Extra pages
 
@@ -251,12 +262,13 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 ## Testing without Home Assistant
 
 `test/preview.html` shows the card with sample data. Serve the folder that contains both
-`ha-firehd8-dashboard` and `ha-pressure-forecast-card` over HTTP, with the weather images at
-`/weather_icons/`, and open `/ha-firehd8-dashboard/test/preview.html`.
+`ha-firehd8-weather-card` and `ha-pressure-forecast-card` over HTTP, with the weather images at
+`/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
-`?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset).
+`?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
+`?page=history&week` (7-day history).
 
 ## Changelog
 

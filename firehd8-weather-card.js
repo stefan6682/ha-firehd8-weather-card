@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.6.0";
+const FHD8_VERSION = "1.7.0";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -63,7 +63,7 @@ const TEXT = {
     humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
-    last24: "24 h", loading: "Lade Verlauf…", nodata: "Keine Daten",
+    last24: "24 h", last7: "7 Tage", per_day: "Regen pro Tag", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
     nocard: "pressure-forecast-card nicht geladen",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", total: "Regen gesamt",
@@ -77,7 +77,7 @@ const TEXT = {
     humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
-    last24: "24 h", loading: "Loading history…", nodata: "No data",
+    last24: "24 h", last7: "7 days", per_day: "Rain per day", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
     nocard: "pressure-forecast-card not loaded",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", total: "Total rain",
@@ -113,8 +113,11 @@ const CHARTS = [
   { id: "wind", series: [{ key: "wind", color: BLUE, label: "wind" }, { key: "gust", color: ORANGE, label: "gust", agg: "max" }],
     digits: 1, zero: true, minSpan: 10 },
   { id: "rain", series: [{ key: "rain", color: BLUE, agg: "last" }], digits: 1, zero: true, minSpan: 2, bars: true },
+  // Only in the 7-day view, in place of the forecast
+  { id: "pressure", series: [{ key: "pressure", color: BLUE }], digits: 1, minSpan: 8, week: true },
 ];
 const HOURS = 24, BUCKETS = 144; // 10-minute buckets
+const HOUR = 3600000, WEEK_DAYS = 7;
 
 const cell = (key, label, digits, cls = "") =>
   `<div class="cell ${cls}" data-more="${key}"><div class="label" data-t="${label}"></div>
@@ -139,7 +142,7 @@ const TEMPLATE = `
         <div data-more="temperature_min"><i class="min">▼</i><span data-v="temperature_min" data-d="1"></span><span class="deg">°</span></div>
       </div>
       <div class="weather" id="weather"></div>
-      <div class="daylight" id="daylight"><span></span><i><b></b><u></u></i><span></span></div>
+      <div class="daylight" id="daylight"><span></span><i><b></b></i><span></span></div>
     </div>
     <div class="row">
       ${cell("wind", "wind", 1)}${cell("gust", "gust", 1)}
@@ -184,6 +187,7 @@ const TEMPLATE = `
     <div class="charts">
       ${CHARTS.map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
       <div class="chart forecast" id="forecast"></div>
+      <div class="range"><b data-range="day" data-t="last24"></b><b data-range="week" data-t="last7"></b></div>
     </div>
   </section>
 
@@ -237,7 +241,6 @@ const FHD8_STYLE = `<style>
   .daylight_on .daylight { display: flex; }
   .daylight span { font-size: 1.6em; color: #b4b4b4; } .daylight i { flex: 1; height: .3em; margin: 0 1em; background: #474747; position: relative; border-radius: .15em; }
   .daylight b { position: absolute; left: 0; top: 0; bottom: 0; background: #f2a600; border-radius: .15em; }
-  .daylight u { position: absolute; top: -.95em; width: 2.2em; height: 2.2em; margin-left: -1.1em; border-radius: 50%; background: #f2a600; border: .3em solid #000; }
   .daylight_on .top + .row { border-top-color: transparent; }
   .compass { height: 9.8em; margin: 0 auto; } .compass_on .plain { display: none; }
   .compass circle { fill: none; stroke: #474747; stroke-width: 3; } .compass path { fill: #6aabf1; }
@@ -281,8 +284,13 @@ const FHD8_STYLE = `<style>
   .chart { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .chead { display: flex; align-items: baseline; height: 2.8em; white-space: nowrap; }
   .chead .t { font-size: 1.8em; color: #b4b4b4; margin-right: auto; }
-  .chead .s { font-size: 2em; margin-left: .9em; } .chead .s small { font-size: .75em; color: #b4b4b4; }
+  .chead .s { font-size: 2em; margin-left: .55em; } .chead .s small { font-size: .75em; color: #b4b4b4; }
   .chead .s b { display: inline-block; width: .9em; height: .2em; border-radius: .1em; vertical-align: .28em; margin-right: .3em; }
+  .charts { position: relative; }
+  .range { position: absolute; left: 17.5em; top: -.4em; display: flex; }
+  .range b { font-weight: normal; cursor: pointer; padding: .5em .3em; }
+  .range b::before { content: attr(data-label); display: block; font-size: 1.6em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: #b4b4b4; border: 1px solid #474747; }
+  .range b.active::before { color: #fff; background: #24507f; border-color: #24507f; }
   .plot { flex: 1; min-height: 0; position: relative; touch-action: pan-y; }
   .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .plot .msg { font-size: 1.8em; color: #9c9c9c; padding-top: 2em; text-align: center; }
@@ -458,6 +466,8 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     this._page = "main";
     this._data = null;
+    this._week = null;
+    this._range = "day";
     this._today = null;
     this._builtLang = null;
     this._embedded = [];
@@ -532,7 +542,10 @@ class FireHd8WeatherCard extends HTMLElement {
     const t = TEXT[this._lang];
     this.shadowRoot.innerHTML = FHD8_STYLE + TEMPLATE;
     this._addExtraPages();
-    this._$$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
+    this._$$("[data-t]").forEach((el) => {
+      if (el.dataset.range) el.dataset.label = t[el.dataset.t]; // drawn by CSS, inside a larger touch area
+      else el.textContent = t[el.dataset.t];
+    });
     this._size = null;
 
     const root = this._$(".root");
@@ -541,7 +554,9 @@ class FireHd8WeatherCard extends HTMLElement {
     root.addEventListener("click", (e) => {
       const go = e.target.closest("[data-goto]");
       const more = e.target.closest("[data-more]");
-      if (go) this._show(go.dataset.goto);
+      const range = e.target.closest("[data-range]");
+      if (range) this._setRange(range.dataset.range);
+      else if (go) this._show(go.dataset.goto);
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
@@ -550,6 +565,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
     this._embedded = [];
     this._embedForecast();
+    this._setRange(this._range);
     this._show(this._page);
     this._tick();
     this._fit();
@@ -778,13 +794,11 @@ class FireHd8WeatherCard extends HTMLElement {
     const el = this._$("#daylight"), times = this._sunTimes();
     this._$(".root").classList.toggle("daylight_on", !!times);
     if (!times) return;
-    const f = (Date.now() - times.rise) / (times.set - times.rise), pos = `${Math.min(1, Math.max(0, f)) * 100}%`;
+    const f = (Date.now() - times.rise) / (times.set - times.rise);
     const hm = (t) => new Date(t).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
     const [from, to] = el.querySelectorAll("span");
     from.textContent = hm(times.rise); to.textContent = hm(times.set);
-    el.querySelector("b").style.width = f >= 1 ? 0 : pos;
-    el.querySelector("u").style.left = pos;
-    el.querySelector("u").hidden = f < 0 || f > 1;
+    el.querySelector("b").style.width = f > 0 && f < 1 ? `${f * 100}%` : 0; // the part of the day that has passed
   }
 
   _updateGraphics() {
@@ -956,12 +970,87 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /* ----- history charts ----- */
 
+  /** Data of the selected range: { start, end, n: number of points, <series>: [...], bars: [{ t, end, v }] } */
+  get _shown() { return this._range === "week" ? this._week : this._data; }
+
+  _setRange(range) {
+    this._range = range;
+    this._$$("[data-range]").forEach((b) => b.classList.toggle("active", b.dataset.range === range));
+    this._$$(".chart[data-chart]").forEach((el) => {
+      el._pick = null;
+      if (CHARTS.find((c) => c.id === el.dataset.chart).week) el.hidden = range !== "week";
+    });
+    this._$("#forecast").hidden = range === "week";
+    this._drawCharts();
+    if (this._page === "history") this._fetchHistory();
+  }
+
+  /** Rain is drawn as bars per hour (option) or, over 7 days, always per day. */
+  _barsOf(c) { return !!c.bars && (this._range === "week" || this._config.rain_bars === true); }
+
+  /**
+   * Last 7 calendar days from the hourly long-term statistics of Home Assistant:
+   * 168 values per sensor instead of tens of thousands of readings.
+   */
+  async _fetchWeek() {
+    if (this._fetchingWeek || !this._hass) return;
+    if (this._week && Date.now() - this._week.fetched < 10 * 60000) return;
+    this._fetchingWeek = true;
+    const e = this._config.entities;
+    const midnight = (offset) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + offset); return x.getTime(); };
+    const start = midnight(1 - WEEK_DAYS), end = midnight(1), n = Math.round((end - start) / HOUR);
+    const week = { start, end, n, fetched: Date.now() };
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period", period: "hour",
+        start_time: new Date(start).toISOString(), end_time: new Date().toISOString(),
+        statistic_ids: [e.temperature, e.wind, e.gust, e.pressure, e.rain, e.rain_total].filter(Boolean),
+        types: ["mean", "max", "change"],
+      });
+      const at = (r) => (typeof r.start === "number" ? r.start : Date.parse(r.start));
+      for (const [key, type] of [["temperature", "mean"], ["wind", "mean"], ["gust", "max"], ["pressure", "mean"]]) {
+        const list = Array(n).fill(null);
+        for (const r of res[e[key]] || []) {
+          const i = Math.floor((at(r) - start) / HOUR);
+          if (i >= 0 && i < n && r[type] != null) list[i] = r[type];
+        }
+        // The running hour has no statistics yet: end the line at the current value (not for wind, a single reading says little)
+        const now = Math.floor((Date.now() - start) / HOUR), live = this._num(key);
+        if (["temperature", "pressure"].includes(key) && list.some((v) => v != null) && now < n && list[now] == null && live != null) list[now] = live;
+        week[key] = list;
+      }
+      // Rain per day: added up from the total counter, else from the daily total itself
+      const total = (res[e.rain_total] || []).some((r) => r.change != null) ? res[e.rain_total] : null;
+      const daily = res[e.rain] || [];
+      if (total || daily.length) {
+        week.bars = Array.from({ length: WEEK_DAYS }, (_, i) => {
+          const t = midnight(1 - WEEK_DAYS + i), to = midnight(2 - WEEK_DAYS + i);
+          const rows = (total || daily).filter((r) => at(r) >= t && at(r) < to);
+          const sum = rows.reduce((a, r) => a + Math.max(0, r.change || 0), 0);
+          const known = rows.some((r) => r.change != null || r.max != null);
+          let v = known ? Math.max(sum, ...rows.map((r) => (total ? 0 : r.max || 0))) : null;
+          if (i === WEEK_DAYS - 1 && this._num("rain") != null) v = this._num("rain"); // today: same as on the main page
+          return { t, end: to, v };
+        });
+        week.rain = week.bars.map((b) => b.v);
+      }
+      this._week = week;
+    } catch (err) {
+      console.warn("firehd8-weather-card: statistics fetch failed", err);
+      if (!this._week) this._week = { start, end, n, fetched: 0 }; // retry next time
+    } finally {
+      this._fetchingWeek = false;
+    }
+    this._drawCharts();
+  }
+
   async _fetchHistory() {
+    if (this._page === "history" && this._range === "week") return this._fetchWeek();
     if (this._fetching || !this._hass) return;
     if (this._data && Date.now() - this._data.end < 60000) return;
     this._fetching = true;
     const end = Date.now(), start = end - HOURS * 3600000;
-    const series = CHARTS.flatMap((c) => c.series);
+    const series = CHARTS.filter((c) => !c.week).flatMap((c) => c.series);
     try {
       const res = await this._hass.callWS({
         type: "history/history_during_period",
@@ -969,13 +1058,13 @@ class FireHd8WeatherCard extends HTMLElement {
         entity_ids: series.map((s) => this._config.entities[s.key]),
         minimal_response: true, no_attributes: true, significant_changes_only: false,
       });
-      const data = { start, end };
+      const data = { start, end, n: BUCKETS };
       for (const s of series) data[s.key] = this._bucket(res[this._config.entities[s.key]] || [], start, end, s.agg);
-      data.rainHours = this._rainHours(res[this._config.entities.rain] || [], start, end);
+      data.bars = this._rainHours(res[this._config.entities.rain] || [], start, end);
       this._data = data;
     } catch (e) {
       console.warn("firehd8-weather-card: history fetch failed", e);
-      if (!this._data) this._data = { start, end: 0 }; // end 0: retry next time
+      if (!this._data) this._data = { start, end: 0, n: BUCKETS }; // end 0: retry next time
     } finally {
       this._fetching = false;
     }
@@ -986,7 +1075,7 @@ class FireHd8WeatherCard extends HTMLElement {
   /** Rain per clock hour from the daily total, which starts again at 0 at midnight. */
   _rainHours(rows, start, end) {
     const first = new Date(start).setMinutes(0, 0, 0), hours = [];
-    for (let t = first; t < end; t += 3600000) hours.push({ t, v: 0 });
+    for (let t = first; t < end; t += HOUR) hours.push({ t, end: t + HOUR, v: 0 });
     let last = null;
     for (const r of rows) {
       const t = r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed);
@@ -1001,10 +1090,13 @@ class FireHd8WeatherCard extends HTMLElement {
     return hours;
   }
 
-  /** The bar at a position of the chart (index of a 10-minute bucket). */
+  /** Time at the middle of a point of the chart. */
+  _timeAt(i) { const s = this._shown; return s.start + ((i + 0.5) / s.n) * (s.end - s.start); }
+
+  /** The bar at a point of the chart. */
   _rainAt(i) {
-    const t = this._data.start + ((i + 0.5) / BUCKETS) * (this._data.end - this._data.start);
-    return (this._data.rainHours || []).find((h) => t >= h.t && t < h.t + 3600000);
+    const t = this._timeAt(i);
+    return (this._shown.bars || []).find((h) => t >= h.t && t < h.end);
   }
 
   /** Reduce state changes to fixed buckets; null where the sensor had no value. */
@@ -1034,17 +1126,22 @@ class FireHd8WeatherCard extends HTMLElement {
   _chartHead(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const i = el._pick;
-    const bars = c.bars && this._config.rain_bars === true;
-    let title = `${bars ? t.rate : t[c.id]} · ${t.last24}`;
-    if (i != null && this._data) {
-      const at = new Date(this._data.start + ((i + 0.5) / BUCKETS) * (this._data.end - this._data.start));
+    const bars = this._barsOf(c), week = this._range === "week", data = this._shown;
+    let title = bars ? (week ? t.per_day : t.rate) : t[c.id];
+    if (c.id !== "temp") title += ` · ${week ? t.last7 : t.last24}`; // the switch stands there
+    const day = (ms) => new Date(ms).toLocaleDateString(this._lang, { weekday: "short", day: "2-digit", month: "2-digit" });
+    if (i != null && data && week) {
+      const at = this._timeAt(i);
+      title = bars ? day(at) : `${day(at)} ${new Date(at).toLocaleTimeString(this._lang, { hour: "2-digit" })}`;
+    } else if (i != null && data) {
+      const at = new Date(this._timeAt(i));
       title = at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
       const hour = bars && this._rainAt(i);
       if (hour) title = [0, 1].map((h) => new Date(hour.t + h * 3600000).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" })).join(" – ");
     }
     el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>` + c.series.map((s) => {
-      let v = i != null && this._data && this._data[s.key] ? this._data[s.key][i] : this._num(s.key);
-      if (bars && i != null && this._data) { const hour = this._rainAt(i); v = hour ? hour.v : null; }
+      let v = i != null && data ? (data[s.key] || [])[i] : this._num(s.key);
+      if (bars && i != null && data) { const hour = this._rainAt(i); v = hour ? hour.v : null; }
       const key = bars && i == null ? `<small>${t.today}</small> ` : s.label ? `<b style="background:${s.color}"></b><small>${t[s.label]}</small> ` : "";
       const unit = document.createElement("i");
       unit.textContent = this._unit(s.key);
@@ -1063,16 +1160,17 @@ class FireHd8WeatherCard extends HTMLElement {
   _drawPlot(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const plot = el.querySelector(".plot");
-    if (!this._data) { plot.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
-    const all = c.series.flatMap((s) => this._data[s.key] || []).filter((v) => v != null);
+    const data = this._shown, week = this._range === "week";
+    if (!data) { plot.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
+    const all = c.series.flatMap((s) => data[s.key] || []).filter((v) => v != null);
     if (!all.length) { plot.innerHTML = `<div class="msg">${t.nodata}</div>`; return; }
 
     const em = this._size || 10;
     const W = plot.clientWidth, H = plot.clientHeight, L = 3.6 * em, B = 2.2 * em, T = 0.8 * em, R = 0.6 * em;
     if (!W || !H) return;
-    const bars = c.bars && this._config.rain_bars === true ? this._data.rainHours : null;
+    const bars = this._barsOf(c) ? data.bars : null;
     const minSpan = bars ? 1 : c.minSpan;
-    let lo = c.zero ? 0 : Math.min(...all), hi = bars ? Math.max(...bars.map((h) => h.v)) : Math.max(...all);
+    let lo = c.zero ? 0 : Math.min(...all), hi = bars ? Math.max(...bars.map((h) => h.v || 0)) : Math.max(...all);
     if (hi - lo < minSpan) {
       if (c.zero) hi = minSpan;
       else { const m = (hi + lo) / 2; lo = m - c.minSpan / 2; hi = m + c.minSpan / 2; }
@@ -1082,8 +1180,8 @@ class FireHd8WeatherCard extends HTMLElement {
     const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw);
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step - 1e-9) * step;
 
-    const { start, end } = this._data;
-    const x = (i) => L + ((i + 0.5) / BUCKETS) * (W - L - R);
+    const { start, end, n } = data;
+    const x = (i) => L + ((i + 0.5) / n) * (W - L - R);
     const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     const fs = 1.4 * em;
     let svg = "";
@@ -1093,7 +1191,15 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     const tick = new Date(start);
     tick.setMinutes(0, 0, 0);
-    for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
+    if (week) {
+      // Name of each day in its middle, with a faint line between the days
+      for (let k = 0; k < WEEK_DAYS; k++) {
+        const left = L + (k / WEEK_DAYS) * (W - L - R), middle = L + ((k + 0.5) / WEEK_DAYS) * (W - L - R);
+        const name = new Date(start + (k + 0.5) * 24 * HOUR).toLocaleDateString(this._lang, { weekday: "short" });
+        if (k && !bars) svg += `<line x1="${left}" x2="${left}" y1="${T}" y2="${H - B}" stroke="#242424"/>`;
+        svg += `<text x="${middle}" y="${H - 0.3 * em}" text-anchor="middle">${name}</text>`;
+      }
+    } else for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
       const tx = L + ((tick.getTime() - start) / (end - start)) * (W - L - R);
       if (tx < L + 1.5 * em || tx > W - R - 1.5 * em) continue;
       svg += `<text x="${tx}" y="${H - 0.3 * em}" text-anchor="middle">${String(tick.getHours()).padStart(2, "0")}:00</text>`;
@@ -1102,14 +1208,15 @@ class FireHd8WeatherCard extends HTMLElement {
       const at = (ms) => L + Math.min(1, Math.max(0, (ms - start) / (end - start))) * (W - L - R);
       const picked = el._pick != null ? this._rainAt(el._pick) : null;
       for (const h of bars) {
-        const x0 = at(h.t) + 1.5, w = at(h.t + 3600000) - 1.5 - x0;
-        if (h === picked) svg += `<rect x="${x0 - 1.5}" y="${T}" width="${Math.max(0, w + 3)}" height="${H - B - T}" fill="#fff" opacity=".12"/>`;
-        if (h.v < 0.05 || w <= 0) continue;
+        const gap = week ? (at(h.end) - at(h.t)) * 0.25 : 1.5;
+        const x0 = at(h.t) + gap, w = at(h.end) - gap - x0;
+        if (h === picked) svg += `<rect x="${x0 - gap}" y="${T}" width="${Math.max(0, w + 2 * gap)}" height="${H - B - T}" fill="#fff" opacity=".12"/>`;
+        if (h.v == null || h.v < 0.05 || w <= 0) continue;
         svg += `<rect x="${x0}" y="${y(h.v)}" width="${w}" height="${y(0) - y(h.v)}" rx="2" fill="${c.series[0].color}"/>`;
       }
     } else for (const s of c.series) {
       let d = "", pen = false;
-      (this._data[s.key] || []).forEach((v, i) => {
+      (data[s.key] || []).forEach((v, i) => {
         if (v == null) { pen = false; return; }
         d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
         pen = true;
@@ -1120,12 +1227,12 @@ class FireHd8WeatherCard extends HTMLElement {
       const px = x(el._pick);
       svg += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="#9c9c9c"/>`;
       for (const s of c.series) {
-        const v = (this._data[s.key] || [])[el._pick];
+        const v = (data[s.key] || [])[el._pick];
         if (v != null) svg += `<circle cx="${px}" cy="${y(v)}" r="5" fill="${s.color}" stroke="#000" stroke-width="2"/>`;
       }
     }
     plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="${fs}">${svg}</svg>`;
-    el._toIndex = (px) => Math.min(BUCKETS - 1, Math.max(0, Math.floor(((px - L) / (W - L - R)) * BUCKETS)));
+    el._toIndex = (px) => Math.min(n - 1, Math.max(0, Math.floor(((px - L) / (W - L - R)) * n)));
   }
 
   /** Touch or hover a chart: crosshair, and the header shows the values at that time. */
@@ -1133,7 +1240,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const plot = el.querySelector(".plot");
     const pick = (i) => { el._pick = i; this._chartHead(el); this._drawPlot(el); };
     const move = (e) => {
-      if (el._toIndex && this._data) pick(el._toIndex(e.clientX - plot.getBoundingClientRect().left));
+      if (el._toIndex && this._shown) pick(el._toIndex(e.clientX - plot.getBoundingClientRect().left));
     };
     plot.addEventListener("pointerdown", move);
     plot.addEventListener("pointermove", move);
