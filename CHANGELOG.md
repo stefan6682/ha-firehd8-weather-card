@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.8.0 (2026-12-23)
+
+### Added
+- Optional animated background on the Weather page: sunshine, rain, snow, thunderstorm, fog and storm, following the
+  current weather. Sunshine is detected with the brightness sensor of the station. Off by default; switch it on with `animated_background`. `background_effect` shows a single effect to try out.
+
 ## 1.7.0 (2026-12-23)
 
 ### Added

@@ -30,6 +30,8 @@ views:
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         night_mode: false                       # dimmed and warm after sunset
+        animated_background: false              # sun, rain, snow, thunderstorm, fog and storm behind the Weather page
+        background_effect: auto                 # to try it out: sunny, rain, heavy_rain, snow, thunderstorm, fog or wind
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:
         #   - title: Solar
@@ -69,6 +71,9 @@ views:
           packets: sensor.outdoor_ws90_wetterstation_empfang_pakete_pro_stunde
           crc_errors: sensor.outdoor_ws90_wetterstation_empfang_pruffehler_pro_stunde
           receiver_battery: sensor.outdoor_ws90_wetterstation_esp_batteriespannung
+          # Animated background
+          raining: binary_sensor.outdoor_ws90_wetterstation_regen
+          # weather: weather.home               # optional: your weather entity, for thunderstorms
           # Indoor
           indoor_temperature: sensor.buro_ts0201_temperature
           indoor_humidity: sensor.buro_ts0201_humidity

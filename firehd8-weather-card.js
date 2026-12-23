@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.7.0";
+const FHD8_VERSION = "1.8.0";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -44,6 +44,8 @@ const DEFAULT_ENTITIES = {
   packets: P + "empfang_pakete_pro_stunde",
   crc_errors: P + "empfang_pruffehler_pro_stunde",
   receiver_battery: P + "esp_batteriespannung",
+  raining: "binary_sensor.outdoor_ws90_wetterstation_regen", // only for the animated background
+  weather: "", // optional weather entity, for thunderstorms
 };
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -51,10 +53,12 @@ const DEFAULT_OPTIONS = {
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   // Graphics; each one can be switched off
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true,
-  color_scales: false, colored_temperature: false, night_mode: false,
+  color_scales: false, colored_temperature: false, night_mode: false, animated_background: false,
+  background_effect: "auto", // or one of EFFECTS, to try it out
 };
+const EFFECTS = ["sunny", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols",
-  "color_scales", "colored_temperature", "night_mode"];
+  "color_scales", "colored_temperature", "night_mode", "animated_background"];
 
 const TEXT = {
   de: {
@@ -130,9 +134,47 @@ const scale = (id, colors) =>
 const symbolCell = (key, label, digits, symbol) => cell(key, label, digits)
   .replace(`<div class="value">`, `<div class="value"><svg class="symbol" data-symbol="${symbol}" data-key="${key}" viewBox="0 0 44 26"></svg>`);
 
+/*
+ * Tiles of the animated background. Each layer is one repeated image that is only shifted by CSS,
+ * so the graphics chip does the work and no script runs per frame.
+ */
+const tile = (w, h, count, draw) => {
+  let seed = 7; // fixed pseudo-random numbers: the same picture every time
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const body = Array.from({ length: count }, () => draw(rnd() * w, rnd() * h, rnd())).join("");
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}")`;
+};
+// A drop near the lower edge continues at the top of the next tile
+const drop = (len, width, opacity) => (x, y, r) => [0, -400].map((dy) =>
+  `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + dy).toFixed(1)}" y2="${(y + dy + len * (0.7 + 0.6 * r)).toFixed(1)}" stroke="#9cc8ff" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}"/>`).join("");
+const flake = (size, opacity) => (x, y, r) =>
+  `<circle cx="${Math.min(394, Math.max(6, x)).toFixed(1)}" cy="${Math.min(394, Math.max(6, y)).toFixed(1)}" r="${(size * (0.6 + 0.8 * r)).toFixed(1)}" fill="#fff" opacity="${opacity}"/>`;
+const streak = (x, y, r) => `<line x1="${(x * 0.6).toFixed(0)}" x2="${(x * 0.6 + 90 + 150 * r).toFixed(0)}" y1="${y.toFixed(0)}" y2="${y.toFixed(0)}" stroke="#cfe0f0" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>`;
+// Sunbeams of different width, fading out towards the edge
+const beams = Array.from({ length: 14 }, (_, i) => {
+  const a = (i * Math.PI) / 7, w = [0.05, 0.09, 0.035, 0.07][i % 4], r = 400;
+  const p = (angle) => `${(400 + r * Math.cos(angle)).toFixed(0)},${(400 + r * Math.sin(angle)).toFixed(0)}`;
+  return `<path d="M400,400L${p(a - w)}L${p(a + w)}Z"/>`;
+}).join("");
+const BEAMS = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="400" cy="400" r="400"><stop offset=".15" stop-color="#ffc04a" stop-opacity=".26"/><stop offset=".55" stop-color="#ffc04a" stop-opacity=".09"/><stop offset=".95" stop-color="#ffc04a" stop-opacity="0"/></radialGradient><g fill="url(#g)">${beams}</g></svg>`)}")`;
+const TILES = {
+  rain1: tile(400, 400, 16, drop(26, 2, 0.6)), rain2: tile(400, 400, 26, drop(18, 1.5, 0.45)), rain3: tile(400, 400, 38, drop(12, 1.2, 0.35)),
+  snow1: tile(400, 400, 14, flake(4, 0.7)), snow2: tile(400, 400, 26, flake(2.5, 0.5)),
+  wind: tile(600, 400, 9, streak),
+};
+
 const TEMPLATE = `
 <div class="root">
   <section data-page="main">
+    <div class="bg" id="bg" aria-hidden="true">
+      <div class="sunshine"><i></i></div>
+      <div class="slant rain"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
+      <div class="slant snow"><i class="s1"></i><i class="s2"></i></div>
+      <div class="gusts"><i></i></div>
+      <div class="mist"><i></i><i></i></div>
+      <svg class="bolt" id="bolt" viewBox="0 0 960 540" preserveAspectRatio="none"><path/></svg>
+      <div class="flash" id="flash"></div>
+    </div>
     <div class="top">
       <svg class="curve" id="curve" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
       <div class="big" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
@@ -243,14 +285,49 @@ const FHD8_STYLE = `<style>
   .daylight b { position: absolute; left: 0; top: 0; bottom: 0; background: #f2a600; border-radius: .15em; }
   .daylight_on .top + .row { border-top-color: transparent; }
   .compass { height: 9.8em; margin: 0 auto; } .compass_on .plain { display: none; }
-  .compass circle { fill: none; stroke: #474747; stroke-width: 3; } .compass path { fill: #6aabf1; }
-  .compass text { fill: #b4b4b4; font-size: 17px; text-anchor: middle; stroke: #000; stroke-width: 7px; paint-order: stroke; }
-  .compass .name { fill: #fff; font-size: 24px; stroke: none; } .compass .name.long { font-size: 19px; }
+  .compass circle { fill: none; stroke: #474747; stroke-width: 3; stroke-dasharray: 38.83 24; stroke-dashoffset: -12; } .compass path { fill: #6aabf1; }
+  .compass text { fill: #b4b4b4; font-size: 17px; text-anchor: middle; }
+  .compass .name { fill: #fff; font-size: 24px; } .compass .name.long { font-size: 19px; }
   .color_scales .cscale { display: flex; gap: 2px; width: 17em; height: .7em; margin: .8em auto 0; position: relative; }
   .cscale i:first-child { border-radius: .35em 0 0 .35em; } .cscale i:nth-last-child(2) { border-radius: 0 .35em .35em 0; }
   .cscale b { position: absolute; top: -.45em; width: .7em; height: 1.6em; margin-left: -.35em; background: #fff; border: 2px solid #000; border-radius: .35em; box-sizing: content-box; }
   .station_symbols .symbol { display: inline-block; height: .62em; width: 1.05em; margin-right: .3em; }
   .night { position: absolute; inset: 0; background: #c98a5a; mix-blend-mode: multiply; pointer-events: none; z-index: 10; }
+
+  /* animated background; hidden pages do not animate */
+  [data-page="main"] { position: relative; isolation: isolate; }
+  .bg, .bg > * { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .bg { z-index: -1; display: none; } .animated_background .bg { display: block; }
+  .bg > .sunshine, .bg > .rain, .bg > .snow, .bg > .gusts, .bg > .mist { display: none; }
+  .bg.sun_on > .sunshine, .bg.rain_on > .rain, .bg.snow_on > .snow, .bg.wind_on > .gusts, .bg.fog_on > .mist { display: block; }
+  .bg > .slant { inset: -34% -14%; transform: rotate(var(--slant, 0deg)); }
+  .bg i { position: absolute; will-change: transform; }
+  .slant i { inset: -40em 0 0 0; background-size: 40em 40em; animation: fhd8-fall 1s linear infinite; }
+  @keyframes fhd8-fall { to { transform: translate3d(0, 40em, 0); } }
+  .r1 { background-image: ${TILES.rain1}; animation-duration: .75s !important; }
+  .r2 { background-image: ${TILES.rain2}; animation-duration: 1.05s !important; background-position: 17em 9em; }
+  .r3 { background-image: ${TILES.rain3}; animation-duration: 1.5s !important; background-position: 5em 23em; }
+  .rain i { opacity: .85; } .bg:not(.heavy) .r1 { display: none; } .bg.heavy .rain i { opacity: 1; }
+  .s1 { background-image: ${TILES.snow1}; animation-duration: 9s !important; }
+  .s2 { background-image: ${TILES.snow2}; animation-duration: 14s !important; background-position: 13em 7em; }
+  .snow i { opacity: .7; }
+  .gusts i { inset: 0 0 0 -60em; background-image: ${TILES.wind}; background-size: 60em 40em; opacity: .4; animation: fhd8-blow 1.6s linear infinite; }
+  .bg.west > .gusts { transform: scaleX(-1); }
+  @keyframes fhd8-blow { to { transform: translate3d(60em, 0, 0); } }
+  .mist i { left: -50%; width: 200%; height: 60%; opacity: .5; animation: fhd8-drift 45s ease-in-out infinite alternate;
+    background: radial-gradient(closest-side at 30% 50%, rgba(190,200,210,.42), transparent), radial-gradient(closest-side at 72% 55%, rgba(190,200,210,.36), transparent); }
+  .mist i:first-child { top: 0; } .mist i:last-child { bottom: 0; animation-duration: 65s; animation-direction: alternate-reverse; }
+  /* centred on the weather image */
+  .sunshine { background: radial-gradient(circle at 82em 11em, rgba(255,170,40,.34), rgba(255,150,30,.12) 30em, transparent 62em); }
+  .sunshine i { left: 32em; top: -39em; width: 100em; height: 100em; background: ${BEAMS} center / 100% 100% no-repeat; animation: fhd8-turn 240s linear infinite; }
+  @keyframes fhd8-turn { to { transform: rotate(360deg); } }
+  @keyframes fhd8-drift { from { transform: translate3d(-20%, 0, 0); } to { transform: translate3d(20%, 0, 0); } }
+  .bg > .bolt, .bg > .flash { opacity: 0; } .bg > .flash { background: #b9ccff; }
+  .bolt path { fill: none; stroke: #e6eeff; stroke-width: 4; stroke-linejoin: round; }
+  .bg.strike > .flash { animation: fhd8-flash .7s ease-out; } .bg.strike > .bolt { animation: fhd8-bolt .7s ease-out; }
+  @keyframes fhd8-flash { 0% { opacity: .32; } 25% { opacity: .06; } 40% { opacity: .2; } 100% { opacity: 0; } }
+  @keyframes fhd8-bolt { 0%, 45% { opacity: .85; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .animated_background .bg { display: none; } }
 
   .minmax > div { padding: .7em 0; white-space: nowrap; }
   .minmax span { font-size: 4em; }
@@ -381,6 +458,10 @@ const FORM_GROUPS = [
     crc_errors: ["Checksum errors per hour", "Prüffehler pro Stunde"],
     receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
   } },
+  { title: ["Animated background: sensors", "Animierter Hintergrund: Sensoren"], icon: "mdi:weather-lightning-rainy", keys: {
+    raining: ["Rain sensor (on while it rains)", "Regensensor (an, solange es regnet)"],
+    weather: ["Weather entity (optional, for thunderstorms)", "Wetter-Entität (optional, für Gewitter)"],
+  } },
 ];
 const FORM_LABELS = {
   language: ["Language", "Sprache"],
@@ -400,6 +481,8 @@ const FORM_LABELS = {
   color_scales: ["Colour scales for UV and air quality", "Farbskalen für UV und Luftqualität"],
   colored_temperature: ["Coloured temperature", "Farbige Temperatur"],
   night_mode: ["Night mode: dimmed after sunset", "Nachtmodus: gedimmt nach Sonnenuntergang"],
+  animated_background: ["Animated background: sun, rain, snow, thunderstorm, fog, storm", "Animierter Hintergrund: Sonne, Regen, Schnee, Gewitter, Nebel, Sturm"],
+  background_effect: ["Effect (automatic, or one to try out)", "Effekt (automatisch oder einer zum Ausprobieren)"],
   fog_humidity: ["Fog image from humidity of", "Nebelbild ab Luftfeuchte"],
 };
 for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
@@ -407,7 +490,8 @@ for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
 function buildConfigForm() {
   const ha = document.querySelector("home-assistant");
   const l = ((ha && ha.hass && ha.hass.language) || navigator.language || "en").startsWith("de") ? 1 : 0;
-  const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: "sensor" }] } } });
+  const domains = { raining: "binary_sensor", weather: "weather" };
+  const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: domains[name] || "sensor" }] } } });
   const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
   const number = (min, max, unit, step = 1) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
   // A named "expandable" edits config[name]; several may share the name "entities"
@@ -418,7 +502,10 @@ function buildConfigForm() {
         { name: "idle_return", selector: number(0, 3600, "s") },
       ] },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
-        schema: GRAPHICS.map((name) => ({ name, selector: { boolean: {} } })) },
+        schema: [...GRAPHICS.map((name) => ({ name, selector: { boolean: {} } })),
+          { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["rain", "Rain", "Regen"],
+            ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
+            ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
       ...FORM_GROUPS.map((g) => ({
         name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor),
       })),
@@ -445,7 +532,7 @@ class FireHd8WeatherCard extends HTMLElement {
   static getStubConfig() {
     return {
       ...DEFAULT_OPTIONS,
-      entities: { ...DEFAULT_ENTITIES }, forecast: { fog_humidity: 95 },
+      entities: Object.fromEntries(Object.entries(DEFAULT_ENTITIES).filter(([, id]) => id)), forecast: { fog_humidity: 95 },
     };
   }
 
@@ -514,6 +601,8 @@ class FireHd8WeatherCard extends HTMLElement {
     this._fitTimers.forEach(clearTimeout);
     clearInterval(this._clockTimer);
     clearInterval(this._histTimer);
+    clearTimeout(this._strikeTimer);
+    this._strikeTimer = null;
     clearTimeout(this._idleTimer);
   }
 
@@ -719,7 +808,10 @@ class FireHd8WeatherCard extends HTMLElement {
       this._embedded.push(el);
       return el;
     };
-    add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
+    const icon = add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
+    // The animation runs behind the weather image too
+    if (c.animated_background === true) icon.style.setProperty("--ha-card-background", "transparent");
+    this._icon = icon;
     const regular = add(forecast, { ...base, mode: "regular", regular_icons: true, name: "" });
     // An adopted sheet survives the card's own re-rendering
     const sheet = new CSSStyleSheet();
@@ -787,6 +879,95 @@ class FireHd8WeatherCard extends HTMLElement {
     return rise != null && set != null && set > rise ? { rise, set } : null;
   }
 
+  /** What the background shows: { sun, rain, heavy, snow, thunder, fog, wind }. */
+  _weatherNow() {
+    const c = this._config, demo = c.background_effect;
+    if (EFFECTS.includes(demo)) {
+      return { sun: demo === "sunny", rain: ["rain", "heavy_rain", "thunderstorm"].includes(demo), heavy: ["heavy_rain", "thunderstorm"].includes(demo),
+        snow: demo === "snow", thunder: demo === "thunderstorm", fog: demo === "fog", wind: demo === "wind" };
+    }
+    const entity = this._state("weather"), sky = entity ? entity.state : "";
+    // The station decides if it rains. Without contact its last report may be hours old: then ask the weather entity
+    const flag = this._stationSilent() ? null : this._state("raining");
+    const known = flag && ["on", "off"].includes(flag.state);
+    const wet = known ? flag.state === "on" : /rain|pouring|snowy|hail/.test(sky);
+    const t = this._num("temperature"), celsius = t != null && this._unit("temperature").includes("F") ? (t - 32) * 5 / 9 : t;
+    // The rain sensor of the station hardly notices dry snow, so the weather entity may report that alone
+    const snow = /snowy/.test(sky) || (wet && celsius != null && celsius <= 1);
+    const rain = wet && (celsius == null || celsius > 0) && sky !== "snowy";
+    const image = this._icon && this._icon.shadowRoot && this._icon.shadowRoot.querySelector("img");
+    const stormForecast = !!image && /thunderstorm|snowstorm/.test(image.getAttribute("src") || "");
+    const sun = this._sunshine(sky);
+    const humidity = this._num("humidity"), beaufort = this._num("beaufort");
+    return {
+      sun, rain, snow,
+      heavy: rain && (sky === "pouring" || this._rainIntensity() >= 4),
+      thunder: entity ? sky.startsWith("lightning") : wet && stormForecast,
+      fog: !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95))),
+      wind: beaufort != null && beaufort >= 6,
+    };
+  }
+
+  /**
+   * Direct sunshine: the measured brightness compared with a clear sky at the present height of the sun
+   * (Haurwitz formula, 126.7 lx per W/m²), so a low winter sun counts as well.
+   */
+  _sunshine(sky) {
+    const s = this._hass.states["sun.sun"], lux = this._stationSilent() ? null : this._num("illuminance");
+    if (s && s.state === "below_horizon") return (this._sunny = false);
+    if (lux == null) return (this._sunny = sky === "sunny");
+    const height = s ? parseFloat(s.attributes.elevation) : NaN;
+    let clear = 40000; // height of the sun unknown
+    if (!isNaN(height)) {
+      if (height < 3) return (this._sunny = false); // too low for a reliable comparison
+      const sin = Math.sin((height * Math.PI) / 180);
+      clear = 1098 * sin * Math.exp(-0.057 / sin) * 126.7;
+    }
+    const measured = lux * (this._unit("illuminance").toLowerCase() === "klx" ? 1000 : 1);
+    // Two limits, so that it does not flicker when small clouds pass
+    return (this._sunny = measured >= clear * (this._sunny ? 0.45 : 0.6));
+  }
+
+  /** Rain in mm/h from the rise of the total counter in the last 10 minutes. */
+  _rainIntensity() {
+    const total = this._num("rain_total"), now = Date.now();
+    if (total == null) return 0;
+    const log = this._rainLog = (this._rainLog || []).filter((p) => now - p.t < 10 * 60000 && p.v <= total);
+    if (!log.length || now - log[log.length - 1].t > 30000) log.push({ t: now, v: total });
+    return (total - log[0].v) / Math.max(5 / 60, (now - log[0].t) / HOUR);
+  }
+
+  _updateBackground() {
+    if (this._config.animated_background !== true) return;
+    const bg = this._$("#bg"), w = this._weatherNow();
+    for (const [name, on] of [["sun_on", w.sun], ["rain_on", w.rain], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
+      bg.classList.toggle(name, !!on);
+    }
+    // Rain falls slanted, away from the side the wind comes from
+    const dir = this._state("wind_direction"), i = dir ? COMPASS.indexOf(dir.state.trim().toUpperCase().replace(/O/g, "E")) : -1;
+    const east = i < 0 ? 0 : Math.sin((i * 22.5 * Math.PI) / 180);
+    const slant = `${Math.round(Math.min(20, (this._num("wind") || 0) * 0.6) * east)}deg`;
+    if (slant !== this._slant) { this._slant = slant; bg.style.setProperty("--slant", slant); }
+    bg.classList.toggle("west", east > 0.1); // wind from the east blows to the left
+    if (w.thunder && !this._strikeTimer) this._nextStrike(2000);
+    if (!w.thunder) { clearTimeout(this._strikeTimer); this._strikeTimer = null; }
+  }
+
+  /** One flash every 8 to 25 seconds, as a dim double flicker. */
+  _nextStrike(ms) {
+    this._strikeTimer = setTimeout(() => {
+      const bg = this._$("#bg");
+      if (bg && this._page === "main" && !document.hidden) {
+        let x = 120 + Math.random() * 720, d = `M${x.toFixed(0)},0`;
+        for (let y = 45; y <= 300 + Math.random() * 160; y += 30 + Math.random() * 30) d += `L${(x += (Math.random() - 0.5) * 80).toFixed(0)},${y.toFixed(0)}`;
+        bg.querySelector("#bolt path").setAttribute("d", d);
+        bg.classList.add("strike");
+        setTimeout(() => bg.classList.remove("strike"), 750);
+      }
+      this._nextStrike(8000 + Math.random() * 17000);
+    }, ms);
+  }
+
   _updateSun() {
     const c = this._config, sun = this._hass.states["sun.sun"];
     this._$(".root").classList.toggle("dark", !!sun && sun.state === "below_horizon");
@@ -837,18 +1018,26 @@ class FireHd8WeatherCard extends HTMLElement {
     });
   }
 
+  /** Minutes since the last packet of the station; null without that sensor. */
+  _silentMinutes() {
+    const s = this._state("last_packet");
+    if (!s) return null;
+    // No number (no packet since the receiver started, or receiver offline): count from that change
+    const age = this._num("last_packet");
+    return age == null ? (Date.now() - Date.parse(s.last_changed || s.last_updated)) / 60000
+      : age * ({ min: 1, h: 60, d: 1440 }[this._unit("last_packet")] || 1 / 60);
+  }
+
+  _stationSilent() { return this._silentMinutes() >= (Number(this._config.data_timeout) || 10); }
+
   /** Battery and reception problems of the station, shown in the footer. */
   _updateWarning() {
     const t = TEXT[this._lang], c = this._config, el = this._$("#warning");
     let text = "";
     const volts = this._num("battery");
     if (volts != null && volts < Number(c.battery_low)) text = `${t.warn_battery} (${this._fmt(volts, 2)} ${this._unit("battery")})`;
-    const s = this._state("last_packet"), limit = Number(c.data_timeout);
-    if (s && limit > 0) {
-      // No number (no packet since the receiver started, or receiver offline): count from that change
-      const age = this._num("last_packet");
-      const min = age == null ? (Date.now() - Date.parse(s.last_changed || s.last_updated)) / 60000
-        : age * ({ min: 1, h: 60, d: 1440 }[this._unit("last_packet")] || 1 / 60);
+    const min = this._silentMinutes(), limit = Number(c.data_timeout);
+    if (min != null && limit > 0) {
       if (min >= limit) text = `${t.warn_data} ${min < 120 ? `${Math.floor(min)} min` : `${Math.floor(min / 60)} h`}`;
     }
     el.hidden = !text;
@@ -930,6 +1119,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$("#needle").style.visibility = i < 0 ? "hidden" : "visible";
     this._$("#needle").setAttribute("transform", `rotate(${i * 22.5})`);
     this._updateGraphics();
+    this._updateBackground();
     this._updateSun();
 
     const iaq = this._num("iaq");

@@ -103,7 +103,8 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 | Station page | Rain per hour and in total, batteries, solar storage, reception |
 | Warnings | Battery voltage and time without data that trigger the warning |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
-| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols and night mode |
+| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and animated background |
+| Animated background: sensors | Rain sensor and weather entity |
 | Weather image: sensor | Pressure sensor |
 | Weather image: display | Image folder, sensor altitude, image scaling |
 | Weather image: fog | Humidity from which the fog image is shown |
@@ -139,7 +140,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
-| Graphics | see below | Nine switches, see [Graphics](#graphics) |
+| Graphics | see below | Ten switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
 | `entities` | see below | Sensors |
@@ -160,6 +161,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours after sunset |
+| `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
 
 ![Night mode with all graphics switched on](images/night.jpg)
 
@@ -169,6 +171,31 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
 - Night mode darkens the picture, not the backlight of the tablet.
+
+### Animated background
+
+![Weather page with rain and lightning in the background](images/background.jpg)
+
+Switch it on with `animated_background: true`. It follows the weather at your station:
+
+| Effect | Shown when |
+|---|---|
+| Sunshine | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
+| Rain | The rain sensor (`raining`) is on. Denser from about 4 mm/h; slanted by wind speed and direction |
+| Snow | It rains at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow |
+| Thunderstorm | The weather entity reports lightning. Without a weather entity: it rains and the forecast image shows a thunderstorm |
+| Fog | Dry, and the humidity is at least `fog_humidity` (95 %), or the weather entity reports fog |
+| Storm | Wind force 6 or more |
+
+- The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
+  integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
+- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
+  `fog` or `wind`. Set it back to `auto` afterwards.
+- Sunshine needs the `sun.sun` entity for the height of the sun and is not shown below 3°. If the station stands in the
+  shade, it stays off.
+- If the station sends no data, sunshine, rain and snow come from the weather entity only.
+- It runs only while the Weather page is visible, and not at all if the device asks for reduced motion. If the tablet
+  becomes slow, switch it off.
 
 ### 7-day history
 
@@ -232,6 +259,8 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 | `co2` | `…innen_co2_aquivalent` |
 | `voc` | `…innen_voc_aquivalent` |
 | `pressure` | `…luftdruck` |
+| `raining` | `binary_sensor.outdoor_ws90_wetterstation_regen` (for the animated background) |
+| `weather` | – (optional weather entity, for the animated background) |
 | `uv_index` | `…uv_index` |
 | `illuminance` | `…helligkeit` |
 | `solar_radiation` | `…sonnenstrahlung` |
@@ -268,7 +297,7 @@ Unless a full ID is given, defaults start with `sensor.outdoor_ws90_wetterstatio
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&week` (7-day history).
+`?page=history&week` (7-day history), `?fx=rain` (animated background, also `sunny`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`).
 
 ## Changelog
 
