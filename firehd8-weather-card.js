@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.10.1";
+const FHD8_VERSION = "1.11.0";
 
 const P = "sensor.outdoor_ws90_wetterstation_";
 const DEFAULT_ENTITIES = {
@@ -55,13 +55,13 @@ const DEFAULT_OPTIONS = {
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true,
   color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
-  background_sunny: true, background_raindrops: true, background_rain: true, background_snow: true,
+  background_sunny: true, background_stars: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
   background_effect: "auto", // or one of EFFECTS, to try it out
 };
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
-const EFFECTS = ["sunny", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
-const CONDITIONS = ["sunny", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
+const EFFECTS = ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
+const CONDITIONS = ["sunny", "stars", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols",
   "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
 
@@ -180,6 +180,14 @@ const tile = (w, h, count, draw) => {
   const body = Array.from({ length: count }, () => draw(rnd() * w, rnd() * h, rnd())).join("");
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}")`;
 };
+// Night sky: small stars, and a few bright ones with a halo and four rays
+const sky = (seed, small, bright) => {
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const color = () => ["#fff", "#fff", "#cfe0ff", "#ffe9cf"][Math.floor(rnd() * 4)];
+  const dots = Array.from({ length: small }, () => `<circle cx="${(rnd() * 960).toFixed(0)}" cy="${(rnd() * 540).toFixed(0)}" r="${(0.5 + 0.9 * rnd() ** 2).toFixed(2)}" fill="${color()}" opacity="${(0.35 + 0.6 * rnd()).toFixed(2)}"/>`);
+  const big = Array.from({ length: bright }, () => `<g transform="translate(${(rnd() * 960).toFixed(0)} ${(rnd() * 540).toFixed(0)}) scale(${(0.7 + 0.6 * rnd()).toFixed(2)})" fill="${color()}"><circle r="7" opacity=".1"/><circle r="3.500" opacity=".22"/><path d="M0,-9L.8,-.8 9,0 .8,.8 0,9 -.8,.8 -9,0 -.8,-.8Z" opacity=".75"/><circle r="1.700"/></g>`);
+  return svgUrl(960, 540, dots.join("") + big.join(""));
+};
 // Falling rain; a drop near the lower edge continues at the top of the next tile
 const drop = (len, width, opacity) => (x, y, r) => [0, -400].map((dy) =>
   `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + dy).toFixed(1)}" y2="${(y + dy + len * (0.7 + 0.6 * r)).toFixed(1)}" stroke="#a9c6de" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}"/>`).join("");
@@ -221,6 +229,7 @@ const beams = Array.from({ length: 14 }, (_, i) => {
 }).join("");
 const BEAMS = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="400" cy="400" r="400"><stop offset=".15" stop-color="#ffc04a" stop-opacity=".26"/><stop offset=".55" stop-color="#ffc04a" stop-opacity=".09"/><stop offset=".95" stop-color="#ffc04a" stop-opacity="0"/></radialGradient><g fill="url(#g)">${beams}</g></svg>`)}")`;
 const TILES = {
+  sky1: sky(5, 130, 0), sky2: sky(17, 50, 5), sky3: sky(29, 40, 5), sky4: sky(41, 30, 4),
   fall1: tile(400, 400, 16, drop(34, 1.8, 0.5)), fall2: tile(400, 400, 26, drop(24, 1.4, 0.42)), fall3: tile(400, 400, 38, drop(16, 1.1, 0.34)),
   glass1: pane(11, 70, 16, 5, 0), glass2: pane(23, 560, 110, 16, 5), glass3: pane(37, 560, 140, 20, 5),
   snow1: tile(400, 400, 14, flake(4, 0.7)), snow2: tile(400, 400, 26, flake(2.5, 0.5)),
@@ -232,6 +241,7 @@ const TEMPLATE = `
   <section data-page="main">
     <div class="bg" id="bg" aria-hidden="true">
       <div class="sunshine"><i></i></div>
+      <div class="stars"><b></b><i class="k2"></i><i class="k3"></i><i class="k4"></i><i class="meteor"></i></div>
       <div class="slant fall"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
       <div class="rain"><b class="g1"></b><b class="g2"></b><b class="g3"></b>${
         // x position and size in em, seconds for one run, start of the run
@@ -370,12 +380,23 @@ const FHD8_STYLE = `<style>
   [data-page="main"] { position: relative; isolation: isolate; }
   .bg, .bg > * { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .bg { z-index: -1; display: none; } .animated_background .bg { display: block; }
-  .bg > .sunshine, .bg > .fall, .bg > .rain, .bg > .snow, .bg > .gusts, .bg > .mist { display: none; }
-  .bg.sun_on > .sunshine, .bg.rain_on:not(.drops) > .fall, .bg.rain_on > .rain, .bg.snow_on > .snow, .bg.wind_on > .gusts, .bg.fog_on > .mist { display: block; }
+  .bg > .sunshine, .bg > .stars, .bg > .fall, .bg > .rain, .bg > .snow, .bg > .gusts, .bg > .mist { display: none; }
+  .bg.sun_on > .sunshine, .bg.stars_on > .stars, .bg.rain_on:not(.drops) > .fall, .bg.rain_on > .rain, .bg.snow_on > .snow, .bg.wind_on > .gusts, .bg.fog_on > .mist { display: block; }
   .bg > .slant { inset: -34% -14%; transform: rotate(var(--slant, 0deg)); }
   .bg i { position: absolute; will-change: transform; }
   .slant i { inset: -40em 0 0 0; background-size: 40em 40em; animation: fhd8-fall 1s linear infinite; }
   @keyframes fhd8-fall { to { transform: translate3d(0, 40em, 0); } }
+  .stars { background: linear-gradient(rgba(28,48,96,.55), rgba(16,28,60,.3) 55%, transparent); }
+  .stars b, .stars i { position: absolute; inset: 0; background-size: 100% 100%; } .stars b { background-image: ${TILES.sky1}; opacity: .8; }
+  .stars i { will-change: opacity; animation: fhd8-twinkle 5s ease-in-out infinite alternate; }
+  .k2 { background-image: ${TILES.sky2}; } .k3 { background-image: ${TILES.sky3}; animation-duration: 3.400s !important; animation-delay: -2s !important; }
+  .k4 { background-image: ${TILES.sky4}; animation-duration: 7s !important; animation-delay: -4s !important; }
+  .bg.few .k2, .bg.few .k3 { display: none; } .bg.few .stars b { opacity: .45; }
+  @keyframes fhd8-twinkle { from { opacity: 1; } to { opacity: .3; } }
+  .stars .meteor { inset: 3em auto auto 62em; width: 13em; height: .22em; border-radius: 1em; background: linear-gradient(90deg, #fff, rgba(190,215,255,.5) 25%, transparent);
+    opacity: 0; animation: fhd8-meteor 40s linear infinite 6s; }
+  @keyframes fhd8-meteor { 0% { transform: rotate(-24deg) translate3d(0, 0, 0); opacity: 0; } .4% { opacity: .9; } 1.600% { opacity: .7; }
+    2.200%, 100% { transform: rotate(-24deg) translate3d(-48em, 0, 0); opacity: 0; } }
   /* rain outside, behind the window */
   .r1 { background-image: ${TILES.fall1}; animation-duration: .7s !important; } .bg:not(.heavy) .r1 { display: none; }
   .r2 { background-image: ${TILES.fall2}; animation-duration: .95s !important; background-position: 17em 9em; }
@@ -565,7 +586,8 @@ const FORM_LABELS = {
   night_mode: ["Night mode: dimmed after sunset", "Nachtmodus: gedimmt nach Sonnenuntergang"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
   label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
-  background_sunny: ["Sunshine", "Sonnenschein"],
+  background_sunny: ["Sunshine (day)", "Sonnenschein (Tag)"],
+  background_stars: ["Stars (clear night)", "Sterne (klare Nacht)"],
   background_raindrops: ["A few raindrops (sensor only wet)", "Einzelne Regentropfen (Sensor nur nass)"],
   background_rain: ["Rain and heavy rain", "Regen und Starkregen"],
   background_snow: ["Snow", "Schnee"],
@@ -595,7 +617,7 @@ function buildConfigForm() {
         schema: GRAPHICS.filter((name) => name !== "animated_background").map((name) => ({ name, selector: { boolean: {} } })) },
       { name: "", type: "expandable", title: l ? "Animierter Hintergrund" : "Animated background", icon: "mdi:weather-partly-rainy", flatten: true,
         schema: [...["animated_background", ...CONDITIONS].map((name) => ({ name, selector: { boolean: {} } })),
-          { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
+          { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["stars", "Stars", "Sterne"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
       ...FORM_GROUPS.map((g) => ({
@@ -974,11 +996,11 @@ class FireHd8WeatherCard extends HTMLElement {
     return rise != null && set != null && set > rise ? { rise, set } : null;
   }
 
-  /** What the background shows: { sun, rain, drops, heavy, snow, thunder, fog, wind }. */
+  /** What the background shows: { sun, stars, few, rain, drops, heavy, snow, thunder, fog, wind }. */
   _weatherNow() {
     const c = this._config, demo = c.background_effect;
     if (EFFECTS.includes(demo)) {
-      return { sun: demo === "sunny", rain: ["raindrops", "rain", "heavy_rain", "thunderstorm"].includes(demo), drops: demo === "raindrops", heavy: ["heavy_rain", "thunderstorm"].includes(demo),
+      return { sun: demo === "sunny", stars: demo === "stars", rain: ["raindrops", "rain", "heavy_rain", "thunderstorm"].includes(demo), drops: demo === "raindrops", heavy: ["heavy_rain", "thunderstorm"].includes(demo),
         snow: demo === "snow", thunder: demo === "thunderstorm", fog: demo === "fog", wind: demo === "wind" };
     }
     const entity = this._state("weather"), sky = entity ? entity.state : "";
@@ -995,14 +1017,23 @@ class FireHd8WeatherCard extends HTMLElement {
     const rain = wet && (celsius == null || celsius > 0) && sky !== "snowy";
     const image = this._icon && this._icon.shadowRoot && this._icon.shadowRoot.querySelector("img");
     const stormForecast = !!image && /thunderstorm|snowstorm/.test(image.getAttribute("src") || "");
+    const picture = ((image && image.getAttribute("src")) || "").split("/").pop();
     const sun = this._sunshine(sky);
     const humidity = this._num("humidity"), beaufort = this._num("beaufort");
+    const fog = !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95)));
+    // Stars at night instead of the sun. The brightness sensor sees no clouds in the dark: ask the weather entity,
+    // without one take the image of the pressure forecast
+    const s = this._hass.states["sun.sun"], height = s ? parseFloat(s.attributes.elevation) : NaN;
+    const dark = !!s && s.state === "below_horizon" && !(height > -4); // not yet in bright twilight
+    const reported = !!sky && !["unknown", "unavailable"].includes(sky);
+    const few = reported ? sky === "partlycloudy" : picture.startsWith("partly-cloudy-night");
+    const stars = dark && !wet && !snow && !fog && (few || (reported ? /^(clear-night|sunny)$/.test(sky) : /^(clear|fair)-night/.test(picture)));
     const on = (condition) => c[`background_${condition}`] !== false;
     return {
-      sun: sun && on("sunny"), rain: rain && on(drops ? "raindrops" : "rain"), snow: snow && on("snow"), drops: rain && drops,
+      sun: sun && on("sunny"), stars: stars && on("stars"), few, rain: rain && on(drops ? "raindrops" : "rain"), snow: snow && on("snow"), drops: rain && drops,
       heavy: rain && (rate == null ? sky === "pouring" : rate >= 4),
       thunder: on("thunderstorm") && (entity ? sky.startsWith("lightning") : wet && !drops && stormForecast),
-      fog: on("fog") && !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95))),
+      fog: fog && on("fog"),
       wind: on("wind") && beaufort != null && beaufort >= 6,
     };
   }
@@ -1069,7 +1100,7 @@ class FireHd8WeatherCard extends HTMLElement {
   _updateBackground() {
     if (this._config.animated_background !== true) return;
     const bg = this._$("#bg"), w = this._weatherNow();
-    for (const [name, on] of [["sun_on", w.sun], ["rain_on", w.rain], ["drops", w.drops], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
+    for (const [name, on] of [["sun_on", w.sun], ["stars_on", w.stars], ["few", w.few], ["rain_on", w.rain], ["drops", w.drops], ["heavy", w.heavy], ["snow_on", w.snow], ["fog_on", w.fog], ["wind_on", w.wind]]) {
       bg.classList.toggle(name, !!on);
     }
     // Rain and snow fall slanted, away from the side the wind comes from

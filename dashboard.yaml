@@ -33,13 +33,14 @@ views:
         label_icons: false                      # small symbol beside each label
         animated_background: false              # sun, rain, snow, thunderstorm, fog and storm behind the Weather page
         background_sunny: true                  # one switch for each condition of the animated background
+        background_stars: true                  # clear night, instead of the sun
         background_raindrops: true              # rain sensor wet, but no measurable rain
         background_rain: true
         background_snow: true
         background_thunderstorm: true
         background_fog: true
         background_wind: true
-        background_effect: auto                 # to try it out: sunny, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
+        background_effect: auto                 # to try it out: sunny, stars, raindrops, rain, heavy_rain, snow, thunderstorm, fog or wind
         # Extra pages with any other card, scaled to fit. Remove the "# " in front to use it:
         # pages:
         #   - title: Solar

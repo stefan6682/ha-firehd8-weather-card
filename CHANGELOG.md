@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.11.0 (2026-12-23)
+
+### Added
+- Animated background: twinkling stars and now and then a shooting star on clear nights, where the sun shines during the
+  day. Its switch is `background_stars`, on by default.
+
 ## 1.10.1 (2026-12-23)
 
 ### Added
