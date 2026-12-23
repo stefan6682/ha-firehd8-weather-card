@@ -232,6 +232,7 @@
       document.body.style.setProperty(`--restore-card-${name}`, restore); card.style.setProperty(`--ha-card-${name}`, own);
     }
   }
+  if (q.has("w")) document.body.style.width = `${q.get("w")}px`; // ?w=440 : width of the card
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };

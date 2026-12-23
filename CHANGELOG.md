@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.22.0 (2026-12-23)
+
+### Added
+- Layout for narrow cards: below a width of 600 px all pages are arranged anew, with larger text. Wider cards look as before.
+
+### Changed
+- In a sections view the card takes as many rows as its height needs instead of always 10, unless you have set a number yourself.
+
 ## 1.21.3 (2026-12-23)
 
 ### Fixed

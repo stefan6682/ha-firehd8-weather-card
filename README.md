@@ -217,7 +217,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
-| `height` | – | Fixed height in px. By default the card fills the screen (YAML only) |
+| `height` | – | Fixed height in px. By default the card fills the screen, a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
 | `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
 
@@ -239,6 +239,19 @@ entities:
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
 - The images are those of the [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card), from `weather_icons`.
 - The forecast text and image on the other pages still come from your own air pressure.
+
+### Narrow card
+
+![Weather, History and Forecast page in a narrow card](images/narrow.jpg)
+
+A card less than 600 px wide, for example in one column of a dashboard or on a phone, gets a layout of its own. There is nothing to set:
+
+- Three values side by side, larger text, the charts and the forecast days one below the other.
+- The card is as high as it needs to be, about 660 px at a width of 440 px. With up to nine [fields](#your-own-fields) the Weather page is lower;
+  the other pages keep their height. A panel view is always filled.
+- In a sections view leave the number of rows of the card on automatic. With a fixed number the next card may overlap.
+- `height` sets a fixed height here too.
+- Cards on [extra pages](#extra-pages) are laid out at most 480 px wide.
 
 ### Your own fields
 

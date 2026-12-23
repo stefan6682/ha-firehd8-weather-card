@@ -7,7 +7,7 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.21.3";
+const FHD8_VERSION = "1.22.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -569,7 +569,47 @@ const FHD8_STYLE = `<style>
   .with_icon span { font-size: .8em; line-height: 1.15; }
   .with_icon > :only-child { height: 1.8em; width: 1.8em; --mdc-icon-size: 1.8em; }
   button.active { color: var(--fg); border-top-color: ${BLUE}; } .ha button.active { border-top-color: var(--active); }
+
+  /* narrow card: three values side by side, see _fit(). 48em wide */
+  .narrow section { padding: .8em 1.2em 0; }
+  .narrow [data-page="main"], .narrow [data-page="station"] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  .narrow [data-page="main"] { grid-template-rows: 23em; }
+  .narrow [data-page="main"] .row, .narrow [data-page="station"] .row { display: contents; }
+  .narrow [data-page="main"] .cell, .narrow [data-page="station"] .cell { grid-column: span var(--span, 2); display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); }
+  .narrow.daylight_on [data-page="main"] .cell.first, .narrow [data-page="station"] .cell.first { border-top-color: transparent; }
+  .narrow .label { font-size: 1.55em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+  .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; }
+  .narrow .quality { font-size: .38em; margin-left: .4em; } .narrow .compass { height: 8em; } .narrow .cscale { width: 12em; margin-top: .6em; }
+  .narrow .top { grid-column: 1 / -1; height: 21.5em; grid-template: 1fr 5em / minmax(29em, auto) minmax(0, 1fr); }
+  .narrow .big > [data-v] { font-size: 11.5em; } .narrow .big .unit { font-size: 4em; }
+  .narrow .curve { width: 29em; height: 7em; bottom: 5.6em; } .narrow .weather { grid-row: 1; grid-column: 2; }
+  .narrow .minmax { grid-row: 2; grid-column: 1 / -1; display: flex; justify-content: center; gap: 3em; padding: 0; } .narrow .minmax > div { font-size: .82em; white-space: nowrap; }
+  .narrow .mscale { display: none; }
+  .narrow .sunshine { background-position: -44em -2em; background-repeat: no-repeat; background-size: 200em 200em; } .narrow .sunshine i { left: -12em; top: -41em; }
+  .narrow .stars .meteor { left: 28em; }
+  .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
+  .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
+  .narrow .range b::before { font-size: 1.7em; }
+  .narrow .days { flex: 1.9; flex-direction: column; align-items: stretch; justify-content: center; }
+  .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
+  .narrow .day .name { align-self: end; } .narrow .day .date { grid-area: 2 / 1; }
+  .narrow .day img { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; }
+  .narrow .day > :nth-child(4) { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: right; } .narrow .day .lo { display: inline-block; min-width: 2.6em; }
+  .narrow .day .wet { grid-area: 1 / 3 / 3 / 4; align-self: center; margin: 0; }
+  .narrow .days > .msg { flex: none; }
+  .narrow footer { height: 9.4em; grid-template: 5.8em 1fr / auto 1fr; padding: 0 1.2em .4em; }
+  .narrow nav { grid-area: 1 / 1 / 2 / 3; } .narrow nav button { flex: 1 1 auto; min-width: 0; padding: 0 .3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .narrow nav.many button { font-size: 1.6em; }
+  .narrow .status, .narrow .clockbox { grid-row: 2; } .narrow .updated, .narrow .clock, .narrow .warning { font-size: 1.4em; } .narrow .warning { margin: 0; } .narrow .warning:not([hidden]) + .updated { display: none; }
+  .narrow .theme { height: 3.6em; width: 3.6em; padding: .7em; }
 </style>`;
+
+const NARROW = 600; // px: a card less wide than this gets the narrow layout
+/** The values of a page three in a row; the last rows have two if there is no third one. */
+const spanCells = (cells) => cells.forEach((el, i) => {
+  const n = cells.length, wide = n === 1 ? 1 : [0, 4, 2][n % 3]; // this many at the end are wider
+  el.style.setProperty("--span", n === 1 ? 6 : i >= n - wide ? 3 : 2);
+  el.classList.toggle("first", i < (n === 4 || n === 2 ? 2 : 3));
+});
 
 // Added to the embedded pressure-forecast-card (history page): its sizes are fixed
 // pixels, here everything scales with the display and the graph takes the free height
@@ -926,8 +966,8 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._hass) this.hass = this._hass;
   }
 
-  getCardSize() { return 12; }
-  getGridOptions() { return { columns: "full", rows: 10 }; }
+  getCardSize() { return this._h ? Math.ceil(this._h / 50) : 12; }
+  getGridOptions() { return { columns: "full", rows: "auto", min_columns: 6 }; } // the card sets its own height
 
   set hass(hass) {
     this._hass = hass;
@@ -1020,14 +1060,29 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!root) return;
     const top = Math.max(0, this.getBoundingClientRect().top + window.scrollY);
     const w = this.clientWidth;
-    const h = this._preview ? Math.round(w * 0.625) : Number(this._config.height) || Math.max(240, window.innerHeight - top);
     if (!w) return;
     // With the frame of a Home Assistant card: space around it in a panel view, other views have their own
-    const ha = root.classList.contains("ha"), gap = ha && getComputedStyle(this).getPropertyValue("--restore-card-border-width").trim() ? 8 : 0;
+    const ha = root.classList.contains("ha"), panel = !!getComputedStyle(this).getPropertyValue("--restore-card-border-width").trim(), gap = ha && panel ? 8 : 0;
     const edge = 2 * gap + (ha ? root.offsetWidth - root.clientWidth : 0);
-    const size = Math.min((w - edge) / 96, (h - edge) / 60);
-    if (h === this._h && size === this._size && gap === this._gap) return;
-    this._h = h; this._size = size; this._gap = gap;
+    const narrow = w < NARROW, screen = Math.max(240, window.innerHeight - top);
+    let h = Number(this._config.height), size;
+    if (narrow) {
+      // As high as the page needs; all pages alike, but the main page is lower with few values. A panel view is filled
+      const rows = Math.ceil(this._config.fields.length / 3), need = this._page === "main" && rows < 4 ? 33.2 + rows * 8.8 : 72;
+      size = Math.min(10.5, (w - edge) / 48);
+      h = Math.round((!this._preview && h) || Math.max(need * size + edge, panel && !this._preview ? screen : 0));
+      size = Math.min(size, (h - edge) / need);
+    } else {
+      h = this._preview ? Math.round(w * 0.625) : h || screen;
+      size = Math.min((w - edge) / 96, (h - edge) / 60);
+    }
+    if (h === this._h && size === this._size && gap === this._gap && narrow === this._narrow) return;
+    this._h = h; this._size = size; this._gap = gap; this._narrow = narrow;
+    root.classList.toggle("narrow", narrow);
+    for (const { page, holder } of Object.values(this._extras)) {
+      const width = Number(page.width) || EXTRA_WIDTH;
+      holder.style.width = `${narrow ? Math.min(width, 480) : width}px`;
+    }
     this.style.padding = gap ? `${gap}px` : "";
     this.style.height = `${h}px`;
     root.style.fontSize = `${size}px`;
@@ -1047,6 +1102,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!this._config.entities.weather) this._$$(`[data-page="forecast"], [data-goto="forecast"]`).forEach((el) => el.remove());
     this._addExtraPages();
     this._$(".top").insertAdjacentHTML("afterend", fieldRows(this._config.fields));
+    for (const page of ["main", "station"]) spanCells([...this._$$(`[data-page="${page}"] .cell`)]);
     this._$$("[data-t]").forEach((el) => {
       if (el.dataset.range) el.dataset.label = t[el.dataset.t]; // drawn by CSS, inside a larger touch area
       else el.textContent = t[el.dataset.t];
@@ -1090,6 +1146,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._page = page;
     this._$$("section").forEach((s) => { s.hidden = s.dataset.page !== page; });
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
+    if (this._narrow) this._fit(); // its height depends on the page
     if (page === "history") this._drawCharts();
     if (page === "main") this._drawCurve();
     if (page === "forecast") {
@@ -1260,7 +1317,7 @@ class FireHd8WeatherCard extends HTMLElement {
       if (h > 0.5) svg += `<rect x="${x0 + 1.5}" width="${x(r.t + gap) - x0 - 3}" y="${bottom - h}" height="${h}" rx="2" style="fill:${BLUE}" opacity=".6"/>`;
       line += `${i ? "L" : "M"}${middle.toFixed(1)},${y(r.temperature).toFixed(1)}`;
       if (r.t < next) return;
-      next = r.t + 3 * HOUR;
+      next = r.t + (this._narrow ? 4 : 3) * HOUR;
       const night = r.condition === "clear-night" || (!!sun && (clock(r.t) < clock(sun.rise) || clock(r.t) >= clock(sun.set)));
       const src = this._conditionImage(r.condition, night);
       if (src) marks += `<image href="${src}" x="${middle - image / 2}" y="0" width="${image}" height="${image}"/>`;
