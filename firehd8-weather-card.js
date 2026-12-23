@@ -7,15 +7,15 @@
  * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
  */
 
-const FHD8_VERSION = "1.20.0";
+const FHD8_VERSION = "1.21.2";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
   battery_low: 2.4, // V; the WS90 runs on two AA cells
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   navigation: "text", // or "icons_text", "icons"
-  theme: "dark", // or "light", or "auto": light while the sun is up
-  theme_button: true, // sun or moon beside the clock, to switch by hand; not with theme "dark"
+  theme: "dark", // or "light", or "auto": light while the sun is up, or "ha": colours of the theme selected in Home Assistant
+  theme_button: true, // sun or moon beside the clock, to switch by hand; only with theme "light" or "auto"
   // Graphics; each one can be switched off
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
   color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
@@ -364,7 +364,7 @@ const TEMPLATE = `
 
 // 1em of .root = 1/60 of the design height (10 px on a Fire HD 8)
 const FHD8_STYLE = `<style>
-  :host { display: block; background: #000; overflow: hidden; }
+  :host { display: block; box-sizing: border-box; background: #000; overflow: hidden; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   .root { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); overflow: hidden;
@@ -374,6 +374,14 @@ const FHD8_STYLE = `<style>
     --mark: #6aabf1; --active: #24507f; --blue: #338ced; --orange: #e76624; --sun: #f2a600; --warn: #ffb02e; }
   .root.light { --bg: #f3f5f7; --fg: #14202b; --label: #52606d; --unit: #3b4854; --na: #9aa5b0; --line: #d3dae1; --line2: #e0e5ea; --dim: #b9c3cc; --icon: #6b7c8c;
     --mark: #1f6fc4; --active: #1f6fc4; --blue: #1f6fc4; --orange: #cf4f0c; --sun: #e89300; --warn: #a84f00; }
+  /* theme "ha": together with "light" if the theme is a light one. Blue and orange stay, they stand for cold and warm */
+  .root.ha { --bg: var(--ha-card-background, var(--card-background-color, #1c1c1c)); --embed: transparent; --fg: var(--primary-text-color, #e1e1e1); --label: var(--secondary-text-color, #9b9b9b); --unit: var(--label);
+    --na: var(--disabled-text-color, #777); --line: var(--divider-color, #303030); --line2: var(--line); --icon: var(--label);
+    --mark: var(--primary-color, #6aabf1); --active: var(--primary-color, #24507f); --on-active: var(--text-primary-color, #fff);
+    /* Frame of a card in Home Assistant. A panel view takes the frame away from its card and keeps the values of the theme as "restore" */
+    border: var(--restore-card-border-width, var(--ha-card-border-width, 1px)) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+    border-radius: var(--restore-card-border-radius, var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px)));
+    box-shadow: var(--restore-card-box-shadow, var(--ha-card-box-shadow, none)); -webkit-backdrop-filter: var(--ha-card-backdrop-filter, none); backdrop-filter: var(--ha-card-backdrop-filter, none); }
   .light .holder { color-scheme: light !important; }
   /* white clouds need an edge on a light ground */
   .root.light { --edge: drop-shadow(0 .1em .35em rgba(50,70,90,.55)); } .light .weather { filter: var(--edge); }
@@ -523,7 +531,7 @@ const FHD8_STYLE = `<style>
   .range { display: flex; justify-content: center; gap: .6em; margin: -.6em 0 .3em; }
   .range b { font-weight: normal; cursor: pointer; padding: .5em .3em; }
   .range b::before { content: attr(data-label); display: block; font-size: 1.6em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: var(--label); border: 1px solid var(--dim); }
-  .range b.active::before { color: #fff; background: var(--active); border-color: var(--active); }
+  .range b.active::before { color: var(--on-active, #fff); background: var(--active); border-color: var(--active); }
   .plot { flex: 1; min-height: 0; position: relative; touch-action: pan-y; }
   .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .plot .msg { font-size: 1.8em; color: var(--label); padding-top: 2em; text-align: center; }
@@ -560,7 +568,7 @@ const FHD8_STYLE = `<style>
   .with_icon svg { height: 1.45em; width: 1.45em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .with_icon span { font-size: .8em; line-height: 1.15; }
   .with_icon > :only-child { height: 1.8em; width: 1.8em; --mdc-icon-size: 1.8em; }
-  button.active { color: var(--fg); border-top-color: ${BLUE}; }
+  button.active { color: var(--fg); border-top-color: ${BLUE}; } .ha button.active { border-top-color: var(--active); }
 </style>`;
 
 // Added to the embedded pressure-forecast-card (history page): its sizes are fixed
@@ -582,8 +590,16 @@ const FORECAST_STYLE = `
 `;
 
 // Theme of the embedded cards: black, like the rest of the display
-const EMBED_THEME = "--ha-card-background:var(--bg);--card-background-color:var(--bg);--ha-card-border-width:0;--ha-card-box-shadow:none;" +
+const EMBED_THEME = "--ha-card-background:var(--embed,var(--bg));--card-background-color:var(--bg);--ha-card-border-width:0;--ha-card-box-shadow:none;" +
+  "--restore-card-border-width:0;--restore-card-border-radius:0;--restore-card-box-shadow:none;" + // stacks give these to their cards
   "--primary-text-color:var(--fg);--secondary-text-color:var(--label);--ha-card-header-color:var(--label);";
+/** Theme "ha": the frame is around the whole card, so the cards in it have none, not even one set by their own or the theme's styles. */
+function removeFrame(el) {
+  if (!el.shadowRoot) return;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("ha-card { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }");
+  el.shadowRoot.adoptedStyleSheets = [...el.shadowRoot.adoptedStyleSheets, sheet];
+}
 const EXTRA_WIDTH = 928; // px an extra card is laid out with before it is scaled to the page
 
 /* ---------- visual editor ---------- */
@@ -669,7 +685,7 @@ const FORM_LABELS = {
   card: ["Card (YAML)", "Karte (YAML)"],
   version: ["Fire HD 8 Weather Card, version", "Fire HD 8 Weather Card, Version"],
   theme: ["Design", "Design"],
-  theme_button: ["Button beside the clock to switch light and dark", "Knopf neben der Uhr zum Umschalten von hell und dunkel"],
+  theme_button: ["Button beside the clock to switch light and dark (designs Light and Automatic)", "Knopf neben der Uhr zum Umschalten von hell und dunkel (Design Hell und Automatisch)"],
   night_mode: ["Night mode: dimmed at night", "Nachtmodus: nachts gedimmt"],
   night_from: ["Night mode from (empty: sunset)", "Nachtmodus von (leer: Sonnenuntergang)"],
   night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
@@ -702,7 +718,8 @@ function buildConfigForm() {
       { name: "", type: "grid", schema: [
         { name: "language", selector: options([["auto", "Auto", "Automatisch"], ["de", "Deutsch", "Deutsch"], ["en", "English", "English"]]) },
         { name: "idle_return", selector: number(0, 3600, "s") },
-        { name: "theme", selector: options([["dark", "Dark", "Dunkel"], ["light", "Light", "Hell"], ["auto", "Automatic (light by day)", "Automatisch (tagsüber hell)"]]) },
+        { name: "theme", selector: options([["dark", "Dark", "Dunkel"], ["light", "Light", "Hell"], ["auto", "Automatic (light by day)", "Automatisch (tagsüber hell)"],
+          ["ha", "Home Assistant theme", "Wie das Home-Assistant-Design"]]) },
         { name: "navigation", selector: options([["text", "Text", "Text"], ["icons_text", "Icons and text", "Symbole und Text"], ["icons", "Icons only", "Nur Symbole"]]) },
       ] },
       { name: "", type: "expandable", title: l ? "Wetterseite: Felder" : "Weather page: fields", icon: "mdi:view-grid-outline", flatten: true,
@@ -973,6 +990,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // The HA header may be hidden only after the card is shown: measure again
     this._fitTimers = [0, 300, 1500, 4000].map((ms) => setTimeout(this._onResize, ms));
     if (this._config) this._restartIdle();
+    this._themes = null; // the colours can be read from now on
     this._clockTimer = setInterval(() => this._tick(), 5000);
     this._histTimer = setInterval(() => { if (this._needsHistory()) this._fetchHistory(); }, 5 * 60000);
   }
@@ -997,9 +1015,13 @@ class FireHd8WeatherCard extends HTMLElement {
     const w = this.clientWidth;
     const h = this._preview ? Math.round(w * 0.625) : Number(this._config.height) || Math.max(240, window.innerHeight - top);
     if (!w) return;
-    const size = Math.min(w / 96, h / 60);
-    if (h === this._h && size === this._size) return;
-    this._h = h; this._size = size;
+    // With the frame of a Home Assistant card: space around it in a panel view, other views have their own
+    const ha = root.classList.contains("ha"), gap = ha && getComputedStyle(this).getPropertyValue("--restore-card-border-width").trim() ? 8 : 0;
+    const edge = 2 * gap + (ha ? root.offsetWidth - root.clientWidth : 0);
+    const size = Math.min((w - edge) / 96, (h - edge) / 60);
+    if (h === this._h && size === this._size && gap === this._gap) return;
+    this._h = h; this._size = size; this._gap = gap;
+    this.style.padding = gap ? `${gap}px` : "";
     this.style.height = `${h}px`;
     root.style.fontSize = `${size}px`;
     this._drawCharts();
@@ -1304,6 +1326,7 @@ class FireHd8WeatherCard extends HTMLElement {
         if (this._extras[this._page] === x) this._showExtra(x);
       }, { once: true });
       x.holder.replaceChildren(el);
+      if (this._config.theme === "ha") removeFrame(el);
       el.hass = this._hass;
       x.el = el;
     } catch (e) {
@@ -1373,6 +1396,7 @@ class FireHd8WeatherCard extends HTMLElement {
         new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
         update();
       }
+      if (c.theme === "ha") removeFrame(el);
       return el;
     };
     const icon = add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
@@ -1619,8 +1643,16 @@ class FireHd8WeatherCard extends HTMLElement {
   /** A choice by hand counts until the next sunrise or sunset with theme "auto", else until the option is changed. */
   get _themeKey() { return this._config.theme === "auto" ? `auto ${this._sunState}` : this._config.theme; }
 
+  /** Is the theme of Home Assistant a light one? Told by its text colour: "darkMode" is false for dark themes without modes. */
+  _readTheme() {
+    const rgb = (getComputedStyle(this).getPropertyValue("color").match(/^rgba?\((\d+), (\d+), (\d+)/) || []).slice(1).map(Number);
+    const themes = (this._hass && this._hass.themes) || {};
+    this._themeLight = rgb.length ? rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 128 : themes.darkMode === false;
+  }
+
   get _light() {
     const c = this._config;
+    if (c.theme === "ha") return !!this._themeLight && !this._dimmed;
     if (!["light", "auto"].includes(c.theme)) return false;
     let saved = this._byHand;
     try { saved = JSON.parse(localStorage.getItem("firehd8-weather-card:theme")) || saved; } catch (e) { /* no storage: only until the page is loaded again */ }
@@ -1647,12 +1679,25 @@ class FireHd8WeatherCard extends HTMLElement {
       if (this._byHand && this._byHand.key !== this._themeKey) this._byHand = null;
       this._themeWas = this._themeKey;
     }
-    const c = this._config, light = this._light, button = this._$("#theme"), root = this._$(".root");
+    const c = this._config, button = this._$("#theme"), root = this._$(".root");
+    this.style.color = c.theme === "ha" ? "var(--primary-text-color)" : "";
+    const themes = (this._hass && this._hass.themes) || true;
+    if (c.theme === "ha" && this.isConnected && this._themes !== themes) {
+      this._themes = themes;
+      this._readTheme();
+      // Home Assistant may announce a theme just before it sets the colours
+      clearTimeout(this._themeTimer);
+      this._themeTimer = setTimeout(() => { this._readTheme(); this._updateTheme(); this._fit(); }, 200);
+    }
+    const light = this._light, ha = c.theme === "ha" && !(this._dimmed && this._themeLight); // the night mode dims a dark design
+    // The dashboard with the background of the theme is seen around the card
+    this.style.background = ha ? "transparent" : light ? "#f3f5f7" : "";
+    this.style.overflow = ha ? "visible" : ""; // for the shadow of the card
+    if (root.classList.contains("ha") !== ha) { root.classList.toggle("ha", ha); this._fit(); }
     button.toggleAttribute("hidden", c.theme_button === false || !["light", "auto"].includes(c.theme));
     if (this._drawnTheme === light && root.classList.contains("light") === light && button.dataset.shown) return;
     this._drawnTheme = light;
     root.classList.toggle("light", light);
-    this.style.background = light ? "#f3f5f7" : "";
     // The button shows what it switches to
     button.dataset.shown = "1";
     button.setAttribute("aria-label", TEXT[this._lang][light ? "to_dark" : "to_light"]);

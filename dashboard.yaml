@@ -16,7 +16,7 @@ views:
       - type: custom:firehd8-weather-card
         language: auto                          # auto, de or en
         navigation: text                        # text, icons_text (icon above the name) or icons (icons only)
-        theme: auto                             # dark, light or auto (light while the sun is up)
+        theme: auto                             # dark, light, auto (light while the sun is up) or ha (as Home Assistant)
         theme_button: true                      # sun or moon beside the clock to switch by hand
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
         weather_icons: /local/weather_icons/    # image folder of the pressure-forecast-card

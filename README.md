@@ -103,7 +103,7 @@ The editor has four tabs. The version number of the card that is loaded is shown
 
 | Section | Settings |
 |---|---|
-| (top) | Language, time until the card returns to the main page, dark or light design, navigation with text or icons |
+| (top) | Language, time until the card returns to the main page, design (dark, light, automatic or as Home Assistant), navigation with text or icons |
 | Weather page: fields | Values on the Weather page and their order |
 | Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
 | Animated background | Main switch, one switch for each weather condition, and an effect to try out |
@@ -208,7 +208,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `weather_icons` | `/local/weather_icons/` | Folder with the weather images |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
-| `theme` | `dark` | `dark`, `light` or `auto` (light while the sun is up), see [Light design](#light-design) |
+| `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
 | `theme_button` | `true` | Button beside the clock to switch light and dark by hand; only with `theme: light` or `auto` |
 | `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
 | `fields` | 12 fields | Which values the Weather page shows, and in what order, see [Your own fields](#your-own-fields) |
@@ -277,7 +277,7 @@ icon with `icon`; a page without one keeps its name.
 ![Weather page in the light design](images/light.jpg)
 
 ```yaml
-theme: auto        # dark, light or auto
+theme: auto        # dark, light, auto or ha
 ```
 
 - `auto` is light while the sun is up and dark after sunset. It uses the `sun.sun` entity of Home Assistant.
@@ -287,6 +287,22 @@ theme: auto        # dark, light or auto
 - While `night_mode` dims the display the card is dark, also with `theme: light`; the button still switches to light.
 - The animated background has its own colours in the light design. The stars are only shown in the dark one.
 - [Extra pages](#extra-pages) get the light colours too, if their cards use the colours of the Home Assistant theme.
+
+### Colours of the Home Assistant theme
+
+![Weather page with the colours of a Home Assistant theme](images/theme.jpg)
+
+With `theme: ha` the card takes its colours from the theme that is selected in Home Assistant, and changes with it:
+
+- It looks like a regular Home Assistant card: with the border, rounded corners and card background of the theme. In a panel view
+  the dashboard background is seen around it. Integrated cards have no border of their own.
+  The other designs fill the whole display.
+- Text, labels and lines come from the theme too. Its primary color marks the open page, the selected range and the wind direction.
+- Blue and orange stay the same with every theme, because they stand for cold and warm.
+- To switch between light and dark, use a theme with both modes in Home Assistant. The button beside the clock is not shown.
+- Each user and device can have another theme: select it in your user profile. The action `frontend.set_theme`
+  changes the default theme, for example in an automation at sunset; it applies to users who have not selected one themselves.
+- While `night_mode` dims the display and the theme is a light one, the card uses its own dark design.
 
 ### Number, date and time format
 

@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.21.2 (2026-12-23)
+
+### Added
+- Design "Home Assistant theme" (`theme: ha`): the card takes its colours from the theme selected in Home Assistant and changes with it.
+  It has the border and background of a regular Home Assistant card.
+
+### Fixed
+- Cards in a stack on an extra page no longer have a border in a panel view.
+
 ## 1.20.0 (2026-12-23)
 
 ### Added

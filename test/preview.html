@@ -217,6 +217,21 @@
   } };
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
   card.setConfig({ ...own, weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
+  // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme
+  const HA_THEMES = { // background, text, secondary text, divider, primary, text on primary, disabled, card, background of the dashboard
+    dark: ["#111111", "#e1e1e1", "#9b9b9b", "rgba(225, 225, 225, .12)", "#009ac7", "#fff", "#6f6f6f", "#1c1c1c", "#111111"], light: ["#fafafa", "#141414", "#5e5e5e", "rgba(0, 0, 0, .12)", "#009ac7", "#fff", "#bdbdbd", "#ffffff", "#fafafa"],
+    ocean: ["#0f2436", "#e6f1f8", "#8fb0c6", "#24425a", "#2ec4b6", "#04201d", "#50708a", "rgba(22, 51, 74, .75)", "linear-gradient(150deg, #0b1b29, #1d5a6e)"], sand: ["#f4ecdf", "#3b2f22", "#7b6a55", "#dccfb9", "#b5562b", "#fff", "#b9aa94", "#fffaf1", "#eadfcb"] };
+  window.setHaTheme = (name) => HA_THEMES[name].forEach((color, i) => document.documentElement.style.setProperty("--" +
+    ["primary-background-color", "primary-text-color", "secondary-text-color", "divider-color", "primary-color", "text-primary-color", "disabled-text-color", "card-background-color", "lovelace-background"][i], color));
+  if (q.get("theme") === "ha") {
+    setHaTheme(q.get("hatheme") || "dark");
+    document.body.style.cssText = "background: var(--lovelace-background); min-height: 100vh";
+    // Like a panel view of Home Assistant; ?grid : like another view
+    if (q.has("grid")) document.body.style.padding = "8px";
+    else for (const [name, own, restore] of [["border-radius", "0", "12px"], ["border-width", "0", "1px"], ["box-shadow", "none", "none"]]) {
+      document.body.style.setProperty(`--restore-card-${name}`, restore); card.style.setProperty(`--ha-card-${name}`, own);
+    }
+  }
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
