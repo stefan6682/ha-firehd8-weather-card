@@ -35,9 +35,8 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
 
 ## Requirements
 
-- [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card) with its weather images, for the
-  weather image and the forecast. Without it, the rest of the card still works.
-- Home Assistant 2024.10 or newer.
+- Home Assistant 2024.10 or newer. No other card is needed.
+- Optional: photo-like [weather images](#weather-images). Without them the card shows the weather icons of Home Assistant.
 - Optional: **kiosk-mode** from HACS, to hide the Home Assistant header and sidebar.
 
 ## Installation
@@ -46,27 +45,21 @@ The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to oth
 
 [![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stefan6682&repository=ha-firehd8-weather-card&category=plugin)
 
-You need [HACS](https://hacs.xyz/docs/use/) in your Home Assistant. Both cards are custom repositories,
-so you won't find them in the HACS search until you add them.
+You need [HACS](https://hacs.xyz/docs/use/) in your Home Assistant. The card is a custom repository,
+so you won't find it in the HACS search until you add it.
 
-**1. Add the two repositories**
+**1. Add the repository**
 
-Open **HACS → ⋮ (top right) → Custom repositories** and add each of these with type **Dashboard**:
+Open **HACS → ⋮ (top right) → Custom repositories** and add
+`https://github.com/stefan6682/ha-firehd8-weather-card` with type **Dashboard**.
 
-| Card | Repository |
-|---|---|
-| Fire HD 8 Weather Card | `https://github.com/stefan6682/ha-firehd8-weather-card` |
-| Pressure Forecast Card | `https://github.com/stefan6682/ha-pressure-forecast-card` |
+**2. Download the card**
 
-**2. Download the cards**
+Search HACS for **Fire HD 8 Weather Card**, open it and select **Download**. HACS adds the dashboard resource for you.
 
-Search HACS for **Fire HD 8 Weather Card**, open it and select **Download**. Do the same for
-**Pressure Forecast Card**. HACS adds the dashboard resources for you.
+**3. Optional: weather images**
 
-**3. Copy the weather images**
-
-HACS doesn't install the images. Copy them to `/config/www/weather_icons/` as described in the
-[Pressure Forecast Card README](https://github.com/stefan6682/ha-pressure-forecast-card#weather-images).
+HACS doesn't install the images. Copy them to `/config/www/weather_icons/`, see [Weather images](#weather-images).
 
 **4. Optional: kiosk mode**
 
@@ -205,7 +198,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 |---|---|---|
 | `language` | `auto` | `auto` (follows Home Assistant), `de` or `en` |
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
-| `weather_icons` | `/local/weather_icons/` | Folder with the weather images |
+| `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = icons of Home Assistant |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
@@ -219,7 +212,51 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen, a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
-| `forecast` | – | Extra options passed on to the Pressure Forecast Card, e.g. `fog_humidity` or `trend_hours`. The form only offers `fog_humidity` |
+| `forecast` | – | Settings of the forecast from the air pressure, see [Forecast from the air pressure](#forecast-from-the-air-pressure) |
+
+### Forecast from the air pressure
+
+The weather image on the Weather page and the forecast text on the History page come from your own pressure sensor
+(`pressure`), without any online service. The card uses the Zambretti forecaster of 1915: air pressure at sea level, its trend over
+3 hours and the season give one of 26 forecasts for about the next 12 hours. After the first start it needs at least
+one hour of pressure history in Home Assistant.
+
+- Set `altitude` if your sensor reports the pressure at your location and not at sea level.
+- With the outdoor temperature, rain becomes sleet at 2 °C or below and snow at 0 °C or below.
+- With the outdoor humidity, dry weather becomes fog from `fog_humidity` on.
+
+These settings go under `forecast`. The visual editor only offers `fog_humidity`:
+
+| Option | Default | Description |
+|---|---|---|
+| `fog_humidity` | `95` | Humidity in % from which fog is shown |
+| `trend_hours` | `3` | Period for the trend |
+| `trend_threshold` | `1.6` | Change in hPa over this period from which the pressure counts as rising or falling |
+| `history_hours` | `24` | Period of the pressure curve |
+| `show_graph` | `true` | Show the pressure curve |
+| `season_adjust` | `true` | Take summer and winter into account |
+| `hemisphere` | `north` | `north` or `south` |
+| `image_version` | `1` | Raise it after replacing image files, so that browsers load the new ones |
+
+```yaml
+forecast:
+  fog_humidity: 97
+  hemisphere: south
+```
+
+### Weather images
+
+The images in the screenshots are the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
+by VClouds. They have their own terms of use, so they are not part of this repository:
+
+1. Download them there and check the terms.
+2. Rename the files. The download numbers them:
+   `7`→`sleet`, `9`→`rain`, `17`→`thunderstorm`, `18`→`snow`, `20`→`fog`, `22`→`haze`, `23`→`windy`, `26`→`cloudy`, `27`→`cloudy-night`,
+   `29`→`partly-cloudy-night`, `30`→`partly-cloudy`, `31`→`clear-night`, `32`→`sunny`, `33`→`fair-night`, `34`→`fair`,
+   `37`→`thunderstorm-day`, `43`→`snowstorm`, `47`→`thunderstorm-night` (all `.png`).
+3. Copy them to `/config/www/weather_icons/`, or to another folder that you enter under `weather_icons`.
+
+Other images work too if the files have these names. If a file is missing, the card shows an icon of Home Assistant in its place.
 
 ### Forecast page
 
@@ -239,7 +276,7 @@ entities:
 - The next 24 hours with the temperature as a line and the rain as bars. If the entity gives no amount of rain, the bars show the chance of rain.
 - It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
-- The images are those of the [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card), from `weather_icons`.
+- The images are the same [weather images](#weather-images) as on the other pages.
 - The forecast text and image on the other pages still come from your own air pressure.
 
 ### Narrow card
@@ -323,8 +360,7 @@ With `theme: ha` the card takes its colours from the theme that is selected in H
 
 Numbers, dates and times follow the formats in your Home Assistant user profile (**Profile → Number format, Date format,
 Time format**), for example `1.234,5` or `1,234.5`, `23.12.2026` or `2026/12/23`, 24 hours or AM/PM. The setting
-belongs to the user, so check it for the user that is logged in on the tablet. The pressure in the forecast panel on the
-History page follows it with version 1.7.1 or newer of the Pressure Forecast Card.
+belongs to the user, so check it for the user that is logged in on the tablet.
 
 ### Graphics
 
@@ -360,7 +396,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 - `daylight` and `night_mode` (without own times) use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
-- `moon_phase` works with the four clear and cloudy night images of the Pressure Forecast Card. In the thunderstorm image the
+- `moon_phase` works with the four clear and cloudy night images of the [VClouds set](#weather-images). In the thunderstorm image the
   moon is almost hidden and stays full. Other image sets are not changed.
 - Night mode darkens the picture, not the backlight of the tablet.
 
@@ -511,10 +547,9 @@ has the matching names.
 | Problem | What to check |
 |---|---|
 | "Custom element doesn't exist" | Is the resource added as a **JavaScript module**? Reload the browser |
-| "pressure-forecast-card not loaded" | Install the [Pressure Forecast Card](https://github.com/stefan6682/ha-pressure-forecast-card). If you installed it manually, add its resource too |
 | "Entity not found" in place of the weather image | Select the right pressure sensor |
-| Weather image is missing or broken | Image folder; it must contain `sunny.png`, `rain.png` and so on |
-| Weather image is dimmed | The forecast card is still collecting pressure history (at least 1.5 h) |
+| Simple icons instead of the weather images | Image folder; it must contain `sunny.png`, `rain.png` and so on, see [Weather images](#weather-images) |
+| Weather image is dimmed | The card is still collecting pressure history (at least 1 h) |
 | "No forecast from weather.…" | The weather entity is not available or has no forecast. Choose another one |
 | Fog is shown too often | Raise the fog humidity (default 95 %) |
 | Card is only as wide as a column | Set the view type to **Panel (single card)** |
@@ -522,12 +557,11 @@ has the matching names.
 
 ## Testing without Home Assistant
 
-`test/preview.html` shows the card with sample data. Serve the folder that contains both
-`ha-firehd8-weather-card` and `ha-pressure-forecast-card` over HTTP, with the weather images at
-`/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
+`test/preview.html` shows the card with sample data. Serve the folder that contains
+`ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?noimages` (icons instead of weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

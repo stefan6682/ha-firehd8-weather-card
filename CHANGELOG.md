@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.24.0 (2026-12-23)
+
+### Added
+- The card works on its own: the forecast from the air pressure is now built in. The Pressure Forecast Card is no longer needed,
+  and your settings stay the same. You can uninstall it unless you use it elsewhere, for example on another dashboard or an extra page.
+- Icons of Home Assistant in place of weather images that are missing.
+
 ## 1.23.0 (2026-12-23)
 
 ### Added

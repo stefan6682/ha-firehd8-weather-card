@@ -4,10 +4,10 @@
  * Full-screen kiosk display with the pages weather, forecast (with a weather entity), air, history and station
  * and optional extra pages with any other Home Assistant card.
  * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
- * Embeds custom:pressure-forecast-card for the weather image. No other dependencies.
+ * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.23.0";
+const FHD8_VERSION = "1.24.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -44,7 +44,7 @@ const TEXT = {
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
-    nocard: "pressure-forecast-card nicht geladen", nopressure: "Kein Luftdrucksensor ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
+    nopressure: "Kein Luftdrucksensor ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
@@ -59,7 +59,7 @@ const TEXT = {
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
-    nocard: "pressure-forecast-card not loaded", nopressure: "No pressure sensor selected", to_dark: "Dark design", to_light: "Light design",
+    nopressure: "No pressure sensor selected", to_dark: "Dark design", to_light: "Light design",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
@@ -363,6 +363,8 @@ const TEMPLATE = `
 </div>`;
 
 // 1em of .root = 1/60 of the design height (10 px on a Fire HD 8)
+const PICTURE_STYLE = `
+  img.missing, image.missing, img:not(.missing) + ha-icon, image:not(.missing) + foreignObject { display: none !important; }`;
 const FHD8_STYLE = `<style>
   :host { display: block; box-sizing: border-box; background: #000; overflow: hidden; }
   * { box-sizing: border-box; }
@@ -536,12 +538,14 @@ const FHD8_STYLE = `<style>
   .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .plot .msg { font-size: 1.8em; color: var(--label); padding-top: 2em; text-align: center; }
   .plot text { fill: var(--label); }
-  .chart.forecast > pressure-forecast-card { font-size: 1.7em; flex: 1; min-height: 0; }
+  .chart.forecast > firehd8-pressure-forecast { font-size: 1.7em; flex: 1; min-height: 0; }
 
   .days { flex: 1.15; min-height: 0; display: flex; align-items: center; }
   .day { flex: 1; min-width: 0; text-align: center; white-space: nowrap; } .day + .day { border-left: 1px solid var(--line); }
   .day .name { font-size: 2.2em; } .day .date { font-size: 1.5em; color: var(--label); margin-top: .3em; }
   .day img { display: block; height: 8.4em; width: 100%; object-fit: contain; margin: .5em 0; filter: var(--edge, none); }
+  .day ha-icon, .hplot ha-icon { display: flex; align-items: center; justify-content: center; height: 8.4em; margin: .5em 0; --mdc-icon-size: 6.6em; }
+  .hplot ha-icon { height: 100%; margin: 0; --mdc-icon-size: 4.2em; }
   .day .hi { font-size: 3.2em; } .day .lo { font-size: 2.2em; color: var(--low); margin-left: .25em; }
   .day .wet { font-size: 1.5em; color: var(--label); margin-top: .7em; height: 1.2em; }
   .day svg { height: 1.1em; width: 1.1em; fill: ${BLUE}; vertical-align: -.15em; margin-right: .25em; }
@@ -597,7 +601,8 @@ const FHD8_STYLE = `<style>
   .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
   .narrow .day .name { align-self: end; } .narrow .day .date { grid-area: 2 / 1; }
   .narrow .day img { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; }
-  .narrow .day > :nth-child(4) { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: right; } .narrow .day .lo { display: inline-block; min-width: 2.6em; }
+  .narrow .day ha-icon { grid-area: 1 / 2 / 3 / 3; height: 5.4em; margin: 0; align-self: center; --mdc-icon-size: 4.6em; }
+  .narrow .day .temps { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: right; } .narrow .day .lo { display: inline-block; min-width: 2.6em; }
   .narrow .day .wet { grid-area: 1 / 3 / 3 / 4; align-self: center; margin: 0; }
   .narrow .day .bar { grid-area: 1 / 3 / 3 / 4; position: static; align-self: center; height: 3em; min-height: 0; width: calc(var(--rain) * 100%); min-width: .3em; border-radius: 0 .4em .4em 0; }
   .narrow .day .wet { padding-left: .5em; color: var(--unit); }
@@ -606,6 +611,7 @@ const FHD8_STYLE = `<style>
   .narrow nav { grid-area: 1 / 1 / 2 / 3; } .narrow nav button { flex: 1 1 auto; min-width: 0; padding: 0 .3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .narrow nav.many button { font-size: 1.6em; }
   .narrow .status, .narrow .clockbox { grid-row: 2; } .narrow .updated, .narrow .clock, .narrow .warning { font-size: 1.4em; } .narrow .warning { margin: 0; } .narrow .warning:not([hidden]) + .updated { display: none; }
   .narrow .theme { height: 3.6em; width: 3.6em; padding: .7em; }
+${PICTURE_STYLE}
 </style>`;
 
 const NARROW = 600; // px: a card less wide than this gets the narrow layout
@@ -616,43 +622,357 @@ const spanCells = (cells) => cells.forEach((el, i) => {
   el.classList.toggle("first", i < (n === 4 || n === 2 ? 2 : 3));
 });
 
-// Added to the embedded pressure-forecast-card (history page): its sizes are fixed
-// pixels, here everything scales with the display and the graph takes the free height
-const FORECAST_STYLE = `
-  ha-card { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 0; line-height: 1.2; }
-  ha-card > :first-child:not(.card-header) { margin-top: 0; }
-  .main { flex: none; gap: .8em; padding: 0; }
-  .weather-img { width: 8.2em; height: 5.6em; margin: 0; filter: var(--edge, none); }
-  .forecast { font-size: 1.45em; line-height: 1.2; }
-  .sub { font-size: .9em; margin-top: .35em; }
-  .stats { flex: none; margin-top: .3em; gap: 0 .8em; }
-  .pressure .value { font-size: 1.9em; }
-  .trend { font-size: 1em; }
-  .trend ha-icon { --mdc-icon-size: 1.3em; }
-  .graph { flex: 1; min-height: 0; margin-top: .4em; display: flex; flex-direction: column; }
-  .graph svg { flex: 1; min-height: 0; height: 0; }
-  .axis { flex: none; font-size: .82em; margin-top: .3em; padding-bottom: .2em; }
-`;
-
-// Theme of the embedded cards: black, like the rest of the display
+// Theme of the cards on extra pages: black, like the rest of the display
 const EMBED_THEME = "--ha-card-background:var(--embed,var(--bg));--card-background-color:var(--bg);--ha-card-border-width:0;--ha-card-box-shadow:none;--ha-card-backdrop-filter:none;" +
   "--restore-card-border-width:0;--restore-card-border-radius:0;--restore-card-box-shadow:none;" + // stacks give these to their cards
   "--primary-text-color:var(--fg);--secondary-text-color:var(--label);--ha-card-header-color:var(--label);";
 /** Theme "ha": the frame is around the whole card, so the cards in it have none, not even one set by their own or the theme's styles. */
-// A theme can also draw on the card in other ways than with its variables. The parts of this card therefore get no box at all: "contents"
 const NO_FRAME = `ha-card, ha-card::before, ha-card::after { border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }`;
-const NO_BOX = `ha-card { display: contents !important; } ha-card::before, ha-card::after { display: none !important; }
-  :host { display: flex !important; box-sizing: border-box; box-shadow: none !important; border: 0 !important; }`;
-const NO_BOX_ICON = `${NO_BOX} :host { align-items: center; justify-content: center; padding: 8px; overflow: hidden; }`;
-const NO_BOX_FORECAST = `${NO_BOX} :host { flex-direction: column; overflow: hidden; line-height: 1.2; }`;
-function removeFrame(el, style = NO_FRAME) {
+function removeFrame(el) {
   if (!el.shadowRoot) return;
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(style);
+  sheet.replaceSync(NO_FRAME);
   el.shadowRoot.adoptedStyleSheets = [...el.shadowRoot.adoptedStyleSheets, sheet];
 }
 const EXTRA_WIDTH = 928; // px an extra card is laid out with before it is scaled to the page
+
+/* ---------- weather images ---------- */
+
+/** Symbols of Home Assistant in place of images that are missing in the folder: [name after "mdi:weather-", colour]. */
+const PICTURE_ICONS = {
+  sunny: ["sunny", "--sun"], "clear-night": ["night", "--label"], fair: ["partly-cloudy", "--sun"], "fair-night": ["night-partly-cloudy", "--label"],
+  "partly-cloudy": ["partly-cloudy", "--sun"], "partly-cloudy-night": ["night-partly-cloudy", "--label"], cloudy: ["cloudy", "--label"], "cloudy-night": ["cloudy", "--label"],
+  rain: ["pouring", "--blue"], sleet: ["snowy-rainy", "--blue"], snow: ["snowy", "--blue"], snowstorm: ["snowy-heavy", "--blue"],
+  thunderstorm: ["lightning-rainy", "--sun"], "thunderstorm-day": ["lightning-rainy", "--sun"], "thunderstorm-night": ["lightning-rainy", "--sun"],
+  fog: ["fog", "--label"], haze: ["hazy", "--label"], windy: ["windy", "--label"],
+};
+const missingPictures = new Set(); // so that a missing image does not flicker with each update
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const pictureUrl = (folder, name) => (folder ? `${String(folder).replace(/\/?$/, "/")}${name}.png` : "");
+const pictureIcon = (name, cls = "") => {
+  const [icon, color] = PICTURE_ICONS[name] || PICTURE_ICONS.cloudy;
+  return `<ha-icon class="${cls}" icon="mdi:weather-${icon}" style="color:var(${color})"></ha-icon>`;
+};
+/** Class and address of an image; the symbol has to follow right after it. */
+const pictureAttributes = (name, src, cls = "", attribute = "src") =>
+  `data-picture="${name}" class="${cls}${!src || missingPictures.has(src) ? " missing" : ""}"${src ? ` ${attribute}="${esc(src)}"` : ""}`;
+/** Show the symbol if an image in here can't be loaded, and the image again as soon as it is there. */
+function watchPictures(root) {
+  const seen = (e) => {
+    const img = e.target;
+    if (!img.dataset || !img.dataset.picture) return;
+    const src = img.getAttribute("src") || img.getAttribute("href"), missing = e.type === "error";
+    missingPictures[missing ? "add" : "delete"](src);
+    img.classList.toggle("missing", missing);
+  };
+  root.addEventListener("error", seen, true);
+  root.addEventListener("load", seen, true);
+}
+
+/* ---------- forecast from the air pressure ---------- */
+
+/*
+ * Zambretti forecaster (Negretti & Zambra, 1915): sea-level pressure + 3 h trend + season -> one of 26 forecasts (A..Z),
+ * valid for roughly the next 12 hours. The pressure history comes from the recorder of Home Assistant.
+ */
+const ZAMBRETTI_TEXT = {
+  en: {
+    A: "Settled fine", B: "Fine weather", C: "Becoming fine",
+    D: "Fine, becoming less settled", E: "Fine, possible showers",
+    F: "Fairly fine, improving", G: "Fairly fine, possible showers early",
+    H: "Fairly fine, showery later", I: "Showery early, improving",
+    J: "Changeable, mending", K: "Fairly fine, showers likely",
+    L: "Rather unsettled, clearing later", M: "Unsettled, probably improving",
+    N: "Showery, bright intervals", O: "Showery, becoming less settled",
+    P: "Changeable, some rain", Q: "Unsettled, short fine intervals",
+    R: "Unsettled, rain later", S: "Unsettled, some rain",
+    T: "Mostly very unsettled", U: "Occasional rain, worsening",
+    V: "Rain at times, very unsettled", W: "Rain at frequent intervals",
+    X: "Rain, very unsettled", Y: "Stormy, may improve", Z: "Stormy, much rain",
+    rising_fast: "Rising rapidly", rising: "Rising", steady: "Steady", falling: "Falling", falling_fast: "Falling rapidly",
+    collecting: "Collecting pressure history…", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
+    next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now",
+  },
+  de: {
+    A: "Beständig schön", B: "Schönes Wetter", C: "Wird schön",
+    D: "Schön, wird unbeständiger", E: "Schön, vereinzelt Schauer",
+    F: "Ziemlich schön, Besserung", G: "Ziemlich schön, anfangs Schauer möglich",
+    H: "Ziemlich schön, später Schauer", I: "Anfangs Schauer, Besserung",
+    J: "Wechselhaft, Besserung", K: "Ziemlich schön, Schauer wahrscheinlich",
+    L: "Eher unbeständig, später aufklarend", M: "Unbeständig, wahrscheinlich Besserung",
+    N: "Schauer, mit Aufheiterungen", O: "Schauer, wird unbeständiger",
+    P: "Wechselhaft, etwas Regen", Q: "Unbeständig, kurze schöne Abschnitte",
+    R: "Unbeständig, später Regen", S: "Unbeständig, etwas Regen",
+    T: "Überwiegend sehr unbeständig", U: "Zeitweise Regen, Verschlechterung",
+    V: "Zeitweise Regen, sehr unbeständig", W: "Häufig Regen",
+    X: "Regen, sehr unbeständig", Y: "Stürmisch, evtl. Besserung", Z: "Stürmisch, viel Regen",
+    rising_fast: "Stark steigend", rising: "Steigend", steady: "Gleichbleibend", falling: "Fallend", falling_fast: "Stark fallend",
+    collecting: "Sammle Luftdruckverlauf…", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
+    next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt",
+  },
+};
+// Forecast letters from high to low pressure
+const ZAMBRETTI = { falling: "ABDHORUXZ", steady: "ABEKNPSWXZ", rising: "ABCFGIJLMQTYZ" };
+const MOODS = { // letters -> colour
+  ABC: "--pfc-fine, #f4b400", DEFGHI: "--pfc-fair, #8ab4f8", JKLMNO: "--pfc-change, #9aa0a6", PQRSTUVWX: "--pfc-rain, #4285f4", YZ: "--pfc-storm, #a142f4",
+};
+// Letters -> image by day and by night
+const LETTER_IMAGES = {
+  AB: ["sunny", "clear-night"], C: ["fair", "fair-night"], DEFGH: ["partly-cloudy", "partly-cloudy-night"], JLMQ: ["cloudy", "cloudy-night"],
+  IKNOPRSTUVWX: ["rain", "rain"], Y: ["thunderstorm-day", "thunderstorm-night"], Z: ["thunderstorm", "thunderstorm"],
+};
+const byLetter = (table, letter) => table[Object.keys(table).find((key) => key.includes(letter))];
+
+/** p: sea-level pressure in hPa; trend: "rising", "steady" or "falling"; month: 1 to 12. */
+function zambretti(p, trend, month, south, seasonAdjust) {
+  const summer = south ? month <= 3 || month >= 10 : month >= 4 && month <= 9, letters = ZAMBRETTI[trend];
+  let i;
+  if (trend === "falling") i = Math.round(127 - 0.12 * p) - 1 - (seasonAdjust && summer ? 1 : 0); // falling in summer: less bad
+  else if (trend === "rising") i = Math.round(185 - 0.16 * p) - 20 + (seasonAdjust && !summer ? 1 : 0); // rising in winter: less good
+  else i = Math.round(144 - 0.13 * p) - 10;
+  return letters[Math.min(letters.length - 1, Math.max(0, i))];
+}
+
+const HPA = { pa: 0.01, kpa: 10, inhg: 33.8639, mmhg: 1.33322, psi: 68.9476 };
+/** Reading of the sensor -> hPa at sea level (barometric formula at 15 °C). */
+function seaLevel(raw, unit, altitude) {
+  const v = parseFloat(raw);
+  if (!isFinite(v)) return null;
+  const p = v * (HPA[(unit || "").toLowerCase()] || 1);
+  return altitude ? p * Math.pow(1 - (0.0065 * altitude) / (15 + 0.0065 * altitude + 273.15), -5.257) : p;
+}
+
+/** Least-squares slope of [{ t: ms, v }] per hour. */
+function slopePerHour(points) {
+  const n = points.length;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (const p of points) {
+    const x = (p.t - points[0].t) / HOUR;
+    sx += x; sy += p.v; sxx += x * x; sxy += x * p.v;
+  }
+  const den = n * sxx - sx * sx;
+  return den ? (n * sxy - sx * sy) / den : null;
+}
+
+/** View "icon": only the weather image (Weather page); "text": forecast, pressure and curve (History page). */
+class FireHd8PressureForecast extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    watchPictures(this.shadowRoot);
+  }
+
+  /** card: the weather card, for its language and number format. */
+  setup(card, config) {
+    this._card = card;
+    this._config = { altitude: 0, hemisphere: "north", trend_hours: 3, trend_threshold: 1.6, history_hours: 24, show_graph: true, season_adjust: true, fog_humidity: 95, image_version: 1, ...config };
+    this._history = null;
+    if (this._config.view === "text") {
+      this.addEventListener("click", () => {
+        const e = new Event("hass-more-info", { bubbles: true, composed: true });
+        e.detail = { entityId: this._config.entity };
+        this.dispatchEvent(e);
+      });
+    }
+  }
+
+  set hass(hass) { this._hass = hass; this._update(false); }
+
+  connectedCallback() {
+    // Also without new values the trend has to go on
+    this._timer = setInterval(() => this._fetchHistory(), 5 * 60000);
+    this._update(true);
+  }
+
+  disconnectedCallback() { clearInterval(this._timer); }
+
+  /** Image in use, e.g. "partly-cloudy-night"; "" without one. */
+  get picture() {
+    const img = this.shadowRoot.querySelector("[data-picture]");
+    if (!img) return "";
+    return (/([^/]+)\.png/.exec(img.getAttribute("src") || "") || [])[1] || img.dataset.picture;
+  }
+
+  /* ----- data ----- */
+
+  _hours(key, standard) { return Number(this._config[key]) || standard; }
+  _reading(state, unit) { return seaLevel(state, unit, Number(this._config.altitude) || 0); }
+  get _window() { return Math.max(this._hours("history_hours", 24), this._hours("trend_hours", 3)) * HOUR; }
+
+  async _fetchHistory() {
+    if (!this._hass || !this._config || this._fetching) return;
+    this._fetching = true;
+    const id = this._config.entity, end = Date.now();
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(end - this._window).toISOString(), end_time: new Date(end).toISOString(),
+        entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      const unit = this._hass.states[id] && this._hass.states[id].attributes.unit_of_measurement;
+      this._history = ((res && res[id]) || [])
+        .map((r) => ({ t: r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed), v: this._reading(r.s != null ? r.s : r.state, unit) }))
+        .filter((p) => p.v != null && isFinite(p.t)).sort((a, b) => a.t - b.t);
+    } catch (e) {
+      console.warn("firehd8-weather-card: pressure history", e);
+      this._history = this._history || [];
+    } finally {
+      this._fetching = false;
+    }
+    this._update(true);
+  }
+
+  /** Add the present value to the history, so that the trend follows at once. */
+  _addLive(state) {
+    const v = this._reading(state.state, state.attributes.unit_of_measurement), t = Date.parse(state.last_updated), log = this._history;
+    if (v == null || !isFinite(t)) return;
+    if (!log.length || t > log[log.length - 1].t) log.push({ t, v });
+    while (log.length > 2 && log[0].t < Date.now() - this._window) log.shift();
+  }
+
+  /** { trend, label, delta: hPa in the window }; null as long as there is not enough history. */
+  _trend(current) {
+    const hours = this._hours("trend_hours", 3), from = Date.now() - hours * HOUR;
+    const points = this._history.filter((p) => p.t >= from);
+    // The recorder only stores changes: take the last value before the window into it
+    const before = this._history.filter((p) => p.t < from).pop();
+    if (before) points.unshift({ t: from, v: before.v });
+    if (!points.length || points[points.length - 1].v !== current) points.push({ t: Date.now(), v: current });
+    if ((points[points.length - 1].t - points[0].t) / HOUR < Math.min(1, hours / 2)) return null;
+    const slope = slopePerHour(points);
+    if (slope == null) return null;
+    const delta = slope * hours, limit = this._hours("trend_threshold", 1.6);
+    const trend = delta >= limit ? "rising" : delta <= -limit ? "falling" : "steady";
+    return { trend, delta, label: trend !== "steady" && Math.abs(delta) >= limit * (3.6 / 1.6) ? `${trend}_fast` : trend }; // WMO: rapidly from 3.6 hPa in 3 h
+  }
+
+  _night() {
+    const sun = this._hass.states["sun.sun"], h = new Date().getHours();
+    return sun ? sun.state === "below_horizon" : h < 6 || h >= 20;
+  }
+
+  _value(key) {
+    const s = this._hass.states[this._config[key]], v = s ? parseFloat(s.state) : NaN;
+    if (!isFinite(v)) return null;
+    return key === "temperature_entity" && (s.attributes.unit_of_measurement || "").includes("F") ? (v - 32) * 5 / 9 : v;
+  }
+
+  /** Image for a letter: by day or night, snow or sleet when it is cold, fog when it is humid. */
+  _image(letter) {
+    if (!letter) return { name: "haze", fog: "" }; // dimmed, while the history is collected
+    let name = byLetter(LETTER_IMAGES, letter)[this._night() ? 1 : 0];
+    const t = this._value("temperature_entity"), humidity = this._value("humidity_entity"), storm = name.startsWith("thunderstorm");
+    if (t != null && name === "rain" && t <= 2) name = t <= 0 ? "snow" : "sleet";
+    else if (t != null && storm && t <= 0) name = "snowstorm";
+    else if (name !== "rain" && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
+      return { name: "fog", fog: ` · ${ZAMBRETTI_TEXT[this._card._lang].fog} (${this._card._fmt(humidity, 0)} %)` };
+    }
+    return { name, fog: "" };
+  }
+
+  /* ----- display ----- */
+
+  _update(force) {
+    if (!this._config || !this._hass) return;
+    const s = this._hass.states[this._config.entity];
+    if (s && !this._history) this._fetchHistory();
+    else if (s) this._addLive(s);
+    const key = s ? [s.state, s.last_updated, this._night(), this._value("temperature_entity"), this._value("humidity_entity")].join("|") : "none";
+    if (!force && key === this._key) return;
+    this._key = key;
+    this._render(s);
+  }
+
+  _render(s) {
+    const t = ZAMBRETTI_TEXT[this._card._lang], c = this._config, fmt = (v, digits) => this._card._fmt(v, digits), icon = c.view === "icon";
+    const style = `<style>${icon ? PRESSURE_ICON_STYLE : PRESSURE_STYLE}${PICTURE_STYLE}</style>`;
+    const current = s ? this._reading(s.state, s.attributes.unit_of_measurement) : null;
+    if (current == null) {
+      this.shadowRoot.innerHTML = `${style}<div class="warn">${s ? t.unavailable : `${t.unknown} ${esc(c.entity)}`}</div>`;
+      return;
+    }
+    const trend = this._history && this._trend(current);
+    const letter = trend ? zambretti(current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust) : null;
+    const { name, fog } = this._image(letter), url = pictureUrl(c.weather_icons, name), text = letter ? t[letter] : t.collecting;
+    const image = (cls) => {
+      if (!letter) cls += " nodata";
+      // Browsers keep files from /local/ for weeks: with another version they load replaced images
+      return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${pictureIcon(name, cls)}`;
+    };
+    if (icon) {
+      this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
+      this.title = trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${fog}` : text;
+      return;
+    }
+    const arrow = { rising_fast: "arrow-up-bold", rising: "arrow-top-right", steady: "arrow-right", falling: "arrow-bottom-right", falling_fast: "arrow-down-bold" };
+    this.style.setProperty("--accent", `var(${letter ? byLetter(MOODS, letter) : "--pfc-change, #9aa0a6"})`);
+    this.shadowRoot.innerHTML = `${style}
+      <div class="main">
+        ${image("weather-img")}
+        <div>
+          <div class="forecast">${text}</div>
+          <div class="sub">${letter ? `${t.next} · Zambretti ${letter}${fog}` : ""}</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="pressure"><span class="value">${fmt(current, 1)}</span><span class="unit">hPa</span>${Number(c.altitude) ? `<span class="note">${t.sealevel}</span>` : ""}</div>
+        <div class="trend"><ha-icon icon="mdi:${trend ? arrow[trend.label] : "minus"}"></ha-icon><span>${
+          trend ? `${t[trend.label]} · ${trend.delta > 0 ? "+" : ""}${fmt(trend.delta, 1)} hPa in ${this._hours("trend_hours", 3)} h` : "—"}</span></div>
+      </div>
+      ${c.show_graph ? this._graph(t, fmt) : ""}`;
+  }
+
+  _graph(t, fmt) {
+    const points = this._history || [], W = 300, H = 70, PAD = 2, hours = this._hours("history_hours", 24);
+    if (points.length < 2) return `<div class="graph"></div>`;
+    const end = Date.now(), start = end - hours * HOUR, values = points.map((p) => p.v);
+    let lo = Math.min(...values), hi = Math.max(...values);
+    if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; } // do not exaggerate noise
+    const x = (ms) => ((Math.min(end, Math.max(start, ms)) - start) / (end - start)) * W;
+    const y = (v) => PAD + (1 - (v - lo) / (hi - lo)) * (H - 2 * PAD);
+    // Steps, because the recorder stores changes
+    const first = x(points[0].t).toFixed(1), from = x(end - this._hours("trend_hours", 3) * HOUR);
+    const line = `M${first},${y(points[0].v).toFixed(1)}${points.slice(1).map((p) => `H${x(p.t).toFixed(1)}V${y(p.v).toFixed(1)}`).join("")}H${W}`;
+    return `<div class="graph">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+          <rect x="${from.toFixed(1)}" y="0" width="${(W - from).toFixed(1)}" height="${H}" class="window"/>
+          <path d="${line}V${H}H${first}Z" class="area"/><path d="${line}" class="line" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="axis"><span>-${hours} h</span><span>${fmt(lo, 0)}–${fmt(hi, 0)} hPa</span><span>${t.now}</span></div>
+      </div>`;
+  }
+}
+
+const PRESSURE_ICON_STYLE = `
+  :host { display: flex; align-items: center; justify-content: center; height: 100%; box-sizing: border-box; padding: 8px; overflow: hidden; cursor: pointer; }
+  img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  img.fit-width { flex: none; height: auto; }
+  ha-icon { --mdc-icon-size: 13em; }
+  .nodata { opacity: .35; }
+  .warn { font-size: 1.6em; line-height: 1.3; color: var(--warn); overflow-wrap: anywhere; }
+`;
+const PRESSURE_STYLE = `
+  :host { display: flex; flex-direction: column; overflow: hidden; line-height: 1.2; cursor: pointer; }
+  .main { flex: none; display: flex; align-items: center; gap: .8em; }
+  .weather-img { flex: none; width: 8.2em; height: 5.6em; object-fit: contain; filter: var(--edge, none); }
+  ha-icon.weather-img { display: flex; align-items: center; justify-content: center; --mdc-icon-size: 5em; }
+  .nodata { opacity: .35; }
+  .forecast { font-size: 1.45em; }
+  .sub { font-size: .9em; color: var(--label); margin-top: .35em; }
+  .stats { flex: none; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 .8em; margin-top: .3em; color: var(--label); }
+  .value { font-size: 1.9em; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .unit { margin-left: 3px; } .note { margin-left: 6px; font-size: .8em; }
+  .trend { display: flex; align-items: center; gap: 4px; }
+  .trend ha-icon { --mdc-icon-size: 1.3em; color: var(--accent); }
+  .graph { flex: 1; min-height: 0; margin-top: .4em; display: flex; flex-direction: column; }
+  .graph svg { flex: 1; width: 100%; height: 0; min-height: 0; display: block; }
+  .line { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .area { fill: var(--accent); opacity: .12; }
+  .window { fill: var(--label); opacity: .07; }
+  .axis { flex: none; display: flex; justify-content: space-between; font-size: .82em; color: var(--label); margin-top: .3em; padding-bottom: .2em; }
+  .warn { color: var(--warn); padding: 1em 0; overflow-wrap: anywhere; }
+`;
 
 /* ---------- visual editor ---------- */
 
@@ -1130,8 +1450,7 @@ class FireHd8WeatherCard extends HTMLElement {
       else if (go) this._show(go.dataset.goto);
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
-    // An image that is missing in the folder: no broken symbol
-    root.addEventListener("error", (e) => { if (e.target.closest(".day, .hplot")) e.target.style.visibility = "hidden"; }, true);
+    watchPictures(root);
     this._$("#theme").addEventListener("click", () => this._switchTheme());
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
     this._bindSwipe(root);
@@ -1252,12 +1571,8 @@ class FireHd8WeatherCard extends HTMLElement {
     return [...days.values()].filter((d) => !hourly || d.day === today || d.last >= 18).sort((a, b) => a.day - b.day).slice(0, FORECAST_DAYS);
   }
 
-  _conditionImage(condition, night) {
-    const names = CONDITION_IMAGES[condition];
-    if (!names) return "";
-    const folder = String(this._config.weather_icons || "").replace(/\/?$/, "/");
-    return `${folder}${names[night ? 1 : 0]}.png`;
-  }
+  /** Name of the weather image; "" for an unknown condition. */
+  _conditionImage(condition, night) { return (CONDITION_IMAGES[condition] || ["", ""])[night ? 1 : 0]; }
 
   /** Amount of rain; inches need two decimals. */
   _rainText(v) {
@@ -1289,10 +1604,10 @@ class FireHd8WeatherCard extends HTMLElement {
     const degrees = (v) => `${this._fmt(v, 0)}°`, today = new Date().setHours(0, 0, 0, 0);
     box.innerHTML = days.map((d) => {
       const wet = [d.chance == null ? "" : `${this._fmt(d.chance, 0)} %`, d.rain == null || (d.chance != null && d.rain < 0.05) ? "" : this._rainText(d.rain)].filter(Boolean).join(" · ");
-      const image = this._conditionImage(d.condition, false);
+      const image = this._conditionImage(d.condition, false), folder = this._config.weather_icons;
       return `<div class="day"><div class="name">${d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" })}</div>
-        <div class="date">${this._date(d.day)}</div><img alt="" ${image ? `src="${image}"` : `style="visibility:hidden"`}>
-        <div><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
+        <div class="date">${this._date(d.day)}</div>${image ? `<img alt="" ${pictureAttributes(image, pictureUrl(folder, image))}>${pictureIcon(image)}` : `<img alt="" style="visibility:hidden">`}
+        <div class="temps"><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
         <div class="wet">${wet ? `<svg viewBox="0 0 24 24"><path d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg>${wet}` : ""}</div>${bar(d)}</div>`;
     }).join("");
   }
@@ -1331,8 +1646,8 @@ class FireHd8WeatherCard extends HTMLElement {
       if (r.t < next) return;
       next = r.t + (this._narrow ? 4 : 3) * HOUR;
       const night = r.condition === "clear-night" || (!!sun && (clock(r.t) < clock(sun.rise) || clock(r.t) >= clock(sun.set)));
-      const src = this._conditionImage(r.condition, night);
-      if (src) marks += `<image href="${src}" x="${middle - image / 2}" y="0" width="${image}" height="${image}"/>`;
+      const name = this._conditionImage(r.condition, night), place = `x="${middle - image / 2}" y="0" width="${image}" height="${image}"`;
+      if (name) marks += `<image ${place} ${pictureAttributes(name, pictureUrl(this._config.weather_icons, name), "", "href")}/><foreignObject ${place}>${pictureIcon(name)}</foreignObject>`;
       marks += `<circle cx="${middle}" cy="${y(r.temperature)}" r="${0.35 * em}" style="fill:${ORANGE}"/>
         <text class="t" x="${middle}" y="${y(r.temperature) - 0.9 * em}" font-size="${2 * em}">${this._fmt(r.temperature, 0)}°</text>
         <text x="${middle}" y="${H - 0.7 * em}" font-size="${1.5 * em}">${this._time(r.t)}</text>`;
@@ -1435,55 +1750,32 @@ class FireHd8WeatherCard extends HTMLElement {
     x.holder.style.transform = `translate(${(area.clientWidth - w * k) / 2}px, ${(area.clientHeight - h * k) / 2}px) scale(${k})`;
   }
 
-  /* ----- pressure-forecast-card ----- */
+  /* ----- weather image and forecast from the air pressure ----- */
 
-  async _embedForecast() {
-    const weather = this._$("#weather"), forecast = this._$("#forecast");
-    const name = "pressure-forecast-card";
-    if (!customElements.get(name)) {
-      const warn = setTimeout(() => {
-        for (const box of [weather, forecast]) box.innerHTML = `<div class="msg">${TEXT[this._lang].nocard}</div>`;
-      }, 10000);
-      await customElements.whenDefined(name);
-      clearTimeout(warn);
-    }
-    if (!weather.isConnected && this.isConnected) return; // rebuilt in the meantime
-    const c = this._config, e = c.entities;
-    if (!e.pressure) { // the other card does not work without it
+  _embedForecast() {
+    const weather = this._$("#weather"), forecast = this._$("#forecast"), c = this._config, e = c.entities;
+    if (!e.pressure) {
       for (const box of [weather, forecast]) box.innerHTML = `<div class="msg">${TEXT[this._lang].nopressure}</div>`;
       return;
     }
-    const base = {
-      type: `custom:${name}`, entity: e.pressure, altitude: c.altitude, language: this._lang, weather_icons: c.weather_icons,
-      temperature_entity: e.temperature, humidity_entity: e.humidity, toggle: false, ...(c.forecast || {}),
-    };
-    const add = (box, cfg) => {
-      const el = document.createElement(name);
-      el.style.cssText = EMBED_THEME;
-      el.setConfig(cfg);
-      box.innerHTML = "";
-      box.appendChild(el);
+    const add = (box, view) => {
+      const el = document.createElement("firehd8-pressure-forecast");
+      el.setup(this, { entity: e.pressure, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
+        ...(c.forecast || {}), image_fit: c.image_fit, view });
+      box.replaceChildren(el);
       el.hass = this._hass;
       this._embedded.push(el);
       if (c.moon_phase === true) {
-        // The other card renders its image anew with each update
+        // The image is written anew with each update
         const sheet = new CSSStyleSheet(), update = () => this._updateMoon(el, sheet);
         el.shadowRoot.adoptedStyleSheets = [sheet];
         new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
         update();
       }
-      if (c.theme === "ha") removeFrame(el, cfg.mode === "icon" ? NO_BOX_ICON : NO_BOX_FORECAST);
       return el;
     };
-    const icon = add(weather, { ...base, mode: "icon", image_fit: c.image_fit });
-    // The animation runs behind the weather image too
-    if (c.animated_background === true) icon.style.setProperty("--ha-card-background", "transparent");
-    this._icon = icon;
-    const regular = add(forecast, { ...base, mode: "regular", regular_icons: true, name: "" });
-    // An adopted sheet survives the card's own re-rendering
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(FORECAST_STYLE);
-    regular.shadowRoot.adoptedStyleSheets = [...regular.shadowRoot.adoptedStyleSheets, sheet];
+    this._icon = add(weather, "icon");
+    add(forecast, "text");
     // Tap on the weather image: go to the page with the forecast text
     weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
   }
@@ -1585,9 +1877,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // The rain sensor of the station hardly notices dry snow, so the weather entity may report that alone
     const snow = /snowy/.test(sky) || (wet && celsius != null && celsius <= 1);
     const rain = wet && (celsius == null || celsius > 0) && sky !== "snowy";
-    const image = this._icon && this._icon.shadowRoot && this._icon.shadowRoot.querySelector("img");
-    const stormForecast = !!image && /thunderstorm|snowstorm/.test(image.getAttribute("src") || "");
-    const picture = ((image && image.getAttribute("src")) || "").split("/").pop();
+    const picture = this._icon ? this._icon.picture : "", stormForecast = /thunderstorm|snowstorm/.test(picture);
     const sun = this._sunshine(sky);
     const humidity = this._num("humidity"), beaufort = this._num("beaufort");
     const fog = !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95)));
@@ -2678,6 +2968,7 @@ function loadCardEditors() {
   return cardEditors;
 }
 
+customElements.define("firehd8-pressure-forecast", FireHd8PressureForecast);
 customElements.define("firehd8-weather-card-editor", FireHd8WeatherCardEditor);
 customElements.define("firehd8-weather-card", FireHd8WeatherCard);
 

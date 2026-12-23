@@ -37,7 +37,7 @@
     };
   }
 </script>
-<script src="/ha-pressure-forecast-card/pressure-forecast-card.js"></script>
+
 <script type="module" src="../firehd8-weather-card.js"></script>
 </head>
 <body>
@@ -216,7 +216,7 @@
     return () => { connection.subscribed--; };
   } };
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
-  card.setConfig({ ...own, weather_icons: "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
+  card.setConfig({ ...own, weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme
   const HA_THEMES = { // background, text, secondary text, divider, primary, text on primary, disabled, card, background of the dashboard
     dark: ["#111111", "#e1e1e1", "#9b9b9b", "rgba(225, 225, 225, .12)", "#009ac7", "#fff", "#6f6f6f", "#1c1c1c", "#111111"], light: ["#fafafa", "#141414", "#5e5e5e", "rgba(0, 0, 0, .12)", "#009ac7", "#fff", "#bdbdbd", "#ffffff", "#fafafa"],
