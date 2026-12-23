@@ -251,9 +251,10 @@ The card has its own drawn weather images, so it works without any image files. 
 ![All drawn weather images with their names](images/drawn.jpg)
 
 If you prefer photo-like images, copy them into the image folder. The card is made to fit the [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
-by VClouds. They have their own terms of use, so they are not part of this repository:
+by VClouds. They are free for non-commercial use; if you use them in your own work, credit VClouds and link to that page.
+They are not part of this repository:
 
-1. Download them there and check the terms.
+1. Download them there and check the current terms.
 2. Rename the files. The download numbers them:
    `7`→`sleet`, `9`→`rain`, `17`→`thunderstorm`, `18`→`snow`, `20`→`fog`, `22`→`haze`, `23`→`windy`, `26`→`cloudy`, `27`→`cloudy-night`,
    `29`→`partly-cloudy-night`, `30`→`partly-cloudy`, `31`→`clear-night`, `32`→`sunny`, `33`→`fair-night`, `34`→`fair`,
@@ -578,4 +579,4 @@ See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 
 The card's code is released under the [MIT License](LICENSE).
 The drawn weather images are part of the card and covered by this license. The optional [VClouds Weather Icons](https://www.deviantart.com/vclouds/art/VClouds-Weather-Icons-179152045)
-are not part of this repository and have their own terms.
+are not part of this repository and not covered by this license: they are free for non-commercial use only, with credit and a link to that page.
