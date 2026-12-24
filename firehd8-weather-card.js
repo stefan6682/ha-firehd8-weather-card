@@ -7,10 +7,11 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.26.0";
+const FHD8_VERSION = "1.27.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
+  image_source: "pressure", // image on the Weather page: forecast from the barometer, or "weather": present condition of the weather entity
   battery_low: 2.4, // V; the WS90 runs on two AA cells
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   navigation: "text", // or "icons_text", "icons"
@@ -44,7 +45,7 @@ const TEXT = {
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
-    nopressure: "Kein Luftdrucksensor ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
+    nopressure: "Weder Luftdrucksensor noch Wetter-Entität ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
@@ -59,7 +60,7 @@ const TEXT = {
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
-    nopressure: "No pressure sensor selected", to_dark: "Dark design", to_light: "Light design",
+    nopressure: "Neither a pressure sensor nor a weather entity selected", to_dark: "Dark design", to_light: "Light design",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
@@ -130,6 +131,12 @@ const CONDITION_IMAGES = {
   cloudy: ["cloudy", "cloudy-night"], fog: ["fog", "fog"], rainy: ["rain", "rain"], pouring: ["rain", "rain"], hail: ["sleet", "sleet"],
   snowy: ["snow", "snow"], "snowy-rainy": ["sleet", "sleet"], lightning: ["thunderstorm", "thunderstorm"], "lightning-rainy": ["thunderstorm", "thunderstorm"],
   windy: ["windy", "windy"], "windy-variant": ["windy", "windy"], exceptional: ["haze", "haze"],
+};
+const CONDITION_TEXT = { // [en, de]
+  sunny: ["Sunny", "Sonnig"], "clear-night": ["Clear night", "Klare Nacht"], partlycloudy: ["Partly cloudy", "Teilweise bewölkt"], cloudy: ["Cloudy", "Bewölkt"],
+  fog: ["Fog", "Nebel"], rainy: ["Rainy", "Regnerisch"], pouring: ["Pouring rain", "Starkregen"], hail: ["Hail", "Hagel"], snowy: ["Snowy", "Schnee"],
+  "snowy-rainy": ["Sleet", "Schneeregen"], lightning: ["Thunderstorm", "Gewitter"], "lightning-rainy": ["Thunderstorm with rain", "Gewitter mit Regen"],
+  windy: ["Windy", "Windig"], "windy-variant": ["Windy, cloudy", "Windig, bewölkt"], exceptional: ["Exceptional", "Außergewöhnlich"],
 };
 const FORECAST_DAYS = 7;
 const NAV_ICONS = {
@@ -723,7 +730,7 @@ const ZAMBRETTI_TEXT = {
     V: "Rain at times, very unsettled", W: "Rain at frequent intervals",
     X: "Rain, very unsettled", Y: "Stormy, may improve", Z: "Stormy, much rain",
     rising_fast: "Rising rapidly", rising: "Rising", steady: "Steady", falling: "Falling", falling_fast: "Falling rapidly",
-    collecting: "Collecting pressure history…", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
+    collecting: "Collecting pressure history…", noweather: "Weather entity unavailable", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
     next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now",
   },
   de: {
@@ -740,7 +747,7 @@ const ZAMBRETTI_TEXT = {
     V: "Zeitweise Regen, sehr unbeständig", W: "Häufig Regen",
     X: "Regen, sehr unbeständig", Y: "Stürmisch, evtl. Besserung", Z: "Stürmisch, viel Regen",
     rising_fast: "Stark steigend", rising: "Steigend", steady: "Gleichbleibend", falling: "Fallend", falling_fast: "Stark fallend",
-    collecting: "Sammle Luftdruckverlauf…", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
+    collecting: "Sammle Luftdruckverlauf…", noweather: "Wetter-Entität nicht verfügbar", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
     next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt",
   },
 };
@@ -775,6 +782,13 @@ function seaLevel(raw, unit, altitude) {
   return altitude ? p * Math.pow(1 - (0.0065 * altitude) / (15 + 0.0065 * altitude + 273.15), -5.257) : p;
 }
 
+/** State of the barometer. If it is missing or has no value: the air pressure that the weather entity reports, in the same form. */
+function pressureState(hass, barometer, weather) {
+  const s = hass.states[barometer], w = hass.states[weather], a = (w && w.attributes) || {};
+  if ((s && isFinite(parseFloat(s.state))) || !isFinite(parseFloat(a.pressure))) return s;
+  return { entity_id: weather, state: String(a.pressure), last_updated: w.last_updated, attributes: { unit_of_measurement: a.pressure_unit } };
+}
+
 /** Least-squares slope of [{ t: ms, v }] per hour. */
 function slopePerHour(points) {
   const n = points.length;
@@ -803,7 +817,8 @@ class FireHd8PressureForecast extends HTMLElement {
     if (this._config.view === "text") {
       this.addEventListener("click", () => {
         const e = new Event("hass-more-info", { bubbles: true, composed: true });
-        e.detail = { entityId: this._config.entity };
+        const s = this._pressure;
+        e.detail = { entityId: s ? s.entity_id : this._config.weather || this._config.entity };
         this.dispatchEvent(e);
       });
     }
@@ -829,35 +844,39 @@ class FireHd8PressureForecast extends HTMLElement {
   /* ----- data ----- */
 
   _hours(key, standard) { return Number(this._config[key]) || standard; }
-  _reading(state, unit) { return seaLevel(state, unit, Number(this._config.altitude) || 0); }
+  get _pressure() { return pressureState(this._hass, this._config.entity, this._config.weather); }
+  /** The altitude belongs to the barometer; weather entities report the pressure at sea level. */
+  _reading(state, unit, id) { return seaLevel(state, unit, id === this._config.entity ? Number(this._config.altitude) || 0 : 0); }
   get _window() { return Math.max(this._hours("history_hours", 24), this._hours("trend_hours", 3)) * HOUR; }
 
   async _fetchHistory() {
-    if (!this._hass || !this._config || this._fetching) return;
+    const source = this._hass && this._config && this._pressure;
+    if (!source || this._fetching) return;
     this._fetching = true;
-    const id = this._config.entity, end = Date.now();
+    const id = source.entity_id, unit = source.attributes.unit_of_measurement, end = Date.now(), attribute = id !== this._config.entity;
+    let history = this._history || [];
     try {
       const res = await this._hass.callWS({
         type: "history/history_during_period",
         start_time: new Date(end - this._window).toISOString(), end_time: new Date(end).toISOString(),
-        entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
+        entity_ids: [id], minimal_response: !attribute, no_attributes: !attribute, significant_changes_only: false,
       });
-      const unit = this._hass.states[id] && this._hass.states[id].attributes.unit_of_measurement;
-      this._history = ((res && res[id]) || [])
-        .map((r) => ({ t: r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed), v: this._reading(r.s != null ? r.s : r.state, unit) }))
+      const value = (r) => (attribute ? (r.a || r.attributes || {}).pressure : r.s != null ? r.s : r.state);
+      history = ((res && res[id]) || [])
+        .map((r) => ({ t: r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed), v: this._reading(value(r), unit, id) }))
         .filter((p) => p.v != null && isFinite(p.t)).sort((a, b) => a.t - b.t);
     } catch (e) {
       console.warn("firehd8-weather-card: pressure history", e);
-      this._history = this._history || [];
     } finally {
       this._fetching = false;
     }
+    if (id === this._historyOf) this._history = history; // else the source has changed in the meantime
     this._update(true);
   }
 
   /** Add the present value to the history, so that the trend follows at once. */
   _addLive(state) {
-    const v = this._reading(state.state, state.attributes.unit_of_measurement), t = Date.parse(state.last_updated), log = this._history;
+    const v = this._reading(state.state, state.attributes.unit_of_measurement, state.entity_id), t = Date.parse(state.last_updated), log = this._history;
     if (v == null || !isFinite(t)) return;
     if (!log.length || t > log[log.length - 1].t) log.push({ t, v });
     while (log.length > 2 && log[0].t < Date.now() - this._window) log.shift();
@@ -890,6 +909,14 @@ class FireHd8PressureForecast extends HTMLElement {
     return key === "temperature_entity" && (s.attributes.unit_of_measurement || "").includes("F") ? (v - 32) * 5 / 9 : v;
   }
 
+  /** What the weather entity reports now: { name, text }; null without a known condition. */
+  _condition() {
+    const s = this._hass.states[this._config.weather], images = s && CONDITION_IMAGES[s.state], night = this._night();
+    if (!images) return null;
+    const key = ["sunny", "clear-night"].includes(s.state) ? (night ? "clear-night" : "sunny") : s.state;
+    return { name: images[night ? 1 : 0], text: CONDITION_TEXT[key][this._card._lang === "de" ? 1 : 0], source: s.attributes.friendly_name || this._config.weather };
+  }
+
   /** Image for a letter: by day or night, snow or sleet when it is cold, fog when it is humid. */
   _image(letter) {
     if (!letter) return { name: "haze", fog: "" }; // dimmed, while the history is collected
@@ -907,10 +934,11 @@ class FireHd8PressureForecast extends HTMLElement {
 
   _update(force) {
     if (!this._config || !this._hass) return;
-    const s = this._hass.states[this._config.entity];
+    const s = this._pressure, weather = this._hass.states[this._config.weather];
+    if (s && s.entity_id !== this._historyOf) { this._historyOf = s.entity_id; this._history = null; }
     if (s && !this._history) this._fetchHistory();
     else if (s) this._addLive(s);
-    const key = s ? [s.state, s.last_updated, this._night(), this._value("temperature_entity"), this._value("humidity_entity")].join("|") : "none";
+    const key = [s ? [s.entity_id, s.state, s.last_updated] : "", weather ? weather.state : "", this._night(), this._value("temperature_entity"), this._value("humidity_entity")].join("|");
     if (!force && key === this._key) return;
     this._key = key;
     this._render(s);
@@ -919,36 +947,44 @@ class FireHd8PressureForecast extends HTMLElement {
   _render(s) {
     const t = ZAMBRETTI_TEXT[this._card._lang], c = this._config, fmt = (v, digits) => this._card._fmt(v, digits), icon = c.view === "icon";
     const style = `<style>${icon ? PRESSURE_ICON_STYLE : PRESSURE_STYLE}${PICTURE_STYLE}</style>`;
-    const current = s ? this._reading(s.state, s.attributes.unit_of_measurement) : null;
-    if (current == null) {
-      this.shadowRoot.innerHTML = `${style}<div class="warn">${s ? t.unavailable : `${t.unknown} ${esc(c.entity)}`}</div>`;
+    const current = s ? this._reading(s.state, s.attributes.unit_of_measurement, s.entity_id) : null, condition = this._condition();
+    if (current == null && !condition) {
+      const id = c.entity || c.weather;
+      this.title = "";
+      this.shadowRoot.innerHTML = `${style}<div class="warn">${!this._hass.states[id] ? `${t.unknown} ${esc(id)}` : c.entity ? t.unavailable : t.noweather}</div>`;
       return;
     }
-    const trend = this._history && this._trend(current);
+    const trend = current != null && this._history && this._trend(current);
     const letter = trend ? zambretti(current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust) : null;
-    const { name, fog } = this._image(letter), url = pictureUrl(c.weather_icons, name), text = letter ? t[letter] : t.collecting;
+    // The weather entity is chosen for the image, or it takes the place of a barometer without a value or without enough history
+    const barometer = current != null && s.entity_id === c.entity;
+    const reported = condition && (current == null || (icon && (c.image_source === "weather" || !barometer || (this._history && !letter))));
+    const { name, fog } = reported ? { name: condition.name, fog: "" } : this._image(letter), url = pictureUrl(c.weather_icons, name);
+    const text = reported ? condition.text : letter ? t[letter] : t.collecting;
     const image = (cls) => {
-      if (!letter) cls += " nodata";
+      if (!letter && !reported) cls += " nodata";
       // Browsers keep files from /local/ for weeks: with another version they load replaced images
       return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${drawPicture(name, cls)}`;
     };
     if (icon) {
       this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
-      this.title = trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${fog}` : text;
+      this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${fog}` : text;
       return;
     }
     const arrow = { rising_fast: "arrow-up-bold", rising: "arrow-top-right", steady: "arrow-right", falling: "arrow-bottom-right", falling_fast: "arrow-down-bold" };
     this.style.setProperty("--accent", `var(${letter ? byLetter(MOODS, letter) : "--pfc-change, #9aa0a6"})`);
-    this.shadowRoot.innerHTML = `${style}
+    const main = `${style}
       <div class="main">
         ${image("weather-img")}
         <div>
           <div class="forecast">${text}</div>
-          <div class="sub">${letter ? `${t.next} · Zambretti ${letter}${fog}` : ""}</div>
+          <div class="sub">${reported ? `${t.now} · ${esc(condition.source)}` : letter ? `${t.next} · Zambretti ${letter}${fog}` : ""}</div>
         </div>
-      </div>
+      </div>`;
+    this.shadowRoot.innerHTML = current == null ? main : `${main}
       <div class="stats">
-        <div class="pressure"><span class="value">${fmt(current, 1)}</span><span class="unit">hPa</span>${Number(c.altitude) ? `<span class="note">${t.sealevel}</span>` : ""}</div>
+        <div class="pressure"><span class="value">${fmt(current, 1)}</span><span class="unit">hPa</span>${
+          !barometer ? `<span class="note">${esc(this._hass.states[c.weather].attributes.friendly_name || c.weather)}</span>` : Number(c.altitude) ? `<span class="note">${t.sealevel}</span>` : ""}</div>
         <div class="trend"><ha-icon icon="mdi:${trend ? arrow[trend.label] : "minus"}"></ha-icon><span>${
           trend ? `${t[trend.label]} · ${trend.delta > 0 ? "+" : ""}${fmt(trend.delta, 1)} hPa in ${this._hours("trend_hours", 3)} h` : "—"}</span></div>
       </div>
@@ -1058,7 +1094,7 @@ const FORM_GROUPS = [
     receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
   } },
   { title: ["Forecast page: weather entity", "Seite Vorhersage: Wetter-Entität"], icon: "mdi:calendar-week", keys: {
-    weather: ["Weather entity (also for the animated background)", "Wetter-Entität (auch für den animierten Hintergrund)"],
+    weather: ["Weather entity (also for the animated background and in place of a missing barometer)", "Wetter-Entität (auch für den animierten Hintergrund und als Ersatz für ein fehlendes Barometer)"],
   } },
 ];
 const FORM_LABELS = {
@@ -1069,6 +1105,7 @@ const FORM_LABELS = {
   altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
   navigation: ["Navigation", "Navigation"],
   fields: ["Fields in this order, at most 12 (empty = standard). Any entity: type its ID", "Felder in dieser Reihenfolge, höchstens 12 (leer = Standard). Beliebige Entität: ID eintippen"],
+  image_source: ["Image on the Weather page from", "Bild auf der Wetterseite aus"],
   image_fit: ["Image scaling", "Skalierung des Bildes"],
   battery_low: ["Battery warning below (0 = off)", "Batteriewarnung unter (0 = aus)"],
   data_timeout: ["Warning without data after (0 = off)", "Warnung ohne Daten nach (0 = aus)"],
@@ -1144,6 +1181,7 @@ function buildConfigForm() {
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbilder und Höhe" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
+          { name: "image_source", selector: options([["pressure", "Barometer: forecast for the next 12 hours", "Barometer: Vorhersage für die nächsten 12 Stunden"], ["weather", "Weather entity: weather now", "Wetter-Entität: Wetter jetzt"]]) },
           { name: "weather_icons", selector: { text: {} } },
           { name: "altitude", selector: number(0, 5000, "m") },
           { name: "image_fit", selector: options([["contain", "Whole image", "Ganzes Bild"], ["width", "Fill width (may crop)", "Volle Breite (evtl. beschnitten)"]]) },
@@ -1786,13 +1824,13 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _embedForecast() {
     const weather = this._$("#weather"), forecast = this._$("#forecast"), c = this._config, e = c.entities;
-    if (!e.pressure) {
+    if (!e.pressure && !e.weather) {
       for (const box of [weather, forecast]) box.innerHTML = `<div class="msg">${TEXT[this._lang].nopressure}</div>`;
       return;
     }
     const add = (box, view) => {
       const el = document.createElement("firehd8-pressure-forecast");
-      el.setup(this, { entity: e.pressure, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
+      el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
         ...(c.forecast || {}), image_fit: c.image_fit, view });
       box.replaceChildren(el);
       el.hass = this._hass;
@@ -1828,7 +1866,10 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /* ----- values ----- */
 
-  _state(key) { return this._hass.states[this._config.entities[key] || (isEntity(key) ? key : "")]; }
+  _state(key) {
+    const e = this._config.entities;
+    return key === "pressure" ? pressureState(this._hass, e.pressure, e.weather) : this._hass.states[e[key] || (isEntity(key) ? key : "")];
+  }
 
   _num(key) {
     const s = this._state(key);
@@ -1849,6 +1890,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _entityFor(key) {
     if (isEntity(key)) return key;
+    if (key === "pressure") return (this._state(key) || {}).entity_id || this._config.entities.pressure;
     if ([...RAIN_SUMS, "rain_24h"].includes(key) && !this._state(key)) key = this._config.entities.rain_total ? "rain_total" : "rain";
     return this._config.entities[this._calculated(key) ? "temperature" : key];
   }

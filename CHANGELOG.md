@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.27.0 (2026-12-24)
+
+### Added
+- The weather entity takes the place of the barometer if no pressure sensor is selected, it has no value or it has not collected enough history yet.
+  Image, forecast text, 24-hour pressure curve and the field `pressure` then come from the weather entity.
+- `image_source`: choose whether the image on the Weather page shows the forecast from the barometer (`pressure`, as before) or the
+  present weather of the weather entity (`weather`). In the visual editor under **Weather images and altitude**.
+
 ## 1.26.0 (2026-12-23)
 
 ### Added

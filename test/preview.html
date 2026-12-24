@@ -141,6 +141,10 @@
   }));
   const callWS = async (msg) => (msg.type === "recorder/statistics_during_period" ? statistics(msg) : history(msg));
   const history = async ({ entity_ids, start_time }) => Object.fromEntries(entity_ids.map((id) => {
+    if (id.endsWith("luftdruck") && q.get("baro") === "new") return [id, []];
+    if (id.startsWith("weather.")) { // every hour; the air pressure is an attribute
+      return [id, Array.from({ length: 24 }, (_, i) => ({ s: "cloudy", a: { pressure: 1012.6 + 5 * Math.sin((23 - i) / 7) }, lu: (now - (23 - i) * H) / 1000 }))];
+    }
     const cur = parseFloat(states[id].state), rows = [];
     for (let m = 1440; m >= 0; m -= 4) {
       let v = cur;
@@ -185,8 +189,15 @@
   if (q.has("forecast") || q.get("page") === "forecast") {
     entities.weather = "weather.home";
     put("weather.home", "partlycloudy");
-    states["weather.home"].attributes = { supported_features: { daily: 1, hourly: 2, twice_daily: 4, none: 0 }[kind] ?? 3, temperature_unit: "°C", precipitation_unit: "mm" };
+    states["weather.home"].attributes = { supported_features: { daily: 1, hourly: 2, twice_daily: 4, none: 0 }[kind] ?? 3, temperature_unit: "°C", precipitation_unit: "mm", friendly_name: "Zuhause", pressure: 1012.6, pressure_unit: "hPa" };
+    if (q.has("sky")) states["weather.home"].state = q.get("sky"); // ?sky=rainy : condition of the weather entity
+    if (q.has("nowp")) delete states["weather.home"].attributes.pressure; // ?nowp : it reports no air pressure
   }
+  // ?baro=none, off, unknown or new : barometer not selected, without a value, not found, or without history. ?source=weather : option image_source
+  const baro = q.get("baro");
+  if (baro === "none") delete entities.pressure;
+  if (baro === "off") put(P + "luftdruck", "unavailable");
+  if (baro === "unknown") entities.pressure = "sensor.wrong";
   const outside = parseFloat(states[P + "temperatur"].state) || 0;
   const SKY = ["partlycloudy", "sunny", "rainy", "pouring", "lightning-rainy", "cloudy", "sunny", "snowy", "fog", "windy"];
   const forecast = (type) => {
@@ -216,7 +227,7 @@
     return () => { connection.subscribed--; };
   } };
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
-  card.setConfig({ ...own, weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
+  card.setConfig({ ...own, ...(q.has("source") ? { image_source: q.get("source") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme
   const HA_THEMES = { // background, text, secondary text, divider, primary, text on primary, disabled, card, background of the dashboard
     dark: ["#111111", "#e1e1e1", "#9b9b9b", "rgba(225, 225, 225, .12)", "#009ac7", "#fff", "#6f6f6f", "#1c1c1c", "#111111"], light: ["#fafafa", "#141414", "#5e5e5e", "rgba(0, 0, 0, .12)", "#009ac7", "#fff", "#bdbdbd", "#ffffff", "#fafafa"],

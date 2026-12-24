@@ -20,6 +20,7 @@ views:
         theme_button: true                      # sun or moon beside the clock to switch by hand
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
         weather_icons: /local/weather_icons/    # weather images; without them: the drawn images of the card
+        image_source: pressure                  # image on the Weather page: pressure (barometer) or weather (weather entity)
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
         battery_low: 2.4                        # warning below this station battery voltage (0 = off)
         data_timeout: 10                        # warning after this many minutes without data (0 = off)
@@ -95,7 +96,7 @@ views:
           receiver_battery: sensor.outdoor_ws90_wetterstation_esp_batteriespannung
           # Animated background
           raining: binary_sensor.outdoor_ws90_wetterstation_regen
-          # weather: weather.home               # optional: your weather entity, for the Forecast page and thunderstorms
+          # weather: weather.home               # optional: your weather entity, for the Forecast page, thunderstorms and in place of a missing barometer
           # Indoor
           indoor_temperature: sensor.buro_ts0201_temperature
           indoor_humidity: sensor.buro_ts0201_humidity

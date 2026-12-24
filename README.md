@@ -89,6 +89,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 3. Add a card, search for **Fire HD 8 Weather Card** and select it.
 4. Open the **Sensors** tab and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
 5. On the **Forecast & warnings** tab, open **Pressure for the forecast** and pick your pressure sensor.
+   Without a barometer select a weather entity instead, see [Weather entity in place of the barometer](#weather-entity-in-place-of-the-barometer).
 
 The editor has four tabs. The version number of the card that is loaded is shown at the bottom.
 
@@ -116,9 +117,9 @@ The editor has four tabs. The version number of the card that is loaded is shown
 
 | Section | Settings |
 |---|---|
-| Forecast page: weather entity | Weather entity for the Forecast page and the animated background |
+| Forecast page: weather entity | Weather entity for the Forecast page, the animated background and in place of a missing barometer |
 | Pressure for the forecast | Pressure sensor for the weather image and the forecast text |
-| Weather images and altitude | Image folder, sensor altitude, image scaling |
+| Weather images and altitude | Source of the image on the Weather page, image folder, sensor altitude, image scaling |
 | Fog detection | Humidity from which the fog image is shown |
 | Warnings | Battery voltage and time without data that trigger the warning |
 
@@ -200,6 +201,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
 | `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
+| `image_source` | `pressure` | Image on the Weather page: `pressure` (forecast from the barometer) or `weather` (present weather of the weather entity), see [below](#weather-entity-in-place-of-the-barometer) |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
 | `theme_button` | `true` | Button beside the clock to switch light and dark by hand; only with `theme: light` or `auto` |
@@ -217,7 +219,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 ### Forecast from the air pressure
 
 The weather image on the Weather page and the forecast text on the History page come from your own pressure sensor
-(`pressure`), without any online service. The card uses the Zambretti forecaster of 1915: air pressure at sea level, its trend over
+(`pressure`), without any online service. A [weather entity](#weather-entity-in-place-of-the-barometer) can take its place. The card uses the Zambretti forecaster of 1915: air pressure at sea level, its trend over
 3 hours and the season give one of 26 forecasts for about the next 12 hours. After the first start it needs at least
 one hour of pressure history in Home Assistant.
 
@@ -243,6 +245,27 @@ forecast:
   fog_humidity: 97
   hemisphere: south
 ```
+
+### Weather entity in place of the barometer
+
+With a weather entity (`weather`) you can choose where the image on the Weather page comes from. In the visual editor open
+**Weather images and altitude** and set **Image on the Weather page from**. In YAML:
+
+```yaml
+image_source: weather      # or pressure (default)
+```
+
+- `pressure`: the forecast from your barometer for about the next 12 hours.
+- `weather`: the weather that the entity reports now.
+
+If the chosen source has no value, the card takes the other one. So the card also works without a barometer, or while it is not available:
+
+- Weather page: the image shows the weather that the entity reports now, also while a new barometer has not collected enough history.
+- History page: forecast text, trend and 24-hour curve are calculated from the air pressure of the weather entity; its name is shown beside the value.
+  If the entity reports no air pressure, only its present weather is shown.
+- The field `pressure` on the Weather page shows the air pressure of the weather entity.
+- `altitude` only applies to your own sensor. Weather entities usually report the pressure at sea level.
+- The pressure curves for 7 days, 30 days and 1 year need a sensor of your own, because Home Assistant keeps no long-term statistics for weather entities.
 
 ### Weather images
 
@@ -282,7 +305,7 @@ entities:
 - It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
 - The images are the same [weather images](#weather-images) as on the other pages.
-- The forecast text and image on the other pages still come from your own air pressure.
+- The forecast text and image on the other pages come from your own barometer, unless you [choose the weather entity](#weather-entity-in-place-of-the-barometer) or have no barometer.
 
 ### Narrow card
 
@@ -529,9 +552,9 @@ has the matching names.
 | `air_quality` | Air quality as text |
 | `co2` | CO₂ equivalent |
 | `voc` | VOC equivalent |
-| `pressure` | Air pressure at sea level (else set `altitude`). Needed for the weather image and the forecast |
+| `pressure` | Air pressure at sea level (else set `altitude`). For the weather image and the forecast; without it the weather entity takes its place |
 | `raining` | Rain sensor, a `binary_sensor` (for the animated background) |
-| `weather` | Weather entity (optional, for the Forecast page and the animated background) |
+| `weather` | Weather entity (optional, for the Forecast page, the animated background and [in place of the barometer](#weather-entity-in-place-of-the-barometer)) |
 | `uv_index` | UV index |
 | `illuminance` | Brightness |
 | `solar_radiation` | Solar radiation |
@@ -552,9 +575,9 @@ has the matching names.
 | Problem | What to check |
 |---|---|
 | "Custom element doesn't exist" | Is the resource added as a **JavaScript module**? Reload the browser |
-| "Entity not found" in place of the weather image | Select the right pressure sensor |
+| "Entity not found" in place of the weather image | Select the right pressure sensor or a weather entity |
 | Drawn images instead of your weather images | Image folder; it must contain `sunny.png`, `rain.png` and so on, see [Weather images](#weather-images) |
-| Weather image is dimmed | The card is still collecting pressure history (at least 1 h) |
+| Weather image is dimmed | The card is still collecting pressure history (at least 1 h). With a weather entity, its image is shown until then |
 | "No forecast from weather.…" | The weather entity is not available or has no forecast. Choose another one |
 | Fog is shown too often | Raise the fog humidity (default 95 %) |
 | Card is only as wide as a column | Set the view type to **Panel (single card)** |
