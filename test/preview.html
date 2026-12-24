@@ -11,6 +11,16 @@
   #header { height: 56px; background: #03a9f4; }
 </style>
 <script>
+  // For tests.html: everything that goes wrong. A file that is missing on purpose, such as an image, does not count
+  window.problems = [];
+  addEventListener("error", (e) => { if (e.message && !/^ResizeObserver loop/.test(e.message)) problems.push(e.message); }); // a note of the browser, not a mistake
+  addEventListener("unhandledrejection", (e) => problems.push(`promise: ${(e.reason && e.reason.message) || e.reason}`));
+  for (const level of ["error", "warn"]) {
+    const log = console[level];
+    console[level] = (...a) => { if (level === "error" || /^firehd8/.test(a[0])) problems.push(a.map((x) => (x && x.message) || String(x)).join(" ")); log.apply(console, a); };
+  }
+</script>
+<script>
   customElements.define("ha-icon", class extends HTMLElement {
     connectedCallback() { this.textContent = this.getAttribute("icon") === "mdi:solar-power" ? "◆" : "→"; }
   });
@@ -29,8 +39,9 @@
     stars: ["2026-09-22T22:48", "06:59", "19:10", "clear-night", 12.7, 71, 4.0, 7.6, "O", 1, "Leiser Zug", 0, 0, 22.1],
   })[new URLSearchParams(location.search).get("scene")];
   if (SCENE && at) SCENE[0] = at;
-  if (SCENE) {
-    const RealDate = Date, shift = new RealDate(SCENE[0]).getTime() - RealDate.now();
+  const hours = +new URLSearchParams(location.search).get("shift"); // ?shift=6 : as if it were 6 hours later
+  if (SCENE || hours) {
+    const RealDate = Date, shift = SCENE ? new RealDate(SCENE[0]).getTime() - RealDate.now() : hours * 3600000;
     window.Date = class extends RealDate {
       constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + shift); }
       static now() { return RealDate.now() + shift; }

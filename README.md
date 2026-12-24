@@ -760,6 +760,20 @@ URL options: `?case=extreme` (very long values), `?case=missing` (unavailable se
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
+### Automatic tests
+
+GitHub runs these tests on every push; the result is on the **Actions** tab. `test/tests.html` opens over 100 views of all five cards and checks that
+
+- each one appears without an error, no text is wrong (such as "undefined"), sticks out or overlaps another one,
+- the rain line, the weather warnings and the number formats say the right thing,
+- every card works without entities and its editor saves only what was changed,
+- the version in the card and in the changelog agree, and the pictures and links of this README exist.
+
+To run them yourself, serve the folder as above and open `/ha-firehd8-weather-card/test/tests.html`, or run `sh test/run.sh` (needs Python 3 and Chrome, Chromium or Edge).
+
+`test/private.sh` looks for e-mail addresses, addresses in the home network and coordinates. To stop a push that would publish private data, copy
+`test/pre-push` to `.git/hooks/`. Your own words, such as the name of your town, go one per line into `.git/private-words`, which is never published.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.

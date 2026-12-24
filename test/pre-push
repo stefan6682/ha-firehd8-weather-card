@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stops a push that would publish private data, see test/private.sh. Own words: .git/private-words
+none=0000000000000000000000000000000000000000
+while read -r ref new remote_ref old; do
+  [ "$new" = $none ] && continue
+  if [ "$old" = $none ]; then sh test/private.sh "$new" --not "--remotes=$1" || exit 1
+  else sh test/private.sh "$old..$new" || exit 1; fi
+done
+exit 0

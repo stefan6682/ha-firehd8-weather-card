@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fire HD 8 cards – tests</title>
+<!--
+  Automatic tests of all cards, without any other software: open this page over HTTP and wait. GitHub runs it on every push.
+  ?only=text : only tests whose name contains the text. ?shift=6 : as if it were 6 hours later. Views are opened from preview.html and stay visible at the bottom if they failed.
+-->
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; } #result { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+  .good { color: #1a7f37; } .bad { color: #c62828; } iframe { display: block; border: 1px solid #999; margin: 8px 0 24px; }
+  .busy { position: fixed; left: 0; top: 0; opacity: .01; pointer-events: none; } #stage { position: absolute; left: -9999px; top: 0; }
+</style>
+</head>
+<body>
+<h1 id="title">Running …</h1>
+<pre id="result"></pre>
+<div id="stage"></div>
+<div id="failed"></div>
+<script type="module">
+  const query = new URLSearchParams(location.search), only = query.get("only"), H = 3600000, shift = +query.get("shift") || 0;
+  if (shift) {
+    const RealDate = Date;
+    window.Date = class extends RealDate {
+      constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + shift * H); }
+      static now() { return RealDate.now() + shift * H; }
+    };
+  }
+  const tests = [], failures = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const test = (name, run) => { if (!only || name.toLowerCase().includes(only.toLowerCase())) tests.push([name, run]); };
+  const check = (ok, text) => { if (!ok) throw new Error(text); };
+  const equal = (got, want, what = "value") => check(JSON.stringify(got) === JSON.stringify(want), `${what}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+  const until = async (ok, what, ms = 8000) => {
+    for (const end = performance.now() + ms; performance.now() < end; await wait(50)) if (ok()) return;
+    throw new Error(`${what} did not happen within ${ms / 1000} s`);
+  };
+  const problems = [];
+  for (const level of ["error", "warn"]) {
+    const log = console[level];
+    console[level] = (...a) => { if (level === "error" || /^firehd8/.test(a[0])) problems.push(a.map((x) => (x && x.message) || String(x)).join(" ")); log.apply(console, a); };
+  }
+  addEventListener("error", (e) => { if (e.message && !/^ResizeObserver loop/.test(e.message)) problems.push(e.message); }); // a note of the browser, not a mistake
+  addEventListener("unhandledrejection", (e) => problems.push(`promise: ${(e.reason && e.reason.message) || e.reason}`));
+
+  /* ===== 1. every view: does it appear, is every text right, does anything overlap or stick out? ===== */
+
+  /** Visible texts with their place. A chart may have texts in its drawing, these are not compared. */
+  function textsOf(card) {
+    const list = [], win = card.ownerDocument.defaultView;
+    const walk = (node, box) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3) {
+          const text = child.textContent.trim();
+          if (!text) continue;
+          const range = card.ownerDocument.createRange();
+          range.selectNodeContents(child);
+          for (const r of range.getClientRects()) {
+            const left = Math.max(r.left, box.left), right = Math.min(r.right, box.right), top = Math.max(r.top, box.top), bottom = Math.min(r.bottom, box.bottom);
+            if (right - left > 1 && bottom - top > 1) list.push({ text, node: child, left, right, top: r.top, bottom: r.bottom, svg: !!node.ownerSVGElement, height: r.height });
+          }
+        } else if (child.nodeType === 1 && !/^(style|script|title)$/i.test(child.localName)) {
+          const s = win.getComputedStyle(child);
+          if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) continue;
+          let inner = box;
+          if (/hidden|auto|scroll|clip/.test(s.overflowX + s.overflowY)) {
+            const r = child.getBoundingClientRect();
+            inner = { left: Math.max(box.left, r.left), right: Math.min(box.right, r.right), top: Math.max(box.top, r.top), bottom: Math.min(box.bottom, r.bottom) };
+          }
+          walk(child, inner);
+          if (child.shadowRoot) walk(child.shadowRoot, inner);
+        }
+      }
+    };
+    walk(card.shadowRoot, { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 });
+    return list;
+  }
+
+  function checkView(card) {
+    const frame = card.getBoundingClientRect(), texts = textsOf(card);
+    check(frame.width > 100 && frame.height > 40, `the card is only ${frame.width} x ${frame.height} px`);
+    check(texts.length > 1, "the card shows no text");
+    for (const t of texts) {
+      check(!/undefined|\bNaN\b|\[object|Invalid Date|\bnull\b|Infinity/.test(t.text), `wrong text "${t.text}"`);
+      check(t.left > frame.left - 2 && t.right < frame.right + 2 && t.top > frame.top - t.height / 2 && t.bottom < frame.bottom + t.height / 2, `"${t.text}" sticks out of the card`);
+    }
+    // Only the middle of a line counts: large digits have much empty space above and below
+    const plain = texts.filter((t) => !t.svg).map((t) => ({ ...t, top: t.top + 0.28 * t.height, bottom: t.bottom - 0.28 * t.height }));
+    // The weather image counts too, without its empty edge
+    const image = card.shadowRoot.querySelector("#weather"), r = image && image.getBoundingClientRect();
+    if (r && r.width) {
+      const size = Math.min(r.width, r.height), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+      plain.push({ text: "weather image", node: image, left: x - 0.4 * size, right: x + 0.4 * size, top: y - 0.3 * size, bottom: y + 0.3 * size });
+    }
+    plain.forEach((a, i) => plain.slice(i + 1).forEach((b) => {
+      const host = a.node.getRootNode().host;
+      if (a.node === b.node || (b.node === image && (image.contains(a.node) || image.contains(host)))) return; // a message in place of the image
+      const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left), high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      check(!(wide > 3 && high > 2), `"${a.text}" and "${b.text}" overlap`);
+    }));
+  }
+
+  /** Opens a view of preview.html in a window of its own. */
+  async function openView(query, [width, height], run) {
+    const frame = document.createElement("iframe");
+    frame.className = "busy"; frame.width = width; frame.height = height;
+    frame.src = `preview.html?noimages&shift=${shift}&${query}`;
+    document.body.append(frame);
+    try {
+      await until(() => frame.contentWindow.card, "the card");
+      const win = frame.contentWindow;
+      await wait(900); // forecast, history and charts
+      await run(win.card, win);
+      const wrong = win.problems.filter((text) => !(/forecast=error/.test(query) && /^firehd8-weather-card: forecast/.test(text))); // this one is wanted
+      check(!wrong.length, `message in the console: ${wrong[0]}`);
+      frame.remove();
+    } catch (e) {
+      const name = document.createElement("div");
+      name.textContent = `${query} (${width} x ${height})`;
+      frame.className = "";
+      document.querySelector("#failed").append(name);
+      throw e;
+    }
+  }
+  const view = (query, size, run) => test(`view ${query} at ${size[0]} x ${size[1]}`, () => openView(query, size, async (card, win) => { checkView(card); if (run) await run(card, win); }));
+
+  const WIDE = [960, 600], NARROW = [440, 900], ROW = [500, 400], HALF = [250, 500];
+  for (const page of ["main", "forecast", "air", "history", "station"]) {
+    for (const size of [WIDE, [1280, 800], NARROW]) view(`scene=rain&forecast&page=${page}`, size);
+    view(`scene=fair&forecast&page=${page}&lang=en&theme=light`, WIDE);
+    view(`case=missing&forecast&page=${page}`, WIDE);
+    view(`nosensors&page=${page}`, WIDE);
+  }
+  view("case=extreme", WIDE);
+  for (const range of ["week", "month", "year"]) view(`page=history&range=${range}`, WIDE);
+  for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
+  for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
+  view("scene=rain&all&forecast", WIDE); view("scene=rain&none&forecast", WIDE); view("extra&nav=icons_text", WIDE); view("theme=ha&grid&nav=icons", WIDE);
+  view("scene=rain&forecast&page=forecast&soon&h48", WIDE); view("scene=rain&forecast&page=forecast&soon&h48", NARROW);
+  for (const warn of ["warn=1", "warn=3,1", "warn=2&advance=4"]) {
+    for (const size of [WIDE, NARROW]) view(`scene=rain&forecast&${warn}`, size, (card) => check(!card.shadowRoot.querySelector(".alert").hidden, "the warning is missing"));
+    for (const width of [490, 240]) view(`small&grid&w=${width}&${warn}`, ROW, (card) => check(!card.shadowRoot.querySelector(".alert").hidden, "the warning is missing"));
+  }
+  for (const width of [490, 350, 240]) {
+    for (const more of ["", "&view=hours", "&days=0", "&soon&h48&values=wind,pressure", "&small=own&fx=rain&lang=en&hatheme=light"]) view(`small&grid&w=${width}${more}`, ROW);
+    for (const more of ["", "&nochart", "&battery=87&window=on&chart=values,comfort,humidity", "&battery=12&window=off&title=Office&lang=en"]) view(`card=room&grid&w=${width}${more}`, HALF[0] > width ? HALF : ROW);
+    for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
+    for (const more of ["", "&only=iaq,co2"]) view(`card=air&grid&w=${width}${more}`, ROW);
+  }
+
+  /* ===== 2. what the cards calculate and say ===== */
+
+  try { await import("../firehd8-weather-card.js"); } catch (e) {
+    document.querySelector("#title").textContent = `FAILED: the file of the cards does not load: ${e.message}`;
+    throw e;
+  }
+  const iso = (hours) => new Date(new Date().setMinutes(0, 0, 0) + hours * H).toISOString();
+  const state = (id, v, attributes = {}) => ({ entity_id: id, state: String(v), attributes, last_changed: iso(-1), last_updated: iso(0) });
+  const makeHass = (states = {}, more = {}) => ({ language: "de", locale: { language: "de", number_format: "language", date_format: "language", time_format: "24" }, areas: {}, devices: {}, entities: {},
+    states: Object.fromEntries(Object.entries(states).map(([id, s]) => [id, Array.isArray(s) ? state(id, ...s) : state(id, s)])), callWS: async () => ({}), connection: { subscribeMessage: async () => () => {} }, ...more });
+  /** A card on the page, removed after the test. */
+  async function withCard(tag, config, hass, run) {
+    const card = document.createElement(tag);
+    card.setConfig({ weather_icons: "", ...config });
+    document.querySelector("#stage").append(card);
+    try { card.hass = hass; await wait(60); return await run(card); } finally { card.remove(); }
+  }
+  /** Hourly forecast with the given amounts of rain, starting with the running hour. */
+  const withForecast = (rain, row = () => ({})) => makeHass({ "weather.home": ["cloudy", { supported_features: 3, temperature: 5, temperature_unit: "°C", precipitation_unit: "mm" }] }, {
+    connection: { subscribeMessage: async (cb, msg) => { setTimeout(() => cb({ type: msg.forecast_type, forecast: msg.forecast_type === "hourly"
+      ? Array.from({ length: 60 }, (_, i) => ({ datetime: iso(i), temperature: 5, condition: "cloudy", precipitation: rain[i] || 0, ...row(i) }))
+      : [{ datetime: iso(0), temperature: 9, templow: 2, condition: "cloudy", precipitation: 1 }] })); return () => {}; } } });
+  const day = (hours) => { const d = new Date(iso(hours)); return `${d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString("de", { weekday: "short" })} `}${d.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" })}`; };
+  const small = (more) => ({ entities: { weather: "weather.home" }, ...more });
+
+  const rain = (name, amounts, want, row) => test(`rain line: ${name}`, () => withCard("firehd8-weather-card-small", small({ rain_soon: true }), withForecast(amounts, row), (card) => equal(card._rainSoon(), want())));
+  rain("dry", {}, () => "24 Stunden kein Regen");
+  rain("later today", { 3: 1.2, 4: 2.1 }, () => `Regen ab ${day(3)}, 3,3 mm`);
+  rain("it rains now", { 0: 1, 1: 1 }, () => `Regen bis ${day(2)}, 2,0 mm`);
+  rain("one dry hour does not end it", { 0: 1, 2: 1 }, () => `Regen bis ${day(3)}, 2,0 mm`);
+  rain("two dry hours end it", { 2: 1, 5: 9 }, () => `Regen ab ${day(2)}, 1,0 mm`);
+  rain("drizzle does not count", { 2: 0.05 }, () => "24 Stunden kein Regen");
+  rain("only after more than 24 hours", { 30: 5 }, () => "24 Stunden kein Regen");
+  rain("snow is named", { 2: 1 }, () => `Schnee ab ${day(2)}, 1,0 mm`, () => ({ condition: "snowy" }));
+  rain("chance in place of amounts", {}, () => `Regen ab ${day(4)}, 70 %`, (i) => ({ precipitation: undefined, precipitation_probability: i === 4 ? 70 : 10 }));
+  test("rain line and warnings are off at first", () => withCard("firehd8-weather-card-small", small(), withForecast({ 2: 1 }), (card) => {
+    equal(card._rainSoon(), ""); check(card.shadowRoot.querySelector(".soon").hidden && card.shadowRoot.querySelector(".alert").hidden, "something new is shown without being chosen");
+  }));
+  for (const [more, hours] of [[{}, 24], [{ forecast_48h: true }, 48]]) {
+    test(`hourly forecast: ${hours} hours`, () => withCard("firehd8-weather-card-small", small({ forecast_view: "hours", ...more }), withForecast({}), (card) => equal(card._hourRows().length, hours)));
+  }
+
+  const dwd = (...list) => [Math.max(0, ...list.map((w) => w[0])), Object.assign({ warning_count: list.length }, ...list.map(([level, name, start, end], i) => ({
+    [`warning_${i + 1}_level`]: level, [`warning_${i + 1}_name`]: name, [`warning_${i + 1}_start`]: iso(start), [`warning_${i + 1}_end`]: end == null ? null : iso(end) })))];
+  for (const tag of ["firehd8-weather-card", "firehd8-weather-card-small"]) {
+    const warning = (name, now, early, want) => test(`warning (${tag}): ${name}`, () => withCard(tag, { entities: { weather: "weather.home", warning: "sensor.now", warning_advance: "sensor.early" } },
+      makeHass({ "weather.home": "cloudy", ...(now ? { "sensor.now": now } : {}), ...(early ? { "sensor.early": early } : {}) }), async (card) => {
+        const el = card.shadowRoot.querySelector(".alert");
+        equal(el.hidden ? null : [el.dataset.level, el.classList.contains("severe"), ...[...el.querySelectorAll("b, span, i")].map((x) => x.textContent)], want && want());
+        if (!want) return;
+        let opened = "";
+        card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; });
+        el.click();
+        equal(opened, el.dataset.more, "details opened by a tap");
+      }));
+    warning("none", dwd(), dwd(), null);
+    warning("sensor unavailable", ["unavailable"], ["unknown"], null);
+    warning("sensor missing", null, null, null);
+    warning("ended", dwd([2, "STURMBÖEN", -5, -1]), null, null);
+    warning("in force", dwd([1, "FROST", -2, 5]), null, () => ["1", false, "Frost", `bis ${day(5)}`, ""]);
+    warning("without an end", dwd([1, "FROST", -2]), null, () => ["1", false, "Frost", "", ""]);
+    warning("the most severe first", dwd([1, "FROST", -2, 5], [3, "SCHWERES GEWITTER mit HEFTIGEM STARKREGEN", 1, 4]), null, () => ["3", true, "Schweres Gewitter mit heftigem Starkregen", `${day(1)} bis ${day(4)}`, "+1"]);
+    warning("early", dwd([1, "FROST", -2, 5]), dwd([4, "ORKANBÖEN", 6, 9]), () => ["4", true, "Vorwarnung: Orkanböen", `${day(6)} bis ${day(9)}`, "+1"]);
+    warning("reported by both sensors", dwd([2, "STURMBÖEN", 1, 9]), dwd([2, "STURMBÖEN", 1, 9]), () => ["2", false, "Sturmböen", `${day(1)} bis ${day(9)}`, ""]);
+    warning("MeteoAlarm", ["on", { awareness_level: "3; orange; Severe", event: "Wind", onset: iso(1), expires: iso(6) }], null, () => ["2", false, "Wind", `${day(1)} bis ${day(6)}`, ""]);
+  }
+
+  for (const [format, want] of [["decimal_comma", "1.234,5"], ["comma_decimal", "1,234.5"], ["space_comma", "1 234,5"], ["none", "1234.5"]]) {
+    test(`number format ${format}`, () => withCard("firehd8-weather-card", { entities: {} }, makeHass({}, { locale: { language: "de", number_format: format, date_format: "language", time_format: "24" } }),
+      (card) => equal(card._fmt(1234.5, 1).replace(/[\u00a0\u202f]/g, " "), want)));
+  }
+  test("the forecast is no longer requested when a card is removed", async () => {
+    let open = 0;
+    const hass = { ...withForecast({}), connection: { subscribeMessage: async () => { open++; return () => { open--; }; } } };
+    await withCard("firehd8-weather-card-small", small(), hass, () => check(open > 0, "no forecast was requested"));
+    await wait(50);
+    equal(open, 0, "open requests");
+  });
+
+  /* ===== 3. every card: new, empty, and its editor ===== */
+
+  window.loadCardHelpers = async () => ({ createCardElement: () => document.createElement("div") }); // as in Home Assistant
+  const ELEMENTS = ["ha-form", "ha-icon", "hui-card-picker", "hui-card-element-editor"];
+  for (const name of ELEMENTS) if (!customElements.get(name)) customElements.define(name, class extends HTMLElement {});
+  const NAMES = (schema) => schema.flatMap((s) => [...(s.name && s.type !== "expandable" && s.type !== "grid" && s.type !== "constant" ? [s.name] : []), ...(s.schema ? NAMES(s.schema) : [])]);
+  for (const { type } of window.customCards) {
+    test(`${type}: new and without entities`, () => withCard(type, { type: `custom:${type}`, ...customElements.get(type).getStubConfig(makeHass()) }, makeHass(), (card) => {
+      check(card.shadowRoot && card.shadowRoot.querySelector(".root"), "nothing is drawn");
+      check(card.getCardSize() > 0 && card.getGridOptions().columns, "the size for the dashboard is missing");
+    }));
+    test(`${type}: can be changed and moved`, () => withCard(type, { ...customElements.get(type).getStubConfig(makeHass()) }, makeHass(), async (card) => {
+      const parent = card.parentNode;
+      card.setConfig({ ...card._config, theme: "light" });
+      card.remove(); parent.append(card);
+      card.hass = makeHass({}, { language: "en", locale: { language: "en", number_format: "language", date_format: "language", time_format: "language" } });
+      await wait(50);
+      check(card.shadowRoot.querySelectorAll(".root").length === 1, "the card is there twice, or not at all");
+    }));
+    test(`${type}: editor`, async () => {
+      const editor = await customElements.get(type).getConfigElement();
+      const config = { type: `custom:${type}`, ...(type.includes("rooms") ? { rooms: [{ temperature: "sensor.a" }] } : { entities: {} }) };
+      editor.hass = makeHass({ "sensor.a": [20, { friendly_name: "Room" }] });
+      editor.setConfig(config);
+      document.querySelector("#stage").append(editor);
+      try {
+        for (const tab of editor.shadowRoot.querySelectorAll("[role=tab]")) { tab.click(); await wait(20); }
+        const forms = [...editor.shadowRoot.querySelectorAll("ha-form")];
+        check(forms.length, "the editor has no form");
+        for (const form of forms) for (const name of NAMES(form.schema || [])) {
+          const label = form.computeLabel({ name });
+          check(label && label !== name, `the field "${name}" has no text`);
+        }
+        check(/\d+\.\d+\.\d+/.test(editor.shadowRoot.textContent), "the version is missing");
+        let saved = null;
+        editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+        const form = forms.find((f) => NAMES(f.schema).includes("theme"));
+        check(form, "the design cannot be chosen");
+        form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, theme: "light" } } }));
+        check(saved, "a change is not saved");
+        equal(saved.theme, "light", "saved design");
+        equal(Object.keys(saved).filter((key) => !(key in config) && key !== "theme"), [], "options saved without being changed");
+      } finally { editor.remove(); }
+    });
+  }
+
+  /* ===== 4. files ===== */
+
+  const file = async (name) => { const r = await fetch(`../${name}`, { cache: "no-store" }); check(r.ok, `${name} is missing`); return r.text(); };
+  test("version: card and changelog agree", async () => {
+    const card = (await file("firehd8-weather-card.js")).match(/FHD8_VERSION = "([\d.]+)"/)[1], log = (await file("CHANGELOG.md")).match(/^## ([\d.]+) \(\d{4}-\d\d-\d\d\)/m)[1];
+    equal(card, log, "version of the card");
+  });
+  test("README: pictures and links inside the page exist", async () => {
+    const text = await file("README.md");
+    for (const [, picture] of text.matchAll(/!\[[^\]]*\]\((images\/[^)]+)\)/g)) await file(picture);
+    const anchors = [...text.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ /g, "-"));
+    for (const [, link] of text.matchAll(/\]\(#([^)]+)\)/g)) check(anchors.includes(link), `the link #${link} leads nowhere`);
+  });
+  test("hacs.json names the file of the card", async () => { await file(JSON.parse(await file("hacs.json")).filename); });
+
+  /* ===== run: views four at a time, the rest one after the other ===== */
+
+  const lines = [], show = (ok, name, text) => {
+    lines.push(`${ok ? "ok  " : "FAIL"} ${name}${text ? `\n       ${text}` : ""}`);
+    document.querySelector("#title").textContent = `Running … ${lines.length} of ${tests.length}`;
+  };
+  const execute = async ([name, run], own) => {
+    try {
+      problems.length = own ? 0 : problems.length;
+      await run();
+      if (own) check(!problems.length, `message in the console: ${problems[0]}`);
+      show(true, name);
+    } catch (e) { failures.push(name); show(false, name, e.message); }
+  };
+  const views = tests.filter(([name]) => name.startsWith("view ")), others = tests.filter(([name]) => !name.startsWith("view "));
+  for (const t of others) await execute(t, true);
+  await Promise.all(Array.from({ length: 4 }, async () => { while (views.length) await execute(views.shift(), false); }));
+
+  const title = document.querySelector("#title"), result = document.querySelector("#result");
+  result.textContent = `\n${lines.sort((a, b) => b.startsWith("FAIL") - a.startsWith("FAIL")).join("\n")}\n`;
+  title.textContent = !tests.length ? "FAILED: no test was found" : failures.length ? `FAILED: ${failures.length} of ${tests.length} tests` : `PASSED: all ${tests.length} tests`;
+  title.className = failures.length || !tests.length ? "bad" : "good";
+</script>
+</body>
+</html>
