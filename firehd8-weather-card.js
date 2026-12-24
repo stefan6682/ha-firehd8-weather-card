@@ -4,10 +4,11 @@
  * Full-screen kiosk display with the pages weather, forecast (with a weather entity), air, history and station
  * and optional extra pages with any other Home Assistant card.
  * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
+ * A second, small card shows weather, temperature, humidity and the next days (firehd8-weather-card-small).
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.27.0";
+const FHD8_VERSION = "1.28.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -25,6 +26,8 @@ const DEFAULT_OPTIONS = {
   background_thunderstorm: true, background_fog: true, background_wind: true,
   background_effect: "auto", // or one of EFFECTS, to try it out
 };
+// Small card; the switches of the animated background are those of the large card
+const SMALL_OPTIONS = { theme: "ha", days: 6, animated_background: true };
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
 const RAIN_SUMS = ["rain_week", "rain_month", "rain_year"];
 // Number format of the Home Assistant user profile, with the same languages as Home Assistant itself
@@ -45,7 +48,7 @@ const TEXT = {
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
-    nopressure: "Weder Luftdrucksensor noch Wetter-Entität ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
+    select_weather: "Bitte eine Wetter-Entität auswählen", nopressure: "Weder Luftdrucksensor noch Wetter-Entität ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
     station: "Station", uv: "UV-Index", uv_level: ["Niedrig", "Mittel", "Hoch", "Sehr hoch", "Extrem"],
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
@@ -60,7 +63,7 @@ const TEXT = {
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
-    nopressure: "Neither a pressure sensor nor a weather entity selected", to_dark: "Dark design", to_light: "Light design",
+    select_weather: "Please select a weather entity", nopressure: "Neither a pressure sensor nor a weather entity selected", to_dark: "Dark design", to_light: "Light design",
     station: "Station", uv: "UV index", uv_level: ["Low", "Moderate", "High", "Very high", "Extreme"],
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
@@ -296,10 +299,7 @@ const TILES = {
   windl: tile(600, 400, 9, streak("#6f8ca5")),
 };
 
-const TEMPLATE = `
-<div class="root">
-  <section data-page="main">
-    <div class="bg" id="bg" aria-hidden="true">
+const BACKGROUND = `    <div class="bg" id="bg" aria-hidden="true">
       <div class="sunshine"><i></i></div>
       <div class="stars"><b></b><i class="k2"></i><i class="k3"></i><i class="k4"></i><i class="meteor"></i></div>
       <div class="slant fall"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
@@ -313,7 +313,11 @@ const TEMPLATE = `
       <div class="mist"><i></i><i></i></div>
       <svg class="bolt" id="bolt" viewBox="0 0 960 540" preserveAspectRatio="none"><path/></svg>
       <div class="flash" id="flash"></div>
-    </div>
+    </div>`;
+const TEMPLATE = `
+<div class="root">
+  <section data-page="main">
+${BACKGROUND}
     <div class="top">
       <svg class="curve" id="curve" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
       <div class="big" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
@@ -1198,7 +1202,7 @@ function buildConfigForm() {
     left: ["Move page to the left", "Seite nach links"], right: ["Move page to the right", "Seite nach rechts"], remove: ["Delete page", "Seite löschen"],
   }).map(([key, value]) => [key, value[l]]));
   return {
-    tabs, text,
+    tabs, text, german: !!l,
     pageSchema: [{ name: "", type: "grid", schema: [{ name: "title", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }] },
       { name: "width", selector: number(200, 3000, "px") }],
     // All on one page, in case the editor with tabs cannot be used; "constant" is text only and not saved
@@ -1299,15 +1303,17 @@ async function drawPhase(folder, src, angle, south) {
   return canvas.toDataURL();
 }
 
+async function newEditor(name) {
+  if (!customElements.get("ha-form")) {
+    try { await customElements.get("hui-button-card").getConfigElement(); } catch (e) { /* see below */ }
+  }
+  // undefined: Home Assistant takes getConfigForm(), the same form without tabs
+  return customElements.get("ha-form") ? document.createElement(name) : undefined;
+}
+
 class FireHd8WeatherCard extends HTMLElement {
   /** Editor with tabs. Its form element belongs to Home Assistant and is loaded with the editor of a built-in card. */
-  static async getConfigElement() {
-    if (!customElements.get("ha-form")) {
-      try { await customElements.get("hui-button-card").getConfigElement(); } catch (e) { /* see below */ }
-    }
-    // undefined: Home Assistant takes getConfigForm(), the same form without tabs
-    return customElements.get("ha-form") ? document.createElement("firehd8-weather-card-editor") : undefined;
-  }
+  static getConfigElement() { return newEditor("firehd8-weather-card-editor"); }
 
   static getConfigForm() {
     const { schema, computeLabel } = buildConfigForm();
@@ -1598,7 +1604,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._fc && this._fc.key === key) return;
     this._dropForecast();
     const fc = (this._fc = { key, stop: [], rows: {}, waiting: 0 });
-    for (const type of [can & 1 ? "daily" : can & 4 ? "twice_daily" : "", can & 2 ? "hourly" : ""].filter(Boolean)) {
+    for (const type of this._forecastTypes(can)) {
       fc.waiting++;
       const show = (rows) => {
         if (this._fc !== fc) return;
@@ -1612,6 +1618,8 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     this._drawForecast();
   }
+
+  _forecastTypes(can) { return [can & 1 ? "daily" : can & 4 ? "twice_daily" : "", can & 2 ? "hourly" : ""].filter(Boolean); }
 
   _dropForecast() {
     // The connection may be closed already
@@ -1650,6 +1658,16 @@ class FireHd8WeatherCard extends HTMLElement {
     return `${this._fmt(v, unit === "in" ? 2 : 1)} ${unit}`;
   }
 
+  /** Bars for the amount of rain, or for its chance if the weather entity has no amounts: function for one day. */
+  _rainBars(days) {
+    const amounts = days.some((d) => d.rain != null), inch = this._state("weather").attributes.precipitation_unit === "in";
+    const most = amounts ? Math.max(inch ? 0.2 : 5, ...days.map((d) => d.rain || 0)) : 100;
+    return (d) => {
+      const v = (amounts ? d.rain : d.chance) || 0;
+      return this._config.rain_bars === true && v >= (amounts ? (inch ? 0.005 : 0.05) : 1) ? `<i class="bar" style="--rain:${(v / most).toFixed(3)}"></i>` : "";
+    };
+  }
+
   _drawForecast() {
     const box = this._$("#days"), fc = this._fc, state = this._state("weather");
     if (this._page !== "forecast" || !box) return;
@@ -1664,13 +1682,7 @@ class FireHd8WeatherCard extends HTMLElement {
       box.replaceChildren(msg);
       return;
     }
-    // Bars for the amount of rain, or for its chance if the weather entity has no amounts
-    const amounts = days.some((d) => d.rain != null), inch = state.attributes.precipitation_unit === "in";
-    const most = amounts ? Math.max(inch ? 0.2 : 5, ...days.map((d) => d.rain || 0)) : 100;
-    const bar = (d) => {
-      const v = (amounts ? d.rain : d.chance) || 0;
-      return this._config.rain_bars === true && v >= (amounts ? (inch ? 0.005 : 0.05) : 1) ? `<i class="bar" style="--rain:${(v / most).toFixed(3)}"></i>` : "";
-    };
+    const bar = this._rainBars(days);
     const degrees = (v) => `${this._fmt(v, 0)}°`, today = new Date().setHours(0, 0, 0, 0);
     box.innerHTML = days.map((d) => {
       const wet = [d.chance == null ? "" : `${this._fmt(d.chance, 0)} %`, d.rain == null || (d.chance != null && d.rain < 0.05) ? "" : this._rainText(d.rain)].filter(Boolean).join(" · ");
@@ -1845,6 +1857,7 @@ class FireHd8WeatherCard extends HTMLElement {
       return el;
     };
     this._icon = add(weather, "icon");
+    if (!forecast) return; // small card
     add(forecast, "text");
     // Tap on the weather image: go to the page with the forecast text
     weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
@@ -3025,6 +3038,224 @@ class FireHd8WeatherCardEditor extends HTMLElement {
   }
 }
 
+/* ---------- small card ---------- */
+
+const SMALL_STYLE = `<style>
+  :host { background: none !important; overflow: visible !important; }
+  .root { height: auto; }
+  .root:not(.ha) { border: 1px solid var(--line); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px)); }
+  section { padding: 1.3em 1.5em 1.2em; }
+  .now { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+  .now > div:first-child { min-width: 0; }
+  .temp { font-size: 6.4em; font-weight: bold; letter-spacing: -.03em; white-space: nowrap; }
+  .temp .unit { font-size: .42em; font-weight: normal; vertical-align: .95em; color: inherit; }
+  .about { display: flex; flex-wrap: wrap; gap: .3em 1em; margin-top: .5em; font-size: 1.8em; line-height: 1.2; }
+  .about > :last-child { color: var(--label); white-space: nowrap; }
+  .about svg { height: .95em; width: .95em; fill: ${BLUE}; vertical-align: -.1em; margin-right: .2em; }
+  .now .weather { flex: 0 1 16em; min-width: 9em; height: 10em; }
+  .days { flex: none; align-items: stretch; margin-top: 1em; }
+  .days > .msg, .now > .msg { font-size: 1.6em; line-height: 1.4; color: var(--label); padding: .8em 0; }
+  .day { padding: .2em 0; }
+  .day .name { font-size: 1.6em; } .day img, .day .drawn { height: 4.6em; margin: .4em 0; }
+  .day .hi { font-size: 1.9em; } .day .lo { font-size: 1.4em; margin-left: .2em; }
+  .long .hi { font-size: 1.55em; line-height: 1.225; } .long .lo { font-size: 1.15em; }
+  .day .wet { font-size: 1.3em; margin-top: .45em; }
+  .day .bar { left: 10%; right: 10%; bottom: 2em; height: calc(var(--rain) * 8.6em); }
+  /* the background is made for the large card: same size of stars and drops, sun behind the image on the right */
+  .stars b, .stars i:not(.meteor), .rain b { background-size: 96em 54em; }
+  .rain { background: linear-gradient(rgba(98,143,182,.2), rgba(88,130,168,.14)); } .rain b { opacity: .5; } .rain i { opacity: .65; }
+  .light .rain b { opacity: .35; } .light .rain i { opacity: .45; }
+  .stars .meteor { left: calc(100% - 14em); }
+  .sunshine { background: radial-gradient(circle at calc(100% - 9.5em) 6.3em, rgba(255,170,40,.3), rgba(255,150,30,.1) 20em, transparent 40em); }
+  .light .sunshine { background: radial-gradient(circle at calc(100% - 9.5em) 6.3em, rgba(255,190,60,.5), rgba(255,200,90,.2) 20em, transparent 40em); }
+  .sunshine i { left: calc(100% - 59.5em); top: -43.7em; }
+</style>`;
+const SMALL_TEMPLATE = `
+<div class="root">
+  <section data-page="main">
+${BACKGROUND}
+    <div class="now">
+      <div>
+        <div class="temp" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
+        <div class="about"><span id="condition" data-more="weather"></span><span data-more="humidity"><svg viewBox="0 0 24 24"><path
+          d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg><span data-v="humidity" data-d="0"></span> %</span></div>
+      </div>
+      <div class="weather" id="weather" data-more="weather"></div>
+    </div>
+    <div class="days" id="days" data-more="weather"></div>
+  </section>
+  <svg id="theme" hidden><path/></svg>
+</div>`;
+const KMH = { "km/h": 1, "m/s": 3.6, mph: 1.609, kn: 1.852, "ft/s": 1.097 };
+
+function buildSmallForm() {
+  const all = buildConfigForm(), l = all.german ? 1 : 0;
+  const find = (list, ok) => list.reduce((found, s) => found || (ok(s) ? s : s.schema && find(s.schema, ok)), undefined);
+  const entity = (name, domain) => ({ name, selector: { entity: { filter: [{ domain }] } } });
+  const labels = {
+    weather: ["Weather entity", "Wetter-Entität"],
+    temperature: ["Temperature sensor (empty = from the weather entity)", "Temperatursensor (leer = aus der Wetter-Entität)"],
+    humidity: ["Humidity sensor (empty = from the weather entity)", "Luftfeuchtesensor (leer = aus der Wetter-Entität)"],
+    days: ["Days in the forecast (fewer if there is no room)", "Tage in der Vorhersage (weniger, wenn der Platz fehlt)"],
+  };
+  const background = find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "animated_background"));
+  return {
+    schema: [
+      { name: "entities", type: "expandable", expanded: true, title: l ? "Wetter und Sensoren" : "Weather and sensors", icon: "mdi:weather-partly-cloudy",
+        schema: [entity("weather", "weather"), entity("temperature", "sensor"), entity("humidity", "sensor")] },
+      { name: "", type: "grid", schema: [{ name: "days", selector: { number: { min: 1, max: FORECAST_DAYS, step: 1, mode: "box" } } }, find(all.schema, (s) => s.name === "theme")] },
+      { ...background, schema: background.schema.filter((s) => s.name !== "background_raindrops") }, // needs a rain sensor
+      all.schema[all.schema.length - 1], // version
+    ],
+    computeLabel: (s) => (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),
+  };
+}
+
+/** Weather, temperature, humidity and the next days. Values without a sensor of their own come from the weather entity. */
+class FireHd8SmallCard extends FireHd8WeatherCard {
+  static getConfigElement() { return newEditor("firehd8-weather-card-small-editor"); }
+  static getConfigForm() { return buildSmallForm(); }
+  static getStubConfig() { return { entities: {}, ...SMALL_OPTIONS }; }
+
+  setConfig(config) {
+    super.setConfig({
+      ...SMALL_OPTIONS, ...config,
+      forecast: { fog_humidity: 101, ...((config && config.forecast) || {}) }, // fog as the weather entity reports it, not from the humidity
+      pages: [], fields: [], theme_button: false, temperature_curve: false, daylight: false, night_mode: false,
+    });
+  }
+
+  getCardSize() { return this.offsetHeight ? Math.ceil(this.offsetHeight / 50) : 5; }
+  getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._config) return;
+    if (this._builtLang !== this._buildKey) this._build();
+    if (!this._config.entities.weather) { this._updateSun(); return; }
+    this._subscribeForecast();
+    for (const el of this._embedded) el.hass = hass;
+    this._updateValues();
+  }
+
+  _build() {
+    this._builtLang = this._buildKey;
+    this.shadowRoot.innerHTML = FHD8_STYLE + SMALL_STYLE + SMALL_TEMPLATE;
+    this._size = null;
+    const root = this._$(".root");
+    root.classList.toggle("animated_background", this._config.animated_background === true);
+    this._embedded = [];
+    if (this._config.entities.weather) {
+      root.addEventListener("click", (e) => {
+        const more = e.target.closest("[data-more]");
+        if (more) this._moreInfo(this._entityFor(more.dataset.more));
+      });
+      watchPictures(root);
+      this._embedForecast();
+    } else {
+      this._$("#days").remove();
+      this._$(".now").innerHTML = `<div class="msg">${TEXT[this._lang].select_weather}</div>`;
+    }
+    this._fit();
+    this._drawForecast();
+  }
+
+  /** Text of a normal size at any width: a narrower card shows fewer days. */
+  _fit() {
+    const root = this._$(".root"), w = this.clientWidth;
+    if (!root || !w) return;
+    const size = Math.min(11, Math.max(8.5, w / 46)), room = Math.max(2, Math.floor((w / size - 3) / 6.8));
+    if (size !== this._size) root.style.fontSize = `${size}px`;
+    this._size = size;
+    if (room === this._room) return;
+    this._room = room;
+    this._drawForecast();
+  }
+
+  /** The sensor, or what the weather entity reports if there is none or it has no value. */
+  _state(key) {
+    const s = super._state(key), w = this._hass.states[this._config.entities.weather];
+    if (key === "weather" || !w || (s && !["unknown", "unavailable", ""].includes(s.state))) return s;
+    const a = w.attributes, speed = a.wind_speed == null ? NaN : a.wind_speed * (KMH[a.wind_speed_unit] || 1), windy = w.state.startsWith("windy") ? 6 : 0;
+    const [value, unit] = {
+      temperature: [a.temperature, a.temperature_unit], humidity: [a.humidity, "%"],
+      wind: [isNaN(speed) ? null : speed, "km/h"], beaufort: [Math.max(windy, isNaN(speed) ? 0 : Math.round((speed / 3.01) ** (2 / 3)))],
+      wind_direction: [a.wind_bearing == null ? null : isNaN(a.wind_bearing) ? a.wind_bearing : COMPASS[Math.round(a.wind_bearing / 22.5) % 16]],
+    }[key] || [];
+    return value == null ? s : { entity_id: w.entity_id, state: String(value), last_updated: w.last_updated, attributes: { unit_of_measurement: unit } };
+  }
+
+  _entityFor(key) { return (this._state(key) || {}).entity_id || this._config.entities[key]; }
+  _forecastTypes(can) { return super._forecastTypes(can).slice(0, 1); } // hours only if there are no days
+  _updateGraphics() {}
+
+  _updateValues() {
+    this._$$("[data-v]").forEach((el) => {
+      const v = this._num(el.dataset.v);
+      el.textContent = v == null ? "–" : this._fmt(v, Number(el.dataset.d));
+      el.classList.toggle("na", v == null);
+    });
+    this._$("[data-u]").textContent = this._num("temperature") == null ? "" : ` ${this._unit("temperature")}`;
+    const condition = this._icon._condition();
+    this._$("#condition").textContent = condition ? condition.text : "";
+    this._updateBackground();
+    this._updateSun();
+  }
+
+  _drawForecast() {
+    const box = this._$("#days"), fc = this._fc, state = this._hass && this._state("weather");
+    if (!box) return;
+    const t = TEXT[this._lang], today = new Date().setHours(0, 0, 0, 0);
+    if (fc) fc.hour = new Date().setMinutes(0, 0, 0);
+    const wanted = Math.max(1, Number(this._config.days) || SMALL_OPTIONS.days);
+    const days = fc && state ? this._forecastDays().slice(0, Math.min(wanted, this._room || wanted)) : [];
+    if (!days.length) {
+      const msg = document.createElement("div");
+      msg.className = "msg";
+      msg.textContent = fc && fc.waiting ? t.fc_loading : `${t.fc_none} ${this._config.entities.weather}`;
+      box.replaceChildren(msg);
+      return;
+    }
+    const bar = this._rainBars(days), amounts = days.some((d) => d.rain != null), degrees = (v) => `${this._fmt(v, 0)}°`;
+    box.classList.toggle("long", days.some((d) => d.hi != null && d.lo != null && (degrees(d.hi) + degrees(d.lo)).length > 7)); // such as -18° -26°
+    box.innerHTML = days.map((d) => {
+      const wet = amounts ? (d.rain >= 0.05 || (d.rain > 0 && state.attributes.precipitation_unit === "in") ? this._rainText(d.rain) : "") : d.chance >= 1 ? `${this._fmt(d.chance, 0)} %` : "";
+      const image = this._conditionImage(d.condition, false);
+      return `<div class="day"><div class="name">${d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" })}</div>
+        ${image ? `<img alt="" ${pictureAttributes(image, pictureUrl(this._config.weather_icons, image))}>${drawPicture(image)}` : `<img alt="" style="visibility:hidden">`}
+        <div class="temps"><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
+        <div class="wet">${wet}</div>${bar(d)}</div>`;
+    }).join("");
+  }
+
+  _tick() {
+    if (!this._hass || !this._builtLang) return;
+    this._updateSun();
+    if (!this._config.entities.weather) return;
+    // Try again after 5 minutes if there was no forecast
+    this._failed = this._fc && this._fc.failed ? (this._failed || 0) + 1 : 0;
+    if (this._failed >= 60) this._dropForecast();
+    this._subscribeForecast();
+    if (this._fc && this._fc.hour !== new Date().setMinutes(0, 0, 0)) this._drawForecast(); // a new day may have begun
+  }
+}
+
+class FireHd8SmallCardEditor extends FireHd8WeatherCardEditor {
+  _setData(config) {
+    this._config = config;
+    this._data = { ...DEFAULT_OPTIONS, ...SMALL_OPTIONS, ...config };
+  }
+
+  _build() {
+    this._form = buildSmallForm();
+    const version = this._form.schema.pop();
+    this.attachShadow({ mode: "open" }).innerHTML = `<style>ha-form { display: block; } .version { margin-top: 24px; color: var(--secondary-text-color); }</style>
+      <div class="version">${this._form.computeLabel(version)}: ${version.value}</div>`;
+    this._panels = [this._newForm(this._form.schema, (value) => this._formChanged(value))];
+    this.shadowRoot.querySelector(".version").before(this._panels[0]);
+  }
+}
+
 /** Card picker and card editor of Home Assistant, loaded with the editor of a stack card. False if they are not available. */
 let cardEditors;
 function loadCardEditors() {
@@ -3045,12 +3276,19 @@ function loadCardEditors() {
 customElements.define("firehd8-pressure-forecast", FireHd8PressureForecast);
 customElements.define("firehd8-weather-card-editor", FireHd8WeatherCardEditor);
 customElements.define("firehd8-weather-card", FireHd8WeatherCard);
+customElements.define("firehd8-weather-card-small-editor", FireHd8SmallCardEditor);
+customElements.define("firehd8-weather-card-small", FireHd8SmallCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "firehd8-weather-card",
   name: "Fire HD 8 Weather Card",
   description: "Full-screen weather station display for a kiosk tablet (use in a panel view)",
+  preview: false,
+}, {
+  type: "firehd8-weather-card-small",
+  name: "Fire HD 8 Weather Card (small)",
+  description: "Weather, temperature, humidity and the next days, for any dashboard",
   preview: false,
 });
 

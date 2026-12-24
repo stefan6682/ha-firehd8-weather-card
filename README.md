@@ -11,6 +11,8 @@ station display. Black or light background, large values, up to five pages, no s
 
 *Screenshots with sample data.*
 
+A second, [small card](#small-card) for your other dashboards is included.
+
 ## Pages
 
 | Page | Shows |
@@ -320,6 +322,36 @@ A card less than 600 px wide, for example in one column of a dashboard or on a p
 - `height` sets a fixed height here too.
 - Cards on [extra pages](#extra-pages) are laid out at most 480 px wide.
 
+### Small card
+
+![Small card in rain, in sunshine and at night](images/small.jpg)
+
+A card of its own for any dashboard: weather, temperature, humidity and the next days, with the [animated background](#animated-background).
+It comes with the same file, so there is nothing more to install. Add a card, search for **Fire HD 8 Weather Card (small)** and select your weather entity.
+In YAML:
+
+```yaml
+type: custom:firehd8-weather-card-small
+entities:
+  weather: weather.home
+  temperature: sensor.outdoor_temperature   # optional
+  humidity: sensor.outdoor_humidity         # optional
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity |
+| `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer |
+| `theme` | `ha` | `ha` (colours of the Home Assistant theme), `dark`, `light` or `auto` (light while the sun is up) |
+| `animated_background` | `true` | Animated background |
+| `background_…` | `true` | One switch for each weather condition, and `background_effect`, as for the [large card](#animated-background) |
+
+- The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
+- The background follows the weather entity. In YAML you can add the sensors `raining`, `rain_total`, `wind`, `wind_direction`, `beaufort` and
+  `illuminance` of your own station; they are then used as for the large card.
+- YAML only: `language`, `weather_icons`, `rain_bars`, `moon_phase`, as for the [large card](#options).
+- Tap a value, the image or the forecast to open its details in Home Assistant.
+
 ### Your own fields
 
 Choose what the Weather page shows below the temperature, and in what order. In the visual editor open **Weather page: fields**.
@@ -589,7 +621,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

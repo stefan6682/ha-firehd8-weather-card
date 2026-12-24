@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.28.0 (2026-12-24)
+
+### Added
+- Small card for any dashboard, `custom:firehd8-weather-card-small`: weather, temperature, humidity and the forecast for up to 7 days, with the
+  animated background and an editor of its own. It is in the same file, so nothing more has to be installed. The large card is unchanged.
+
 ## 1.27.0 (2026-12-24)
 
 ### Added
