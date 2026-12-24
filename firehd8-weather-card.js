@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.37.0";
+const FHD8_VERSION = "1.38.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -56,7 +56,7 @@ const TEXT = {
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
-    warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
+    advance: "Vorwarnung", warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
   },
   en: {
     main: "Weather", forecast: "Forecast", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", rain_from: "from", rain_until: "until", rain_all: "for 24 hours", rain_none: "No rain for 24 hours", fc_loading: "Loading forecast…", fc_none: "No forecast from",
@@ -71,7 +71,7 @@ const TEXT = {
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
-    warn_battery: "Battery low", warn_data: "No data for",
+    advance: "Early warning", warn_battery: "Battery low", warn_data: "No data for",
   },
 };
 
@@ -198,6 +198,8 @@ const FIELDS = {
 const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
 /** The standard fields; a sensor for the rain of the last 24 hours takes the place of the rain today. */
 const standardFields = (config) => DEFAULT_FIELDS.map((key) => (key === "rain" && ((config && config.entities) || {}).rain_24h ? "rain_24h" : key));
+/** An official weather warning at the top of the Weather page and of the small card. */
+const ALERT = `<div class="alert" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500L22 20.500H2zM12 10v5M12 17.800v.2"/></svg><div><b></b><span></span></div><i></i></div>`;
 const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
 const SPECIAL_FIELDS = {
   wind_direction: `<div class="cell" data-more="wind_direction">
@@ -321,6 +323,7 @@ const TEMPLATE = `
 <div class="root">
   <section data-page="main">
 ${BACKGROUND}
+    ${ALERT}
     <div class="top">
       <svg class="curve" id="curve" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
       <div class="big" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
@@ -416,6 +419,14 @@ const FHD8_STYLE = `<style>
   .big .unit { font-size: 5.5em; vertical-align: 1.15em; margin-left: .1em; color: var(--fg); }
   /* graphics: hidden unless the root element has the class of the option */
   .top, .root { position: relative; }
+  /* weather warning: a line with a coloured symbol, from level 3 on a strip. The time is left out if it does not fit beside the name */
+  .alert { position: relative; flex: none; display: flex; align-items: center; gap: .5em; font-size: 2em; line-height: 1.3; margin-bottom: .2em; } .alert[hidden] { display: none; }
+  .alert svg { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: var(--level); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .alert div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: .5em; height: 1.3em; overflow: hidden; white-space: nowrap; }
+  .alert b { font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .alert span, .alert i { color: var(--label); font-style: normal; }
+  .alert[data-level="1"] { --level: #f5c518; } .alert[data-level="2"] { --level: #fb8c00; } .alert[data-level="3"] { --level: #e53935; } .alert[data-level="4"] { --level: #b54ae0; }
+  .light .alert[data-level="1"] { --level: #c79a00; } .light .alert[data-level="2"] { --level: #d96f00; }
+  .alert.severe { padding: .35em .7em; border-radius: .4em; background: color-mix(in srgb, var(--level) 18%, transparent); box-shadow: inset .25em 0 0 var(--level); }
   .curve, .mscale, .daylight, .compass, .cscale, .symbol, .night { display: none; }
   .temperature_curve .curve, .compass_on .compass, .night_mode.dark .night { display: block; }
   .curve { position: absolute; left: 0; bottom: 1.4em; width: 46.4em; height: 8em; pointer-events: none; }
@@ -602,6 +613,7 @@ const FHD8_STYLE = `<style>
   .narrow .label { font-size: 1.55em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
   .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; }
   .narrow .quality { font-size: .38em; margin-left: .4em; } .narrow .compass { height: 8em; } .narrow .cscale { width: 12em; margin-top: .6em; }
+  .narrow.alerted [data-page="main"] { grid-template-rows: auto 23em; } .narrow .alert { grid-column: 1 / -1; }
   .narrow .top { grid-column: 1 / -1; height: 21.5em; grid-template: 1fr 5em / minmax(29em, auto) minmax(0, 1fr); }
   .narrow .big > [data-v] { font-size: 11.5em; } .narrow .big .unit { font-size: 4em; }
   .narrow .curve { width: 29em; height: 7em; bottom: 5.6em; } .narrow .weather { grid-row: 1; grid-column: 2; }
@@ -1052,6 +1064,10 @@ const PRESSURE_STYLE = `
 
 // [English, German]; entity groups in the order of the form
 const FORM_GROUPS = [
+  { title: ["Official weather warnings", "Amtliche Wetterwarnungen"], icon: "mdi:alert-outline", keys: {
+    warning: ["Weather warnings, such as the current warning level of DWD", "Wetterwarnungen, z. B. aktuelle Warnstufe des DWD"],
+    warning_advance: ["Early warnings, such as the advance warning level of DWD (optional)", "Vorwarnungen, z. B. Vorwarnstufe des DWD (optional)"],
+  } },
   { title: ["Outdoor", "Außen"], icon: "mdi:thermometer", keys: {
     temperature: ["Temperature", "Temperatur"],
     temperature_min: ["Minimum today (calculated if missing)", "Minimum heute (berechnet, falls nicht vorhanden)"],
@@ -1156,7 +1172,7 @@ for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
 function buildConfigForm() {
   const ha = document.querySelector("home-assistant");
   const l = ((ha && ha.hass && ha.hass.language) || navigator.language || "en").startsWith("de") ? 1 : 0;
-  const domains = { raining: "binary_sensor", weather: "weather" };
+  const domains = { raining: "binary_sensor", weather: "weather", warning: ["sensor", "binary_sensor"], warning_advance: ["sensor", "binary_sensor"] };
   const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: domains[name] || "sensor" }] } } });
   const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
   const number = (min, max, unit, step = 1) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
@@ -1184,11 +1200,12 @@ function buildConfigForm() {
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
     ] },
-    { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather).map(group) },
+    { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather && !g.keys.warning).map(group) },
     { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
       { name: "", type: "expandable", title: l ? "Vorhersageseite: Stunden" : "Forecast page: hours", icon: "mdi:clock-outline", flatten: true,
         schema: ["rain_soon", "forecast_48h"].map((name) => ({ name, selector: { boolean: {} } })) },
+      ...FORM_GROUPS.filter((g) => g.keys.warning).map(group),
       { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbilder und Höhe" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
@@ -1475,7 +1492,7 @@ class FireHd8WeatherCard extends HTMLElement {
     let h = Number(this._config.height), size;
     if (narrow) {
       // As high as the page needs; all pages alike, but the main page is lower with few values. A panel view is filled
-      const rows = Math.ceil(this._config.fields.length / 3), need = this._page === "main" && rows < 4 ? 33.2 + rows * 8.8 : 72;
+      const rows = Math.ceil(this._config.fields.length / 3), alert = this._alert ? 4.5 : 0, need = (this._page === "main" && rows < 4 ? 33.2 + rows * 8.8 : 72) + alert;
       size = Math.min(10.5, (w - edge) / 48);
       h = Math.round((!this._preview && h) || Math.max(need * size + edge, panel && !this._preview ? screen : 0));
       size = Math.min(size, (h - edge) / need);
@@ -1746,6 +1763,60 @@ class FireHd8WeatherCard extends HTMLElement {
     return rows.length > 2 ? rows : [];
   }
 
+  /** "18:00", or "Fri 18:00" on another day. */
+  _dayTime(ms) {
+    const d = new Date(ms);
+    return `${d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString(this._lang, { weekday: "short" })} `}${this._time(ms)}`;
+  }
+
+  /* ----- weather warnings ----- */
+
+  /** Warnings of one sensor: [{ level 1-4, name, start, end, id }]. DWD lists them as warning_1_name and so on; MeteoAlarm reports one, as a binary sensor. */
+  _warningsOf(key) {
+    const s = this._config.entities[key] && this._state(key), a = (s && s.attributes) || {}, list = [];
+    if (!s || ["unknown", "unavailable", "off"].includes(s.state)) return list;
+    const add = (level, name, start, end) => list.push({ level: Number(level), name: String(name || a.friendly_name || ""), start: Date.parse(start), end: Date.parse(end), id: s.entity_id, advance: key === "warning_advance" });
+    for (let i = 1; i <= (Number(a.warning_count) || 0); i++) add(a[`warning_${i}_level`], a[`warning_${i}_name`] || a[`warning_${i}_headline`], a[`warning_${i}_start`], a[`warning_${i}_end`]);
+    if (s.state === "on") {
+      const awareness = parseInt(a.awareness_level, 10) - 1; // "2; yellow; Moderate"
+      add(awareness > 0 ? awareness : { Moderate: 2, Severe: 3, Extreme: 4 }[a.severity] || 1, a.event || a.headline, a.onset || a.effective, a.expires);
+    }
+    // Without an end it stays; the sensor may be some minutes behind
+    return list.filter((w) => w.level >= 1 && !(w.end <= Date.now())).map((w) => ({ ...w, level: Math.min(4, Math.round(w.level)),
+      name: this._plainName(w.name) }));
+  }
+
+  /** DWD writes "EXTREM HEFTIGER STARKREGEN": becomes "Extrem heftiger Starkregen", the last word of a group being the noun. */
+  _plainName(name) {
+    const text = name.replace(/\p{Lu}{3,}(?:[ -]\p{Lu}{3,})*/gu, (group) => group.toLowerCase().replace(/\p{L}+$/u, (word) => word[0].toUpperCase() + word.slice(1)));
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  /** The most severe warning, the earlier one first, and how many more there are. */
+  _updateAlert() {
+    const el = this._$(".alert"), t = TEXT[this._lang];
+    if (!el) return;
+    const all = [...this._warningsOf("warning"), ...this._warningsOf("warning_advance")];
+    const list = all.filter((w, i) => all.findIndex((o) => o.name === w.name && (o.start || 0) === (w.start || 0) && (o.end || 0) === (w.end || 0)) === i)
+      .sort((a, b) => b.level - a.level || a.advance - b.advance || (a.start || 0) - (b.start || 0));
+    const w = list[0], shown = !!w;
+    el.hidden = !shown;
+    this._$(".root").classList.toggle("alerted", shown);
+    if (shown) {
+      const [name, time] = el.querySelector("div").children, later = w.start > Date.now();
+      el.dataset.level = w.level;
+      el.dataset.more = w.id;
+      el.classList.toggle("severe", w.level > 2);
+      name.textContent = w.advance && !/^vor/i.test(w.name) ? `${t.advance}: ${w.name}` : w.name;
+      time.textContent = [later ? (w.end ? "" : `${t.rain_from} `) + this._dayTime(w.start) : "", w.end ? `${t.rain_until} ${this._dayTime(w.end)}` : ""].filter(Boolean).join(" ");
+      el.title = `${name.textContent} ${time.textContent}`.trim();
+      el.lastElementChild.textContent = list.length > 1 ? `+${list.length - 1}` : "";
+    }
+    if (shown === !!this._alert) return;
+    this._alert = shown;
+    if (this._narrow) this._fit(); // the narrow card becomes higher
+  }
+
   /** "Rain from 18:00, 3.3 mm": the first rain of the next 24 hours. "" if it is not wanted or not known. */
   _rainSoon() {
     const rows = this._config.rain_soon === true && this._state("weather") ? this._hourRows(DAY) : [], t = TEXT[this._lang];
@@ -1757,8 +1828,7 @@ class FireHd8WeatherCard extends HTMLElement {
     let last = first;
     while (wet(rows[last + 1]) || wet(rows[last + 2])) last++; // one dry hour does not end it
     const values = rows.slice(first, last + 1).map((r) => r[key] || 0), kind = ["snowy", "snowy-rainy", "hail"].includes(rows[first].condition) ? CONDITION_TEXT[rows[first].condition][this._lang === "de" ? 1 : 0] : t.rain_sum;
-    const when = (ms) => `${new Date(ms).toDateString() === new Date().toDateString() ? "" : `${new Date(ms).toLocaleDateString(this._lang, { weekday: "short" })} `}${this._time(ms)}`;
-    const time = rows[first].t > Date.now() ? `${t.rain_from} ${when(rows[first].t)}` : rows[last + 1] ? `${t.rain_until} ${when(rows[last + 1].t)}` : t.rain_all;
+    const time = rows[first].t > Date.now() ? `${t.rain_from} ${this._dayTime(rows[first].t)}` : rows[last + 1] ? `${t.rain_until} ${this._dayTime(rows[last + 1].t)}` : t.rain_all;
     return `${kind} ${time}, ${amount ? this._rainText(values.reduce((a, v) => a + v, 0)) : `${this._fmt(Math.max(...values), 0)} %`}`;
   }
 
@@ -2427,6 +2497,7 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     this._$$("[data-text]").forEach((el) => { el.textContent = text(el.dataset.text) || "–"; });
     this._$$("[data-own]").forEach((el) => this._updateOwn(el));
+    this._updateAlert();
 
     // The arrow points where the wind blows to (NW wind -> arrow to SE)
     const dir = text("wind_direction");
@@ -3139,6 +3210,7 @@ const SMALL_STYLE = `<style>
   .about [data-extra] svg { height: 1.1em; width: 1.1em; vertical-align: -.2em; margin-right: .3em; fill: none; stroke: var(--icon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .about ha-icon { --mdc-icon-size: 1.1em; color: var(--icon); margin-right: .3em; vertical-align: -.1em; }
   .about [data-extra] { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .alert { font-size: 1.6em; margin-bottom: .6em; }
   .soon { margin-top: .6em; font-size: 1.6em; line-height: 1.2; } .soon[hidden] { display: none; } .soon svg { height: .95em; width: .95em; fill: ${BLUE}; vertical-align: -.1em; margin: 0 .35em 0 -.15em; } .soon.dry { color: var(--label); } .soon.dry svg { fill: var(--label); }
   /* without a forecast: one low row */
   .row_only section { padding: .9em 1.5em; } .row_only .temp { font-size: 4.6em; } .row_only .about { margin-top: .35em; font-size: 1.6em; }
@@ -3172,6 +3244,7 @@ const SMALL_TEMPLATE = `
 <div class="root">
   <section data-page="main">
 ${BACKGROUND}
+    ${ALERT}
     <div class="now">
       <div>
         <div class="tempbox"><div class="temp" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
@@ -3221,6 +3294,7 @@ function buildSmallForm() {
         find(all.schema, (s) => s.name === "theme")] },
       ...["rain_soon", "forecast_48h"].map((name) => find(all.schema, (s) => s.name === name)),
       find(all.schema, (s) => s.name === "weather_icons"),
+      find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "warning")),
       { name: "entities", type: "expandable", title: l ? "Regensensoren für den Hintergrund" : "Rain sensors for the background", icon: "mdi:weather-rainy",
         schema: [entity("raining", "binary_sensor"), entity("rain_total", "sensor")] },
       background,
@@ -3410,6 +3484,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     this._$("[data-u]").textContent = this._num("temperature") == null ? "" : ` ${this._unit("temperature")}`;
     const condition = this._icon._condition();
     this._$("#condition").textContent = condition ? condition.text : "";
+    this._updateAlert();
     this._$$("[data-extra]").forEach((el) => this._updateExtra(el));
     if (this._extra.some((key) => RAIN_SUMS.includes(key))) this._fetchRainSums();
     if (this._extra.includes("rain_24h") && !this._state("rain_24h")) this._fetchRain24();

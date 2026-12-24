@@ -230,6 +230,19 @@
     setTimeout(() => cb({ type: msg.forecast_type, forecast: forecast(msg.forecast_type) }), 20);
     return () => { connection.subscribed--; };
   } };
+  // ?warn=2 : weather warnings as from DWD, by level (?warn=3,1 : several) ; ?advance=3 : early warnings ; both cards
+  for (const [name, key, id] of [["warn", "warning", "sensor.dwd_current_warning_level"], ["advance", "warning_advance", "sensor.dwd_advance_warning_level"]]) {
+    if (!q.has(name)) continue;
+    const levels = q.get(name).split(",").map(Number).filter(Boolean);
+    put(id, Math.max(0, ...levels));
+    const a = Object.assign(states[id].attributes, { friendly_name: "DWD Warnstufe", warning_count: levels.length });
+    levels.forEach((level, i) => {
+      const start = new Date(now).setMinutes(0, 0, 0) + (level === 1 ? -2 : 2) * H;
+      Object.assign(a, { [`warning_${i + 1}_level`]: level, [`warning_${i + 1}_name`]: (q.get("lang") === "en" ? ["", "Frost", "Gale-force gusts", "Violent storm gusts", "Extremely heavy rain"] : ["", "FROST", "STURMBÖEN", "ORKANARTIGE BÖEN", "EXTREM HEFTIGER STARKREGEN"])[level],
+        [`warning_${i + 1}_start`]: new Date(start).toISOString(), [`warning_${i + 1}_end`]: new Date(start + 8 * H).toISOString() });
+    });
+    entities[key] = id;
+  }
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
   const e = entities, days = q.has("days") ? { days: +q.get("days") } : {};
   // ?soon : when it will rain; ?h48 : 48 hours, both cards
@@ -265,7 +278,7 @@
     if (q.has("window")) { put("binary_sensor.fenster", q.get("window")); states["binary_sensor.fenster"].last_changed = new Date(now - 25 * 60000).toISOString(); chosen.window = "binary_sensor.fenster"; }
     for (const [key, v] of Object.entries(JSON.parse(q.get("set") || "{}"))) states[chosen[key]].state = String(v);
     card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
-  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
+  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
   else card.setConfig({ ...own, ...(q.has("source") ? { image_source: q.get("source") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme

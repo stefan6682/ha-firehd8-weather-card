@@ -30,6 +30,7 @@ Also included for your other dashboards: a [small weather card](#small-card) and
 - **24 h**, **7 days**, **30 days** and **1 year** at the top of the History page switch the period of all charts, see
   [7-day history](#7-day-history) and [30 days and 1 year](#30-days-and-1-year).
 - Touch a chart to read the values at that time.
+- An official [weather warning](#weather-warnings) appears at the top of the Weather page.
 - A warning appears at the bottom left if the station battery is low or no data arrives. Tap it to open the Station page.
 - "Updated" is the last time an outdoor temperature, humidity or wind value changed.
 
@@ -123,6 +124,7 @@ The editor has four tabs. The version number of the card that is loaded is shown
 | Pressure for the forecast | Pressure sensor for the weather image and the forecast text |
 | Weather images and altitude | Source of the image on the Weather page, image folder, sensor altitude, image scaling |
 | Fog detection | Humidity from which the fog image is shown |
+| Official weather warnings | Sensors for [weather warnings](#weather-warnings) and early warnings |
 | Warnings | Battery voltage and time without data that trigger the warning |
 
 **Extra pages**: add pages with any other card, see [Extra pages](#extra-pages).
@@ -315,6 +317,27 @@ entities:
 - The images are the same [weather images](#weather-images) as on the other pages.
 - The forecast text and image on the other pages come from your own barometer, unless you [choose the weather entity](#weather-entity-in-place-of-the-barometer) or have no barometer.
 
+### Weather warnings
+
+![Weather warnings on the large and the small card](images/warning.jpg)
+
+The large card (Weather page) and the small card can show official weather warnings at the top. In the visual editor open
+**Official weather warnings** and select your sensors. In YAML:
+
+```yaml
+entities:
+  warning: sensor.your_region_current_warning_level           # warnings in force
+  warning_advance: sensor.your_region_advance_warning_level   # early warnings (optional)
+```
+
+- These are the two sensors of the Home Assistant integration **Deutscher Wetterdienst (DWD) Weather Warnings**. The binary sensor of **MeteoAlarm**, for other
+  countries in Europe, works for `warning` too.
+- The colour follows the level: yellow (1), orange (2), red (3) and violet (4). From level 3 on the warning lies on a coloured strip.
+- You see what the warning is for and how long it lasts. If there is not enough room for both, the time is left out.
+- With several warnings you see the most severe one and how many more there are, for example "+1". A warning that has ended disappears.
+- Tap the warning to open its details in Home Assistant.
+- Without a warning the card looks as usual. It also shows nothing while the sensor is unavailable, so do not rely on the card alone for severe weather.
+
 ### Narrow card
 
 ![Weather, History and Forecast page in a narrow card](images/narrow.jpg)
@@ -346,7 +369,7 @@ entities:
 
 | Option | Default | Description |
 |---|---|---|
-| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity. `temperature_max` and `temperature_min` are optional helpers for today; without them the forecast is used. `raining` and `rain_total` are optional rain sensors for the background, see below |
+| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity. `temperature_max` and `temperature_min` are optional helpers for today; without them the forecast is used. `raining` and `rain_total` are optional rain sensors for the background, see below. `warning` and `warning_advance` show [weather warnings](#weather-warnings) |
 | `fields` | – | Up to 4 extra values beside the humidity. From the weather entity: `wind`, `gust`, `wind_direction`, `pressure`, `dew_point`, `uv_index`, as far as it reports them. Or any other entity, such as `sensor.pool` |
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
@@ -696,6 +719,7 @@ has the matching names.
 | `voc` | VOC equivalent |
 | `pressure` | Air pressure at sea level (else set `altitude`). For the weather image and the forecast; without it the weather entity takes its place |
 | `raining` | Rain sensor, a `binary_sensor` (for the animated background) |
+| `warning`, `warning_advance` | Official [weather warnings](#weather-warnings) and early warnings |
 | `weather` | Weather entity (optional, for the Forecast page, the animated background and [in place of the barometer](#weather-entity-in-place-of-the-barometer)) |
 | `uv_index` | UV index |
 | `illuminance` | Brightness |
@@ -732,7 +756,7 @@ has the matching names.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
-`?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
+`?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 

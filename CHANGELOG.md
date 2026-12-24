@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.38.0 (2026-12-24)
+
+### Added
+- Large and small card: official weather warnings at the top, with the colours of the four warning levels. Select your sensors in the editor under "Official weather warnings"; made for the DWD integration of Home Assistant, MeteoAlarm works too.
+
 ## 1.37.0 (2026-12-24)
 
 ### Added
