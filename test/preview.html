@@ -235,8 +235,23 @@
   // ?days=0 : one row; ?view=hours ; ?values=wind,pressure,sensor.pool : extra values
   if (q.has("view")) days.forecast_view = q.get("view");
   if (q.has("values")) days.fields = q.get("values").split(",");
-  // ?card=room, ?card=air : the indoor cards; &nochart ; &only=iaq,co2 : only these sensors ; &title=... ; &set={"iaq":130} : other values
-  if (q.has("card")) {
+  // ?card=rooms : all rooms ; &rooms=2 : only the first ones ; &title=...
+  const ROOMS = [["Wohnzimmer", "Living room", 21.8, 48, 91, "off"], ["Büro", "Office", 22.6, 45, 87, "off"], ["Schlafzimmer", "Bedroom", 17.4, 58, 76, "on"], ["Bad", "Bathroom", 23.1, 71, 12, "off"], ["Kinderzimmer", "Nursery", 24.8, 44, 64, "on"], ["Keller", "Basement", "unavailable", null, null, null]];
+  const areas = {}, registry = {}, devices = {};
+  const rooms = ROOMS.slice(0, +(q.get("rooms") || 6)).map(([de, en, t, h, battery, open], i) => {
+    const id = `sensor.raum_${i}`, room = { temperature: `${id}_temperature` };
+    areas[id] = { name: q.get("lang") === "en" ? en : de }; devices[id] = { area_id: id };
+    const add = (key, entity, v, unit) => {
+      put(entity, v, unit); states[entity].attributes.device_class = key; states[entity].last_changed = new Date(now - 25 * 60000).toISOString();
+      registry[entity] = { device_id: id }; room[key] = entity;
+    };
+    add("temperature", room.temperature, t, "°C");
+    if (h != null) { add("humidity", `${id}_humidity`, h, "%"); add("battery", `${id}_battery`, battery, "%"); add("window", `binary_sensor.raum_${i}_window`, open); }
+    return room;
+  });
+  // ?card=room, ?card=air : the indoor cards; &window=on|off ; &nochart ; &only=iaq,co2 : only these sensors ; &title=... ; &set={"iaq":130} : other values
+  if (q.get("card") === "rooms") card.setConfig({ rooms, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
+  else if (q.has("card")) {
     const pick = (keys) => Object.fromEntries((q.has("only") ? q.get("only").split(",").filter(Boolean) : keys).map((key) => [key, e[key]]));
     const room = q.get("card") === "room", chosen = pick(room ? ["temperature", "humidity"] : ["iaq", "air_quality", "co2", "voc", "indoor_humidity", "indoor_absolute_humidity", "absolute_humidity"]);
     if (room) for (const [key, id] of [["temperature", e.indoor_temperature], ["humidity", e.indoor_humidity]]) if (key in chosen) chosen[key] = id;
@@ -244,6 +259,7 @@
       const v = q.get("battery"), id = `${/^o/.test(v) ? "binary_" : ""}sensor.batterie`;
       put(id, v.replace("V", ""), /^o/.test(v) ? "" : v.endsWith("V") ? "V" : "%"); chosen.battery = id;
     }
+    if (q.has("window")) { put("binary_sensor.fenster", q.get("window")); states["binary_sensor.fenster"].last_changed = new Date(now - 25 * 60000).toISOString(); chosen.window = "binary_sensor.fenster"; }
     for (const [key, v] of Object.entries(JSON.parse(q.get("set") || "{}"))) states[chosen[key]].state = String(v);
     card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
   } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
@@ -269,7 +285,7 @@
   if (q.has("w")) document.body.style.width = `${q.get("w")}px`; // ?w=440 : width of the card
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
-  card.hass = { language: q.get("lang") || "de", states, callWS, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
+  card.hass = { areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"));
   if (q.has("humid") || q.has("read")) setTimeout(() => { // ?humid : the chart shows the humidity ; ?read=80 : value at a point of the chart (0 to 143)
     if (q.has("humid")) card._showSeries("humidity");

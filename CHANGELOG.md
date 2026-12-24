@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.35.0 (2026-12-24)
+
+### Added
+- New card for all rooms (`firehd8-rooms-card`): one line per room with temperature, humidity and comfort, and symbols for an open window or a low battery.
+- Room card: optional window sensor. The card shows since when the window is open, and asks you to close it when the room gets cool.
+
+### Changed
+- README: new pictures of the small card and the indoor cards.
+
 ## 1.34.0 (2026-12-24)
 
 ### Changed

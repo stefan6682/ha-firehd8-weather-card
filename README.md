@@ -11,7 +11,7 @@ station display. Black or light background, large values, up to five pages, no s
 
 *Screenshots with sample data.*
 
-Also included for your other dashboards: a [small weather card](#small-card) and two [indoor cards](#indoor-cards), one for a room and one for the air quality.
+Also included for your other dashboards: a [small weather card](#small-card) and three [indoor cards](#indoor-cards): one for a room, one for all rooms, and one for the air quality.
 
 ## Pages
 
@@ -363,9 +363,9 @@ entities:
 
 ### Indoor cards
 
-![Room card and air card](images/indoor.jpg)
+![Room card, card for all rooms and air card](images/indoor.jpg)
 
-Two more cards in the same file, each with its own short editor. No sensors are preset.
+Three more cards in the same file, each with its own short editor. No sensors are preset.
 
 **Fire HD 8 Room Card**: temperature, humidity, high and low of today, and a chart of the last 24 hours that can be switched off.
 
@@ -380,7 +380,7 @@ chart: true
 
 | Option | Default | Description |
 |---|---|---|
-| `entities` | – | `temperature` is required, `humidity` is optional. `temperature_max` and `temperature_min` are optional helpers for today; without them the values are calculated from the history. `battery` is optional, see below |
+| `entities` | – | `temperature` is required, `humidity` is optional. `temperature_max` and `temperature_min` are optional helpers for today; without them the values are calculated from the history. `battery` and `window` are optional, see below |
 | `name` | area of the sensor | Without an area, the name of the sensor is used |
 | `chart` | `true` | Chart of the last 24 hours |
 | `chart_values` | `false` | Drag along the chart, or point with a mouse, to read time and value |
@@ -395,6 +395,39 @@ A tap on the chart opens the details of the temperature sensor, unless `chart_hu
 
 For a sensor with a battery, select its battery sensor as `battery`: a small symbol with the value appears at the top right. It can be a sensor in
 % or in volts, or a binary sensor that is on when the battery is low.
+
+With a window sensor as `window`, the card shows when the window is open and since when. If the room is then cooler than
+`temperature_from`, it asks you to close it. For several windows in one room, create a **Group** helper in Home Assistant and use that.
+After a restart of Home Assistant the time can be that of the restart.
+
+**Fire HD 8 Rooms Card**: all rooms in one card, one line each, with temperature, humidity and a coloured dot that shows whether the room is
+comfortable. Symbols appear only when a window is open or a battery is low.
+
+```yaml
+type: custom:firehd8-rooms-card
+name: Rooms                                 # optional
+rooms:
+  - temperature: sensor.office_temperature
+    humidity: sensor.office_humidity        # optional, like the rest
+    window: binary_sensor.office_window
+    battery: sensor.office_battery
+  - temperature: sensor.bedroom_temperature
+    name: Bedroom
+    temperature_from: 16                    # this room may be cooler
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `rooms` | – | The rooms in their order. Each needs `temperature`; `humidity`, `window`, `battery` and `name` are optional |
+| `name` | – | Title of the card |
+| `temperature_from`, `temperature_to`, `humidity_from`, `humidity_to` | as above | Comfortable range for all rooms. In YAML a room can have its own |
+| `battery_warning` | `20` | YAML only, as above, for all rooms or for one |
+| `theme` | `ha` | As above |
+
+- In the visual editor, select the temperature sensors first. Each room then gets its own section. If the same device also has a humidity
+  or battery sensor, it is filled in; you can change or clear it.
+- Without a name, a room is called like the area of its sensor.
+- Tap a room to open its temperature, or the humidity or a symbol to open that sensor.
 
 **Fire HD 8 Air Card**: air quality index on a colour scale, CO₂, VOC, temperature and humidity, and what airing does to the humidity.
 
@@ -690,7 +723,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room` and `?card=air` (the indoor cards, also with `&nochart`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
