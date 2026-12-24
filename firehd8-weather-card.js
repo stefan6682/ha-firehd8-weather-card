@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.38.0";
+const FHD8_VERSION = "1.38.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3616,25 +3616,24 @@ const INDOOR_STYLE = `<style>
   .ring svg { width: 100%; height: 100%; display: block; fill: none; stroke-width: 4; } .ring circle { stroke: var(--line); } .ring circle + circle { stroke: ${BLUE}; stroke-linecap: round; }
   .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2em; } .tight .ring span { font-size: 1.7em; }
   .trend { margin-top: 1.2em; border-top: 1px solid var(--line); padding-top: 1em; }
-  .trend figure { position: relative; height: 7em; margin: .7em 0 .5em; } .trend svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .trend figure { position: relative; height: 7em; margin: .7em -1.5em .5em; } .trend svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .trend path { fill: none; stroke: ${ORANGE}; stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .trend div { display: flex; justify-content: space-between; font-size: 1.4em; color: var(--label); line-height: 1.2; } .trend #span { color: var(--fg); }
-  .trend .area { display: none; }
+  .trend div { position: relative; display: flex; justify-content: space-between; font-size: 1.4em; color: var(--label); line-height: 1.2; } .trend #span { color: var(--fg); }
+  .trend path.area { stroke: none; fill: ${ORANGE}; opacity: .16; }
   /* room card in half the width: temperature and ring, below them comfort and today, the chart from edge to edge */
   .room.tight .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.1em .8em; } .room.tight .now > div:first-child, .room.tight .tempbox { display: contents; }
   .room.tight .temp { font-size: 5.6em; grid-area: 1 / 1; } .room.tight .temp .unit { font-size: .36em; vertical-align: 1.25em; color: var(--label); letter-spacing: 0; }
   .room.tight .ring { grid-area: 1 / 2; justify-self: end; width: 6.4em; height: 6.4em; } .room.tight .ring svg { stroke-width: 3.4; } .room.tight .ring span { font-size: 1.5em; }
   .room.tight .about { grid-area: 2 / 1; margin: 0; font-size: 1.5em; } .room.tight .today { grid-area: 2 / 2; gap: .9em; align-self: center; } .room.tight .today span { font-size: 1.4em; color: var(--label); } .room.tight .today b { font-weight: normal; }
   .room.tight .trend { border: 0; margin-top: .5em; padding-top: .8em; } .room.tight .trend div { font-size: 1.25em; } .room.tight .trend #span { color: var(--label); }
-  .room.tight .trend figure { height: 6em; margin: .6em -1.5em .6em; } .room.tight .trend path { stroke-width: 2px; }
-  .room.tight .trend .area { display: block; stroke: none; fill: ${ORANGE}; opacity: .16; } .room.tight .trend div { position: relative; }
+  .room.tight .trend figure { height: 6em; margin: .6em -1.5em; } .room.tight .trend path { stroke-width: 2px; }
   .room.tight.long .temp { font-size: 4.5em; }
   /* options of the chart: comfortable range, reading values, humidity */
   .room .trend svg .limit { stroke: var(--label); stroke-width: 1px; stroke-dasharray: 3 5; opacity: .75; }
-  .trend small { position: absolute; right: 0; font-size: 1.15em; line-height: 1; color: var(--label); transform: translateY(-1.25em); } .trend small.under { transform: translateY(.35em); } .tight .trend small { right: 1.3em; }
+  .trend small { position: absolute; right: 1.3em; font-size: 1.15em; line-height: 1; color: var(--label); transform: translateY(-1.25em); } .trend small.under { transform: translateY(.35em); }
   .room .trend svg .cursor { stroke: var(--label); stroke-width: 1px; } .room .trend svg .knob { stroke-width: 10px; stroke: var(--fg); } .room.values_on .trend { touch-action: pan-y; }
   .room .trend.reading #span { color: var(--fg); white-space: pre; }
-  .humid .trend .line { stroke: ${BLUE}; } .room.tight.humid .trend .area { fill: ${BLUE}; }
+  .humid .trend .line { stroke: ${BLUE}; } .humid .trend path.area { fill: ${BLUE}; }
   .airhead { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 2em; margin-bottom: 1.5em; }
   .airhead .temp .unit { font-size: .3em; vertical-align: 1.55em; margin-left: .3em; letter-spacing: 0; } .airhead .grade { font-size: 1.9em; line-height: 1.2; } .grade .dot { width: .65em; height: .65em; margin-right: .45em; }
   .scale { height: 1em; } .scale em { top: -.5em; width: .7em; height: 2em; margin-left: -.35em; } .ticks { height: 2em; } .ticks span { font-size: 1.3em; }
@@ -3993,21 +3992,13 @@ class FireHd8RoomCard extends FireHd8IndoorCard {
     this._$(".trend .limit").setAttribute("d", limits);
 
     this._drawn = { list, value, at: list.map((v) => (v == null ? null : Number(y(v)))) };
-    if (tight) this._drawSmooth(list, y);
-    else {
-      let line = "", open = false;
-      list.forEach((v, i) => {
-        if (v != null) line += `${open ? "L" : "M"}${i} ${y(v)}`;
-        open = v != null;
-      });
-      path.setAttribute("d", line);
-    }
+    this._drawSmooth(list, y, tight ? 4 : 3);
     if (this._readAt != null) this._read(this._readAt);
   }
 
-  /** In half the width there is no room for every small step: means of 40 minutes, joined by a curve, with a soft area below. */
-  _drawSmooth(list, y) {
-    const size = 4, parts = [[]], end = BUCKETS - 1;
+  /** Without every small step of the sensor: means of 40 minutes in half the width, else of 30 (4 or 3 values), joined by a curve, with a soft area below. */
+  _drawSmooth(list, y, size) {
+    const parts = [[]], end = BUCKETS - 1;
     for (let i = 0; i < list.length; i += size) {
       const some = list.slice(i, i + size).filter((v) => v != null);
       if (!some.length) { parts.push([]); continue; }

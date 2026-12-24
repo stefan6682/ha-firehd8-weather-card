@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.38.1 (2026-12-24)
+
+### Changed
+- Room card: the chart has the filled background and the smooth line in every width, not only in half the width.
+
 ## 1.38.0 (2026-12-24)
 
 ### Added
