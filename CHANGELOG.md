@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.32.0 (2026-12-24)
+
+### Added
+- Room card (`firehd8-room-card`): temperature, humidity, high and low of today and an optional chart of the last 24 hours.
+- Air card (`firehd8-air-card`): air quality index, CO₂, VOC, and whether airing makes the air drier.
+
 ## 1.31.0 (2026-12-24)
 
 ### Added

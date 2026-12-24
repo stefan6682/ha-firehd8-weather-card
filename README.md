@@ -11,7 +11,7 @@ station display. Black or light background, large values, up to five pages, no s
 
 *Screenshots with sample data.*
 
-A second, [small card](#small-card) for your other dashboards is included.
+Also included for your other dashboards: a [small weather card](#small-card) and two [indoor cards](#indoor-cards), one for a room and one for the air quality.
 
 ## Pages
 
@@ -361,6 +361,57 @@ entities:
 - YAML only: `language`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
 - Tap a value or the image to open its details in Home Assistant.
 
+### Indoor cards
+
+![Room card and air card](images/indoor.jpg)
+
+Two more cards in the same file, each with its own short editor. No sensors are preset.
+
+**Fire HD 8 Room Card**: temperature, humidity, high and low of today, and a chart of the last 24 hours that can be switched off.
+
+```yaml
+type: custom:firehd8-room-card
+name: Office                              # optional
+entities:
+  temperature: sensor.office_temperature
+  humidity: sensor.office_humidity        # optional
+chart: true
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | `temperature` is required, `humidity` is optional. `temperature_max` and `temperature_min` are optional helpers for today; without them the values are calculated from the history |
+| `name` | area of the sensor | Without an area, the name of the sensor is used |
+| `chart` | `true` | Chart of the last 24 hours |
+| `temperature_from`, `temperature_to` | `19`, `24` | Comfortable temperature in the unit of the sensor (66 and 75 for °F) |
+| `humidity_from`, `humidity_to` | `40`, `60` | Comfortable humidity in % |
+| `theme` | `ha` | `ha`, `dark`, `light` or `auto` |
+
+**Fire HD 8 Air Card**: air quality index on a colour scale, CO₂, VOC, temperature and humidity, and what airing does to the humidity.
+
+```yaml
+type: custom:firehd8-air-card
+entities:
+  iaq: sensor.indoor_iaq
+  co2: sensor.indoor_co2
+  voc: sensor.indoor_voc
+  indoor_temperature: sensor.office_temperature
+  indoor_humidity: sensor.office_humidity
+  weather: weather.home
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | At least one of `iaq`, `co2` and `voc`. Optional: `air_quality` (text; without it the text follows from the index), `indoor_temperature`, `indoor_humidity`, and for airing `indoor_absolute_humidity`, `absolute_humidity` (outside) or `weather` |
+| `name` | Indoor air | |
+| `theme` | `ha` | As above |
+
+- Airing compares the water in the air inside and outside in g/m³. Without sensors for it, the card calculates the inside value from
+  `indoor_temperature` and `indoor_humidity`, and the outside value from the weather entity. The line is hidden if a value is missing.
+- A difference below 1 g/m³ counts as "hardly changes the humidity". The line says nothing about the outdoor temperature.
+- Many sensors only estimate CO₂ and VOC. The label then says "equivalent".
+- Tap a value to open its details in Home Assistant. `language` can be set in YAML.
+
 ### Your own fields
 
 Choose what the Weather page shows below the temperature, and in what order. In the visual editor open **Weather page: fields**.
@@ -630,7 +681,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room` and `?card=air` (the indoor cards, also with `&nochart`, `&title=Office`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

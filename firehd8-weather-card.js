@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.31.0";
+const FHD8_VERSION = "1.32.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3396,19 +3396,375 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
 }
 
 class FireHd8SmallCardEditor extends FireHd8WeatherCardEditor {
+  _makeForm() { return buildSmallForm(); }
+
   _setData(config) {
     this._config = config;
     this._data = { ...DEFAULT_OPTIONS, ...SMALL_OPTIONS, ...config };
   }
 
   _build() {
-    this._form = buildSmallForm();
+    this._form = this._makeForm();
     const version = this._form.schema.pop();
     this.attachShadow({ mode: "open" }).innerHTML = `<style>ha-form { display: block; } .version { margin-top: 24px; color: var(--secondary-text-color); }</style>
       <div class="version">${this._form.computeLabel(version)}: ${version.value}</div>`;
     this._panels = [this._newForm(this._form.schema, (value) => this._formChanged(value))];
     this.shadowRoot.querySelector(".version").before(this._panels[0]);
   }
+}
+
+/* ---------- indoor cards: one room, air quality ---------- */
+
+const INDOOR_TEXT = {
+  de: {
+    select_room: "Bitte einen Temperatursensor auswählen", select_air: "Bitte einen Sensor für die Luftqualität auswählen", air: "Raumluft", day: "Letzte 24 Stunden", now: "Jetzt",
+    good: "Angenehm", cool: "Kühl", warm: "Warm", humid: "Zu feucht", dry: "Zu trocken",
+    drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
+    classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
+    indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
+  },
+  en: {
+    select_room: "Please select a temperature sensor", select_air: "Please select a sensor for the air quality", air: "Indoor air", day: "Last 24 hours", now: "Now",
+    good: "Comfortable", cool: "Cool", warm: "Warm", humid: "Too humid", dry: "Too dry",
+    drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
+    classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
+    indoor_temperature: "Temperature", indoor_humidity: "Humidity",
+  },
+};
+const ROOM_OPTIONS = { theme: "ha", chart: true }, AIR_OPTIONS = { theme: "ha" };
+const AIR_TILES = { co2: 0, voc: 2, indoor_temperature: 1, indoor_humidity: 0 }; // with their decimals
+const AIRING = 1; // g/m³: a smaller difference between inside and outside is hardly noticed
+
+const INDOOR_STYLE = `<style>
+  .title { font-size: 1.6em; color: var(--label); margin-bottom: .55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  .about .dot { width: .65em; height: .65em; margin-right: .45em; }
+  .ring { flex: none; position: relative; width: 9.4em; height: 9.4em; } .tight .ring { width: 7.6em; height: 7.6em; }
+  .ring svg { width: 100%; height: 100%; display: block; fill: none; stroke-width: 4; } .ring circle { stroke: var(--line); } .ring circle + circle { stroke: ${BLUE}; stroke-linecap: round; }
+  .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2em; } .tight .ring span { font-size: 1.7em; }
+  .trend { margin-top: 1.2em; border-top: 1px solid var(--line); padding-top: 1em; }
+  .trend svg { display: block; width: 100%; height: 7em; margin: .7em 0 .5em; overflow: visible; }
+  .trend path { fill: none; stroke: ${ORANGE}; stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .trend div { display: flex; justify-content: space-between; font-size: 1.4em; color: var(--label); line-height: 1.2; } .trend #span { color: var(--fg); }
+  .airhead { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 2em; margin-bottom: 1.5em; }
+  .airhead .temp .unit { font-size: .3em; vertical-align: 1.55em; margin-left: .3em; letter-spacing: 0; } .airhead .grade { font-size: 1.9em; line-height: 1.2; } .grade .dot { width: .65em; height: .65em; margin-right: .45em; }
+  .scale { height: 1em; } .scale em { top: -.5em; width: .7em; height: 2em; margin-left: -.35em; } .ticks { height: 2em; } .ticks span { font-size: 1.3em; }
+  .tiles { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 1em; padding-top: 1em; gap: 1em 0; } .airhead[hidden] + .scale + .ticks + .tiles { border: 0; margin: 0; padding: 0; }
+  .tiles > div { flex: 1 0 auto; min-width: 11.5em; padding: 0 1.2em; } .tiles > div + div { border-left: 1px solid var(--line); } .tiles > div:first-child { padding-left: 0; }
+  .tiles small { display: block; font-size: 1.4em; color: var(--label); margin-bottom: .45em; line-height: 1.2; } .tiles span { font-size: 2.3em; white-space: nowrap; } .tiles span.unit { font-size: 1.5em; margin-left: .25em; }
+  .tight .tiles > div, .tiles.four > div { flex: 1 0 45%; min-width: 0; padding: 0; border: 0; }
+  .airing { border-top: 1px solid var(--line); margin-top: 1.1em; padding-top: 1em; font-size: 1em; } .airing b { display: block; font-weight: normal; font-size: 1.8em; line-height: 1.2; }
+  .airing span { display: block; font-size: 1.4em; color: var(--label); margin-top: .4em; line-height: 1.2; }
+  .msg { font-size: 1.6em; line-height: 1.4; color: var(--label); }
+</style>`;
+const THEME_HOLDER = `<svg id="theme" hidden><path/></svg>`; // the theme switch of the large card, not shown here
+const ROOM_TEMPLATE = `
+<div class="root">
+  <section data-page="main">
+    <div class="title" id="name"></div>
+    <div class="now">
+      <div>
+        <div class="tempbox"><div class="temp" data-more="temperature"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
+          <div class="today" hidden><span data-more="temperature_max"><i class="max">▲</i><b></b></span><span data-more="temperature_min"><i class="min">▼</i><b></b></span></div></div>
+        <div class="about"><span id="comfort"><b class="dot"></b><span></span></span></div>
+      </div>
+      <div class="ring" data-more="humidity"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19.500"/><circle cx="22" cy="22" r="19.500" pathLength="100" transform="rotate(-90 22 22)"/></svg><span></span></div>
+    </div>
+    <div class="trend" data-more="temperature"><div><span id="day"></span><span id="span"></span></div>
+      <svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div><span>−24 h</span><span>−12 h</span><span id="now"></span></div></div>
+  </section>
+  ${THEME_HOLDER}
+</div>`;
+const AIR_TEMPLATE = `
+<div class="root">
+  <section data-page="main">
+    <div class="title" id="name"></div>
+    <div class="airhead" data-more="iaq"><div class="temp"><span data-v="iaq" data-d="0"></span><span class="unit">IAQ</span></div><div class="grade"><b class="dot"></b><span></span></div></div>
+    <div class="scale" data-more="iaq"><div style="flex:100;background:#0aac23"></div><div style="flex:50;background:#fbb315"></div><div style="flex:50;background:#f18a59"></div><div style="flex:150;background:#dc3c3d"></div><em id="marker"></em></div>
+    <div class="ticks"><span style="left:0">0</span><span style="left:28.57%">100</span><span style="left:42.86%">150</span><span style="left:57.14%">200</span><span style="left:100%">350</span></div>
+    <div class="tiles"></div>
+    <div class="airing" data-more="indoor_absolute_humidity" hidden><b></b><span></span></div>
+  </section>
+  ${THEME_HOLDER}
+</div>`;
+
+/** Water in the air in g/m³ from the temperature in °C and the relative humidity in % (Magnus formula). */
+const waterInAir = (t, humidity) => 216.7 * ((humidity / 100) * 6.112 * Math.exp((17.62 * t) / (243.12 + t))) / (273.15 + t);
+const toCelsius = (t, unit) => (String(unit).includes("F") ? (t - 32) * 5 / 9 : t);
+
+function buildIndoorForm(air) {
+  const all = buildConfigForm(), l = all.german ? 1 : 0;
+  const theme = all.tabs[0].schema[0].schema.find((s) => s.name === "theme");
+  const entity = (name, domain = "sensor") => ({ name, selector: { entity: { filter: [{ domain }] } } });
+  const number = (name, unit, max) => ({ name, selector: { number: { min: 0, max, step: 0.5, mode: "box", ...(unit ? { unit_of_measurement: unit } : {}) } } });
+  const labels = {
+    name: air ? ["Name (empty = Indoor air)", "Name (leer = Raumluft)"] : ["Name (empty = area or name of the sensor)", "Name (leer = Bereich oder Name des Sensors)"],
+    temperature: ["Temperature sensor", "Temperatursensor"], humidity: ["Humidity sensor (optional)", "Luftfeuchtesensor (optional)"],
+    temperature_max: ["Highest temperature today (empty = calculated)", "Höchste Temperatur heute (leer = berechnet)"],
+    temperature_min: ["Lowest temperature today (empty = calculated)", "Tiefste Temperatur heute (leer = berechnet)"],
+    chart: ["Chart of the last 24 hours", "Verlauf der letzten 24 Stunden"],
+    temperature_from: ["Comfortable from (empty = 19 °C)", "Angenehm ab (leer = 19 °C)"], temperature_to: ["Comfortable up to (empty = 24 °C)", "Angenehm bis (leer = 24 °C)"],
+    humidity_from: ["Humidity from (empty = 40 %)", "Luftfeuchte ab (leer = 40 %)"], humidity_to: ["Humidity up to (empty = 60 %)", "Luftfeuchte bis (leer = 60 %)"],
+    iaq: ["Air quality index (IAQ)", "Luftqualitätsindex (IAQ)"], air_quality: ["Air quality as text (empty = from the index)", "Luftqualität als Text (leer = aus dem Index)"],
+    co2: ["CO₂ or CO₂ equivalent", "CO₂ oder CO₂-Äquivalent"], voc: ["VOC or VOC equivalent", "VOC oder VOC-Äquivalent"],
+    indoor_temperature: ["Temperature", "Temperatur"], indoor_humidity: ["Humidity", "Luftfeuchte"],
+    indoor_absolute_humidity: ["Absolute humidity inside (empty = calculated from temperature and humidity)", "Absolute Feuchte innen (leer = aus Temperatur und Luftfeuchte berechnet)"],
+    absolute_humidity: ["Absolute humidity outside (empty = calculated from the weather entity)", "Absolute Feuchte außen (leer = aus der Wetter-Entität berechnet)"],
+    weather: ["Weather entity (only without a sensor for outside)", "Wetter-Entität (nur ohne Sensor für außen)"],
+  };
+  const name = { name: "name", selector: { text: {} } };
+  return {
+    schema: [
+      ...(air ? [
+        { name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:air-filter", schema: ["iaq", "air_quality", "co2", "voc", "indoor_temperature", "indoor_humidity"].map((key) => entity(key)) },
+        { name: "entities", type: "expandable", title: l ? "Lüften: Feuchte innen und außen" : "Airing: humidity inside and outside", icon: "mdi:window-open-variant",
+          schema: [entity("indoor_absolute_humidity"), entity("absolute_humidity"), entity("weather", "weather")] },
+        { name: "", type: "grid", schema: [name, theme] },
+      ] : [
+        { name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:home-thermometer-outline", schema: ["temperature", "humidity", "temperature_max", "temperature_min"].map((key) => entity(key)) },
+        { name: "", type: "grid", schema: [name, theme] },
+        { name: "chart", selector: { boolean: {} } },
+        { name: "", type: "expandable", title: l ? "Angenehmer Bereich" : "Comfortable range", icon: "mdi:emoticon-happy-outline", flatten: true,
+          schema: [{ name: "", type: "grid", schema: [number("temperature_from", "", 100), number("temperature_to", "", 100), number("humidity_from", "%", 100), number("humidity_to", "%", 100)] }] },
+      ]),
+      all.schema[all.schema.length - 1], // version
+    ],
+    computeLabel: (s) => (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),
+  };
+}
+
+/** What both indoor cards have in common: size, theme and taps. */
+class FireHd8IndoorCard extends FireHd8WeatherCard {
+  setConfig(config) {
+    super.setConfig({ ...config, theme: (config && config.theme) || "ha", pages: [], fields: [], theme_button: false, temperature_curve: false, daylight: false, night_mode: false, animated_background: false });
+  }
+
+  getCardSize() { return this.offsetHeight ? Math.ceil(this.offsetHeight / 50) : 5; }
+  getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._config) return;
+    if (this._builtLang !== this._buildKey) this._build();
+    if (this._ready) this._updateValues();
+    this._updateSun();
+  }
+
+  _build() {
+    this._builtLang = this._buildKey;
+    this._text = INDOOR_TEXT[this._lang];
+    this.shadowRoot.innerHTML = FHD8_STYLE + SMALL_STYLE + INDOOR_STYLE + this._template;
+    this._size = null;
+    if (this._ready) {
+      this._$(".root").addEventListener("click", (e) => {
+        const more = e.target.closest("[data-more]");
+        if (more) this._moreInfo(this._entityFor(more.dataset.more));
+      });
+      this._prepare();
+    } else {
+      this._$("section").innerHTML = `<div class="msg">${this._text[this._missing]}</div>`;
+    }
+    this._fit();
+  }
+
+  /** Text of a normal size at any width. */
+  _fit() {
+    const root = this._$(".root"), w = this.clientWidth;
+    if (!root || !w) return;
+    const size = Math.min(11, Math.max(8.5, w / 46));
+    if (size !== this._size) root.style.fontSize = `${size}px`;
+    this._size = size;
+    root.classList.toggle("tight", w / size < 37);
+  }
+
+  _updateGraphics() {}
+  _drawForecast() {}
+  _drawCharts() {}
+  _needsHistory() { return false; }
+  _tick() { if (this._hass && this._builtLang) this._updateSun(); }
+
+  _writeValues() {
+    this._$$("[data-v]").forEach((el) => {
+      const v = this._num(el.dataset.v);
+      el.textContent = v == null ? "–" : this._fmt(v, Number(el.dataset.d));
+      el.classList.toggle("na", v == null);
+    });
+    this._$$("[data-u]").forEach((el) => { el.textContent = this._num(el.dataset.u) == null ? "" : this._unit(el.dataset.u); });
+  }
+}
+
+/** One room: temperature, humidity, high and low of today and, if wanted, the last 24 hours. */
+class FireHd8RoomCard extends FireHd8IndoorCard {
+  static getConfigElement() { return newEditor("firehd8-room-card-editor"); }
+  static getConfigForm() { return buildIndoorForm(false); }
+  static getStubConfig() { return { entities: {}, ...ROOM_OPTIONS }; }
+
+  get _template() { return ROOM_TEMPLATE; }
+  get _ready() { return !!this._config.entities.temperature; }
+  get _missing() { return "select_room"; }
+  _needsHistory() { return this._ready && this._config.chart !== false; }
+
+  _prepare() {
+    if (!this._config.entities.humidity) this._$(".ring").remove();
+    if (!this._needsHistory()) { this._$(".trend").remove(); return; }
+    this._$("#day").textContent = this._text.day;
+    this._$("#now").textContent = this._text.now;
+    this._drawCurve();
+    this._fetchHistory();
+  }
+
+  /** The sensor may have been changed while its history was loading: then load again. */
+  async _fetchHistory() {
+    const config = this._config;
+    await super._fetchHistory();
+    if (config === this._config || !this._needsHistory()) return;
+    this._data = null;
+    await this._fetchHistory();
+  }
+
+  /** The name that was set, else the area of the sensor, else its own name. */
+  get _name() {
+    const id = this._config.entities.temperature, h = this._hass, entry = (h.entities || {})[id] || {}, device = (h.devices || {})[entry.device_id] || {};
+    const area = (h.areas || {})[entry.area_id || device.area_id], s = h.states[id];
+    return this._config.name || (area && area.name) || (s && s.attributes.friendly_name) || id;
+  }
+
+  _limit(key, standard) {
+    const v = this._config[key];
+    return v == null || v === "" || !isFinite(v) ? standard : Number(v);
+  }
+
+  /** { text, color } from the temperature and the humidity; null without a value. */
+  _comfort() {
+    const t = this._num("temperature"), h = this._num("humidity"), x = this._text, f = this._unit("temperature").includes("F");
+    if (t == null) return null;
+    const found = [];
+    if (t < this._limit("temperature_from", f ? 66 : 19)) found.push([x.cool, BLUE]);
+    if (t > this._limit("temperature_to", f ? 75 : 24)) found.push([x.warm, "#f18a59"]);
+    if (h != null && h < this._limit("humidity_from", 40)) found.push([x.dry, "#fbb315"]);
+    if (h != null && h > this._limit("humidity_to", 60)) found.push([x.humid, "#fbb315"]);
+    if (!found.length) return { text: x.good, color: "#0aac23" };
+    return { text: found.map(([text], i) => (i ? text.charAt(0).toLowerCase() + text.slice(1) : text)).join(", "), color: found[0][1] };
+  }
+
+  _updateValues() {
+    this._updateToday();
+    this._writeValues();
+    this._$("#name").textContent = this._name;
+    const values = ["temperature_max", "temperature_min"].map((key) => this._num(key)), today = this._$(".today");
+    today.hidden = values.every((v) => v == null);
+    today.querySelectorAll("b").forEach((b, i) => { b.textContent = values[i] == null ? "–" : `${this._fmt(values[i], 1)}°`; });
+    const comfort = this._comfort(), el = this._$("#comfort");
+    el.hidden = !comfort;
+    if (comfort) { el.firstElementChild.style.background = comfort.color; el.lastElementChild.textContent = comfort.text; }
+    const ring = this._$(".ring"), humidity = this._num("humidity");
+    if (ring) {
+      ring.lastElementChild.textContent = humidity == null ? "–" : `${this._fmt(humidity, 0)} %`;
+      const part = Math.min(100, Math.max(0, humidity || 0)), arc = ring.querySelector("circle + circle");
+      arc.style.display = part ? "" : "none"; // a round line end would leave a dot
+      arc.setAttribute("stroke-dasharray", `${part} 100`);
+    }
+  }
+
+  /** Temperature of the last 24 hours; gaps stay open. */
+  _drawCurve() {
+    const path = this._$(".trend path");
+    if (!path) return;
+    const list = [...((this._data && this._data.temperature) || [])], now = this._num("temperature"), known = list.filter((v) => v != null);
+    if (known.length && now != null) { list[list.length - 1] = now; known.push(now); }
+    const low = Math.min(...known), high = Math.max(...known), room = Math.max(0, 2 - (high - low)) / 2; // at least 2 degrees high, or noise looks like a change
+    this._$("#span").textContent = known.length ? `${this._fmt(low, 1)}° – ${this._fmt(high, 1)}°` : TEXT[this._lang][this._data ? "nodata" : "loading"];
+    let line = "", open = false;
+    list.forEach((v, i) => {
+      if (v != null) line += `${open ? "L" : "M"}${i} ${(100 - ((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1)}`;
+      open = v != null;
+    });
+    path.setAttribute("d", line);
+  }
+
+  _tick() {
+    super._tick();
+    // New day without new sensor data: do not keep showing the values of yesterday
+    if (this._hass && this._builtLang && this._ready && this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) this._updateValues();
+  }
+}
+
+/** Air quality with its scale, up to four values and what airing does to the humidity. */
+class FireHd8AirCard extends FireHd8IndoorCard {
+  static getConfigElement() { return newEditor("firehd8-air-card-editor"); }
+  static getConfigForm() { return buildIndoorForm(true); }
+  static getStubConfig() { return { entities: {}, ...AIR_OPTIONS }; }
+
+  get _template() { return AIR_TEMPLATE; }
+  get _ready() { return ["iaq", "co2", "voc"].some((key) => this._config.entities[key]); }
+  get _missing() { return "select_air"; }
+
+  _prepare() {
+    const e = this._config.entities, t = TEXT[this._lang], x = this._text;
+    this._$("#name").textContent = this._config.name || x.air;
+    if (!e.iaq) this._$$(".airhead, .scale, .ticks").forEach((el) => { el.hidden = true; });
+    const tiles = Object.entries(AIR_TILES).filter(([key]) => e[key]);
+    this._$(".tiles").hidden = !tiles.length;
+    this._$(".tiles").classList.toggle("four", tiles.length > 3); // two rows of two
+    this._$(".tiles").innerHTML = tiles.map(([key, digits]) =>
+      `<div data-more="${key}"><small>${x[key] || t[key]}</small><span data-v="${key}" data-d="${digits}"></span><span class="unit" data-u="${key}"></span></div>`).join("");
+  }
+
+  /** "CO₂" or "CO₂ equivalent": many air quality sensors only estimate the value from other gases. */
+  _nameGases() {
+    for (const [key, name] of [["co2", "CO₂"], ["voc", "VOC"]]) {
+      const label = this._$(`.tiles [data-more="${key}"] small`), id = this._config.entities[key], a = (this._hass.states[id] || { attributes: {} }).attributes;
+      const measured = /^(carbon_dioxide|volatile_organic_compounds)/.test(a.device_class || "") && !/[aä]quivalent|equivalent|eco2/i.test(`${id} ${a.friendly_name}`);
+      if (label) label.textContent = measured ? name : TEXT[this._lang][key];
+    }
+  }
+
+  _entityFor(key) {
+    const e = this._config.entities;
+    return e[key] || (key === "indoor_absolute_humidity" ? e.indoor_humidity : undefined);
+  }
+
+  /** Water in the air in g/m³: the sensor first; only without one calculated from the temperature and the humidity. */
+  _water(inside) {
+    const v = this._num(inside ? "indoor_absolute_humidity" : "absolute_humidity");
+    if (v != null) return v;
+    let t, humidity, unit;
+    if (inside) {
+      t = this._num("indoor_temperature"); humidity = this._num("indoor_humidity"); unit = this._unit("indoor_temperature");
+    } else {
+      const a = (this._hass.states[this._config.entities.weather] || { attributes: {} }).attributes;
+      t = a.temperature; humidity = a.humidity; unit = a.temperature_unit;
+    }
+    return t == null || humidity == null ? null : waterInAir(toCelsius(Number(t), unit), Number(humidity));
+  }
+
+  _updateValues() {
+    this._writeValues();
+    this._nameGases();
+    const iaq = this._num("iaq"), s = this._state("air_quality"), x = this._text, grade = this._$(".grade"), marker = this._$("#marker");
+    const own = s && !["unknown", "unavailable", ""].includes(s.state) ? s.state : "";
+    grade.hidden = iaq == null && !own;
+    grade.firstElementChild.style.background = iaq == null ? "#777" : iaqColor(iaq);
+    grade.lastElementChild.textContent = own || (iaq == null ? "" : x.classes[[50, 100, 150, 200, 250, 350].filter((max) => iaq > max).length]);
+    marker.hidden = iaq == null;
+    if (iaq != null) marker.style.left = `${(Math.min(Math.max(iaq, 0), IAQ_MAX) / IAQ_MAX) * 100}%`;
+
+    const inside = this._water(true), outside = this._water(false), box = this._$(".airing");
+    box.hidden = inside == null || outside == null;
+    if (box.hidden) return;
+    const less = inside - outside;
+    box.firstElementChild.textContent = less >= AIRING ? x.drier : less <= -AIRING ? x.damper : x.same;
+    box.lastElementChild.textContent = `${x.inside} ${this._fmt(inside, 1)} g/m³, ${x.outside} ${this._fmt(outside, 1)} g/m³`;
+  }
+}
+
+class FireHd8RoomCardEditor extends FireHd8SmallCardEditor {
+  _makeForm() { return buildIndoorForm(false); }
+  _setData(config) { this._config = config; this._data = { ...ROOM_OPTIONS, ...config }; }
+}
+
+class FireHd8AirCardEditor extends FireHd8SmallCardEditor {
+  _makeForm() { return buildIndoorForm(true); }
+  _setData(config) { this._config = config; this._data = { ...AIR_OPTIONS, ...config }; }
 }
 
 /** Card picker and card editor of Home Assistant, loaded with the editor of a stack card. False if they are not available. */
@@ -3433,6 +3789,10 @@ customElements.define("firehd8-weather-card-editor", FireHd8WeatherCardEditor);
 customElements.define("firehd8-weather-card", FireHd8WeatherCard);
 customElements.define("firehd8-weather-card-small-editor", FireHd8SmallCardEditor);
 customElements.define("firehd8-weather-card-small", FireHd8SmallCard);
+customElements.define("firehd8-room-card-editor", FireHd8RoomCardEditor);
+customElements.define("firehd8-room-card", FireHd8RoomCard);
+customElements.define("firehd8-air-card-editor", FireHd8AirCardEditor);
+customElements.define("firehd8-air-card", FireHd8AirCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
@@ -3444,6 +3804,16 @@ window.customCards.push({
   type: "firehd8-weather-card-small",
   name: "Fire HD 8 Weather Card (small)",
   description: "Weather, temperature, humidity and the next days, for any dashboard",
+  preview: false,
+}, {
+  type: "firehd8-room-card",
+  name: "Fire HD 8 Room Card",
+  description: "Temperature and humidity of one room, with an optional chart of the last 24 hours",
+  preview: false,
+}, {
+  type: "firehd8-air-card",
+  name: "Fire HD 8 Air Card",
+  description: "Indoor air quality, CO₂, VOC and whether airing makes the air drier",
   preview: false,
 });
 
