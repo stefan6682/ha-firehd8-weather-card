@@ -232,6 +232,9 @@
   } };
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
   const e = entities, days = q.has("days") ? { days: +q.get("days") } : {};
+  // ?soon : when it will rain; ?h48 : 48 hours, both cards
+  if (q.has("soon")) days.rain_soon = fx.rain_soon = true;
+  if (q.has("h48")) days.forecast_48h = fx.forecast_48h = true;
   // ?days=0 : one row; ?view=hours ; ?values=wind,pressure,sensor.pool : extra values
   if (q.has("view")) days.forecast_view = q.get("view");
   if (q.has("values")) days.fields = q.get("values").split(",");

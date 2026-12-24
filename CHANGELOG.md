@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.37.0 (2026-12-24)
+
+### Added
+- Large and small card: option `rain_soon`, which shows when the next rain comes and how much, for example "Rain from 18:00, 3.3 mm".
+- Large and small card: option `forecast_48h` for 48 instead of 24 hours in the hourly forecast.
+
 ## 1.36.0 (2026-12-24)
 
 ### Added

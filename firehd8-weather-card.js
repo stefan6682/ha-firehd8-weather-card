@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.36.0";
+const FHD8_VERSION = "1.37.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -20,6 +20,7 @@ const DEFAULT_OPTIONS = {
   theme_button: true, // sun or moon beside the clock, to switch by hand; only with theme "light" or "auto"
   // Graphics; each one can be switched off
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
+  rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
   color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_raindrops: true, background_rain: true, background_snow: true,
@@ -43,7 +44,7 @@ const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "r
 
 const TEXT = {
   de: {
-    main: "Wetter", forecast: "Vorhersage", next24: "Nächste 24 Stunden", rain_sum: "Regen", rain_chance: "Regen bis", fc_loading: "Lade Vorhersage…", fc_none: "Keine Vorhersage von",
+    main: "Wetter", forecast: "Vorhersage", next24: "Nächste 24 Stunden", rain_sum: "Regen", rain_chance: "Regen bis", rain_from: "ab", rain_until: "bis", rain_all: "für 24 Stunden", rain_none: "24 Stunden kein Regen", fc_loading: "Lade Vorhersage…", fc_none: "Keine Vorhersage von",
     air: "Luft", history: "Verlauf", updated: "Aktualisiert",
     wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", rain24: "Regen 24 h", today: "Heute", east: "O",
     humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
@@ -58,7 +59,7 @@ const TEXT = {
     warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
   },
   en: {
-    main: "Weather", forecast: "Forecast", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", fc_loading: "Loading forecast…", fc_none: "No forecast from",
+    main: "Weather", forecast: "Forecast", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", rain_from: "from", rain_until: "until", rain_all: "for 24 hours", rain_none: "No rain for 24 hours", fc_loading: "Loading forecast…", fc_none: "No forecast from",
     air: "Air", history: "History", updated: "Updated",
     wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", rain24: "Rain 24 h", today: "Today", east: "E",
     humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
@@ -1105,6 +1106,8 @@ const FORM_GROUPS = [
   } },
 ];
 const FORM_LABELS = {
+  rain_soon: ["Show when it will rain", "Anzeigen, wann es regnet"],
+  forecast_48h: ["48 hours instead of 24 (if the weather entity has them)", "48 Stunden statt 24 (falls die Wetter-Entität sie liefert)"],
   language: ["Language", "Sprache"],
   idle_return: ["Return to main page after (0 = never)", "Zurück zur Hauptseite nach (0 = nie)"],
   pressure: ["Pressure sensor", "Luftdrucksensor"],
@@ -1184,6 +1187,8 @@ function buildConfigForm() {
     { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather).map(group) },
     { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
+      { name: "", type: "expandable", title: l ? "Vorhersageseite: Stunden" : "Forecast page: hours", icon: "mdi:clock-outline", flatten: true,
+        schema: ["rain_soon", "forecast_48h"].map((name) => ({ name, selector: { boolean: {} } })) },
       { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Wetterbilder und Höhe" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
@@ -1733,11 +1738,34 @@ class FireHd8WeatherCard extends HTMLElement {
     return { day, text: !day ? this._time(t) : d.getHours() ? `${name} ${this._time(t)}` : name };
   }
 
-  /** The next 24 hours, to be scrolled sideways: temperature as a line, rain as bars, every hour with image and value. False without data. */
+  /** The hours of the next 24 or 48 h: [{ t, ... }]; empty without an hourly forecast. */
+  _hourRows(span = this._config.forecast_48h === true ? 2 * DAY : DAY) {
+    const from = new Date().setMinutes(0, 0, 0);
+    const rows = ((this._fc && this._fc.rows.hourly) || []).map((r) => ({ ...r, t: Date.parse(r.datetime) }))
+      .filter((r) => r.t >= from && r.t < from + span && r.temperature != null).sort((a, b) => a.t - b.t);
+    return rows.length > 2 ? rows : [];
+  }
+
+  /** "Rain from 18:00, 3.3 mm": the first rain of the next 24 hours. "" if it is not wanted or not known. */
+  _rainSoon() {
+    const rows = this._config.rain_soon === true && this._state("weather") ? this._hourRows(DAY) : [], t = TEXT[this._lang];
+    const amount = rows.some((r) => r.precipitation != null), key = amount ? "precipitation" : "precipitation_probability";
+    if (!rows.some((r) => r[key] != null)) return "";
+    const least = !amount ? 50 : this._state("weather").attributes.precipitation_unit === "in" ? 0.004 : 0.1, wet = (r) => !!r && (r[key] || 0) >= least;
+    const first = rows.findIndex(wet);
+    if (first < 0) return t.rain_none;
+    let last = first;
+    while (wet(rows[last + 1]) || wet(rows[last + 2])) last++; // one dry hour does not end it
+    const values = rows.slice(first, last + 1).map((r) => r[key] || 0), kind = ["snowy", "snowy-rainy", "hail"].includes(rows[first].condition) ? CONDITION_TEXT[rows[first].condition][this._lang === "de" ? 1 : 0] : t.rain_sum;
+    const when = (ms) => `${new Date(ms).toDateString() === new Date().toDateString() ? "" : `${new Date(ms).toLocaleDateString(this._lang, { weekday: "short" })} `}${this._time(ms)}`;
+    const time = rows[first].t > Date.now() ? `${t.rain_from} ${when(rows[first].t)}` : rows[last + 1] ? `${t.rain_until} ${when(rows[last + 1].t)}` : t.rain_all;
+    return `${kind} ${time}, ${amount ? this._rainText(values.reduce((a, v) => a + v, 0)) : `${this._fmt(Math.max(...values), 0)} %`}`;
+  }
+
+  /** The next 24 or 48 hours, to be scrolled sideways: temperature as a line, rain as bars, every hour with image and value. False without data. */
   _drawHours(el) {
-    const from = new Date().setMinutes(0, 0, 0), rows = (this._fc.rows.hourly || [])
-      .map((r) => ({ ...r, t: Date.parse(r.datetime) })).filter((r) => r.t >= from && r.t < from + DAY && r.temperature != null).sort((a, b) => a.t - b.t);
-    if (rows.length < 3) return false;
+    const rows = this._hourRows();
+    if (!rows.length) return false;
     el.hidden = false; // to measure it
     const t = TEXT[this._lang], em = this._size || 10, plot = el.querySelector(".hplot"), room = plot.clientWidth, H = plot.clientHeight;
     if (!room || !H) return true;
@@ -1748,8 +1776,10 @@ class FireHd8WeatherCard extends HTMLElement {
     const chance = Math.max(...rows.map((r) => r.precipitation_probability || 0));
     const known = amount || rows.some((r) => r.precipitation_probability != null);
     const rain = amount ? `${t.rain_sum} <b></b>` : `${t.rain_chance} <b></b>`;
-    el.querySelector(".chead").innerHTML = `<span class="t">${t.next24}</span>${known ? `<span class="s"><small>${rain}</small></span>` : ""}`;
-    if (known) {
+    // With 48 hours: as many as there are
+    const length = this._config.forecast_48h === true ? Math.round((2 * rows[rows.length - 1].t - rows[rows.length - 2].t - new Date().setMinutes(0, 0, 0)) / HOUR) : 24, soon = this._rainSoon();
+    el.querySelector(".chead").innerHTML = `<span class="t">${t.next24.replace("24", length)}</span>${soon ? `<span class="s">${soon}</span>` : known ? `<span class="s"><small>${rain}</small></span>` : ""}`;
+    if (known && !soon) {
       const b = el.querySelector(".chead b");
       b.style.cssText = "all:unset;color:var(--fg);font-size:1.33em;margin-left:.2em";
       b.textContent = amount ? this._rainText(wet.reduce((a, v) => a + v, 0)) : `${this._fmt(chance, 0)} %`;
@@ -3109,6 +3139,7 @@ const SMALL_STYLE = `<style>
   .about [data-extra] svg { height: 1.1em; width: 1.1em; vertical-align: -.2em; margin-right: .3em; fill: none; stroke: var(--icon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .about ha-icon { --mdc-icon-size: 1.1em; color: var(--icon); margin-right: .3em; vertical-align: -.1em; }
   .about [data-extra] { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .soon { margin-top: .6em; font-size: 1.6em; line-height: 1.2; } .soon[hidden] { display: none; } .soon svg { height: .95em; width: .95em; fill: ${BLUE}; vertical-align: -.1em; margin: 0 .35em 0 -.15em; } .soon.dry { color: var(--label); } .soon.dry svg { fill: var(--label); }
   /* without a forecast: one low row */
   .row_only section { padding: .9em 1.5em; } .row_only .temp { font-size: 4.6em; } .row_only .about { margin-top: .35em; font-size: 1.6em; }
   .row_only .now .weather { height: 7.6em; width: 11em; } .row_only.tight .now .weather { width: 8em; } .row_only .today span { font-size: 1.8em; }
@@ -3150,6 +3181,8 @@ ${BACKGROUND}
       </div>
       <div class="weather" id="weather" data-more="weather"></div>
     </div>
+    <div class="soon" data-more="weather" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path
+      d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg><span></span></div>
     <div class="days" id="days" data-more="weather"></div>
     <div class="dots" hidden><b></b><b></b></div>
   </section>
@@ -3184,8 +3217,9 @@ function buildSmallForm() {
         schema: [entity("weather", "weather"), entity("temperature", "sensor"), entity("humidity", "sensor"), entity("temperature_max", "sensor"), entity("temperature_min", "sensor")] },
       { name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown", options: values } } },
       { name: "", type: "grid", schema: [{ name: "days", selector: { number: { min: 0, max: FORECAST_DAYS, step: 1, mode: "box" } } },
-        { name: "forecast_view", selector: { select: { mode: "dropdown", options: [{ value: "days", label: l ? "Tage" : "Days" }, { value: "hours", label: text.next24 }] } } },
+        { name: "forecast_view", selector: { select: { mode: "dropdown", options: [{ value: "days", label: l ? "Tage" : "Days" }, { value: "hours", label: l ? "Stunden" : "Hours" }] } } },
         find(all.schema, (s) => s.name === "theme")] },
+      ...["rain_soon", "forecast_48h"].map((name) => find(all.schema, (s) => s.name === name)),
       find(all.schema, (s) => s.name === "weather_icons"),
       { name: "entities", type: "expandable", title: l ? "Regensensoren für den Hintergrund" : "Rain sensors for the background", icon: "mdi:weather-rainy",
         schema: [entity("raining", "binary_sensor"), entity("rain_total", "sensor")] },
@@ -3384,14 +3418,6 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     this._updateSun();
   }
 
-  /** The hours of the next 24 h: [{ t, ... }]; empty without an hourly forecast. */
-  _hourRows() {
-    const from = new Date().setMinutes(0, 0, 0);
-    const rows = ((this._fc && this._fc.rows.hourly) || []).map((r) => ({ ...r, t: Date.parse(r.datetime) }))
-      .filter((r) => r.t >= from && r.t < from + DAY && r.temperature != null).sort((a, b) => a.t - b.t);
-    return rows.length > 2 ? rows : [];
-  }
-
   /** One column for each hour. */
   _hourColumns() {
     const night = this._nightCheck();
@@ -3401,6 +3427,12 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
   _drawForecast() {
     const box = this._$("#days"), fc = this._fc, state = this._hass && this._state("weather");
     this._updateHighLow();
+    const soon = this._$(".soon"), text = fc && state ? this._rainSoon() : "";
+    if (soon) {
+      soon.hidden = !text;
+      soon.classList.toggle("dry", text === TEXT[this._lang].rain_none);
+      soon.lastElementChild.textContent = text;
+    }
     if (!box) return;
     const t = TEXT[this._lang], today = new Date().setHours(0, 0, 0, 0), dots = this._$(".dots");
     if (fc) fc.hour = new Date().setMinutes(0, 0, 0);

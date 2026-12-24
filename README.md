@@ -306,6 +306,10 @@ entities:
 - The next 24 hours with the temperature as a line and the rain as bars. If the entity gives no amount of rain, the bars show the chance of rain.
   Swipe sideways on the hours to see the later ones, or drag them with the mouse. A line and the weekday mark the start of the next day.
   To change the page, swipe on another part of the page or use the buttons.
+- `forecast_48h: true` shows 48 hours instead of 24. If the weather entity has fewer, you see as many as there are.
+- `rain_soon: true` shows at the top right of the hours when the next rain comes and how much, for example "Rain from 18:00, 3.3 mm", or until when it
+  rains. It looks 24 hours ahead and takes the place of the total. A single dry hour does not end the rain. Less than 0.1 mm per hour does
+  not count; if the entity gives no amounts, hours with a chance of at least 50 % count. Snow, sleet and hail are named.
 - It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
 - The images are the same [weather images](#weather-images) as on the other pages.
@@ -346,12 +350,14 @@ entities:
 | `fields` | – | Up to 4 extra values beside the humidity. From the weather entity: `wind`, `gust`, `wind_direction`, `pressure`, `dew_point`, `uv_index`, as far as it reports them. Or any other entity, such as `sensor.pool` |
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
+| `rain_soon` | `false` | One line that says when the next rain comes and how much, as on the [Forecast page](#forecast-page) |
+| `forecast_48h` | `false` | 48 hours instead of 24, if the weather entity has them |
 | `theme` | `ha` | `ha` (colours of the Home Assistant theme), `dark`, `light` or `auto` (light while the sun is up) |
 | `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `animated_background` | `true` | Animated background |
 | `background_…` | `true` | One switch for each weather condition, and `background_effect`, as for the [large card](#animated-background) |
 
-- Tap the forecast to switch between the days and the next 24 hours; two dots show which one is on. After 60 seconds it switches back
+- Tap the forecast to switch between the days and the hours; two dots show which one is on. After 60 seconds it switches back
   (`idle_return`, `0` = never). This needs a weather entity with an hourly forecast.
 - Every hour has its own column. Swipe sideways to see the later hours, or drag them with the mouse. The first hour of the next day shows the weekday.
 - If it is already warmer or colder than the forecast for today, the high or low follows the present temperature.
@@ -725,7 +731,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
