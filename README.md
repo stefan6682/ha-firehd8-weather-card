@@ -380,12 +380,21 @@ chart: true
 
 | Option | Default | Description |
 |---|---|---|
-| `entities` | – | `temperature` is required, `humidity` is optional. `temperature_max` and `temperature_min` are optional helpers for today; without them the values are calculated from the history |
+| `entities` | – | `temperature` is required, `humidity` is optional. `temperature_max` and `temperature_min` are optional helpers for today; without them the values are calculated from the history. `battery` is optional, see below |
 | `name` | area of the sensor | Without an area, the name of the sensor is used |
 | `chart` | `true` | Chart of the last 24 hours |
+| `chart_values` | `false` | Drag along the chart, or point with a mouse, to read time and value |
+| `chart_comfort` | `false` | Dashed lines in the chart at the limits of the comfortable range set below |
+| `chart_humidity` | `false` | Tap the chart to switch between temperature and humidity; two dots show which one is on. After 60 seconds it switches back (`idle_return` in YAML, `0` = never) |
 | `temperature_from`, `temperature_to` | `19`, `24` | Comfortable temperature in the unit of the sensor (66 and 75 for °F) |
 | `humidity_from`, `humidity_to` | `40`, `60` | Comfortable humidity in % |
+| `battery_warning` | `20` | YAML only: the battery turns orange at this value or below. For a sensor in volts there is no warning unless you set one, such as `2.4` |
 | `theme` | `ha` | `ha`, `dark`, `light` or `auto` |
+
+A tap on the chart opens the details of the temperature sensor, unless `chart_humidity` is on.
+
+For a sensor with a battery, select its battery sensor as `battery`: a small symbol with the value appears at the top right. It can be a sensor in
+% or in volts, or a binary sensor that is on when the battery is low.
 
 **Fire HD 8 Air Card**: air quality index on a colour scale, CO₂, VOC, temperature and humidity, and what airing does to the humidity.
 
@@ -681,7 +690,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room` and `?card=air` (the indoor cards, also with `&nochart`, `&title=Office`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room` and `?card=air` (the indoor cards, also with `&nochart`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

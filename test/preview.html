@@ -148,6 +148,7 @@
     const cur = parseFloat(states[id].state), rows = [];
     for (let m = 1440; m >= 0; m -= 4) {
       let v = cur;
+      if (id === "sensor.buro_ts0201_humidity") v = cur + 7 * (Math.sin(m / 190) - 0) + (m ? ((m * 53) % 7 - 3) / 3 : 0); // ?card=room&chart=values,comfort,humidity
       if (id === "sensor.buro_ts0201_temperature") v = cur + 1.3 * (Math.sin((m + 330) / 230) - Math.sin(330 / 230)) + (m ? ((m * 37) % 11 - 5) / 40 : 0);
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
@@ -239,8 +240,12 @@
     const pick = (keys) => Object.fromEntries((q.has("only") ? q.get("only").split(",").filter(Boolean) : keys).map((key) => [key, e[key]]));
     const room = q.get("card") === "room", chosen = pick(room ? ["temperature", "humidity"] : ["iaq", "air_quality", "co2", "voc", "indoor_humidity", "indoor_absolute_humidity", "absolute_humidity"]);
     if (room) for (const [key, id] of [["temperature", e.indoor_temperature], ["humidity", e.indoor_humidity]]) if (key in chosen) chosen[key] = id;
+    if (q.has("battery")) { // ?battery=87 (percent), 2.95V, on or off (binary sensor)
+      const v = q.get("battery"), id = `${/^o/.test(v) ? "binary_" : ""}sensor.batterie`;
+      put(id, v.replace("V", ""), /^o/.test(v) ? "" : v.endsWith("V") ? "V" : "%"); chosen.battery = id;
+    }
     for (const [key, v] of Object.entries(JSON.parse(q.get("set") || "{}"))) states[chosen[key]].state = String(v);
-    card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
+    card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
   } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
   else card.setConfig({ ...own, ...(q.has("source") ? { image_source: q.get("source") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
@@ -266,6 +271,10 @@
   document.body.appendChild(card);
   card.hass = { language: q.get("lang") || "de", states, callWS, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"));
+  if (q.has("humid") || q.has("read")) setTimeout(() => { // ?humid : the chart shows the humidity ; ?read=80 : value at a point of the chart (0 to 143)
+    if (q.has("humid")) card._showSeries("humidity");
+    if (q.has("read")) card._read(+q.get("read"));
+  }, 600);
   if (q.has("week") || q.has("range")) card._setRange(q.get("range") || "week");
   // The forecast has only invented pressure values: use the image of the scene
   if (SCENE) {

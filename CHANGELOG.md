@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.33.0 (2026-12-24)
+
+### Added
+- Room card: optional battery sensor, shown small at the top right. It turns orange when the battery is low.
+- Room card, options for the chart: read values by dragging (`chart_values`), show the limits of the comfortable range (`chart_comfort`) and tap to switch to the humidity (`chart_humidity`).
+
 ## 1.32.1 (2026-12-24)
 
 ### Changed
