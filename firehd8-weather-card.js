@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.30.0";
+const FHD8_VERSION = "1.31.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3130,6 +3130,8 @@ function buildSmallForm() {
     humidity: ["Humidity sensor (empty = from the weather entity)", "Luftfeuchtesensor (leer = aus der Wetter-Entität)"],
     temperature_max: ["Highest temperature today (empty = from the forecast)", "Höchste Temperatur heute (leer = aus der Vorhersage)"],
     temperature_min: ["Lowest temperature today (empty = from the forecast)", "Tiefste Temperatur heute (leer = aus der Vorhersage)"],
+    raining: ["Rain sensor (on while it rains; empty = weather entity)", "Regensensor (an, solange es regnet; leer = Wetter-Entität)"],
+    rain_total: ["Rain counter, total rain (tells raindrops, rain and heavy rain apart)", "Regenzähler, Regen gesamt (unterscheidet Tropfen, Regen und Starkregen)"],
     days: ["Days in the forecast (0 = no forecast, one row only)", "Tage in der Vorhersage (0 = ohne Vorhersage, nur eine Zeile)"],
     forecast_view: ["Forecast shows first (tap to switch)", "Vorhersage zeigt zuerst (Antippen wechselt)"],
     fields: [`Extra values, at most ${MAX_SMALL_FIELDS}`, `Weitere Werte, höchstens ${MAX_SMALL_FIELDS}`],
@@ -3148,7 +3150,9 @@ function buildSmallForm() {
         { name: "forecast_view", selector: { select: { mode: "dropdown", options: [{ value: "days", label: l ? "Tage" : "Days" }, { value: "hours", label: text.next24 }] } } },
         find(all.schema, (s) => s.name === "theme")] },
       find(all.schema, (s) => s.name === "weather_icons"),
-      { ...background, schema: background.schema.filter((s) => s.name !== "background_raindrops") }, // needs a rain sensor
+      { name: "entities", type: "expandable", title: l ? "Regensensoren für den Hintergrund" : "Rain sensors for the background", icon: "mdi:weather-rainy",
+        schema: [entity("raining", "binary_sensor"), entity("rain_total", "sensor")] },
+      background,
       all.schema[all.schema.length - 1], // version
     ],
     computeLabel: (s) => (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),

@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.31.0 (2026-12-24)
+
+### Added
+- Small card: rain sensor and rain counter for the animated background in the visual editor, and the switch for a few raindrops.
+
 ## 1.30.0 (2026-12-24)
 
 ### Added

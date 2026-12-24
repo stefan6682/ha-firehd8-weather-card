@@ -340,7 +340,7 @@ entities:
 
 | Option | Default | Description |
 |---|---|---|
-| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity. `temperature_max` and `temperature_min` are optional helpers for today; without them the forecast is used |
+| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity. `temperature_max` and `temperature_min` are optional helpers for today; without them the forecast is used. `raining` and `rain_total` are optional rain sensors for the background, see below |
 | `fields` | – | Up to 4 extra values beside the humidity. From the weather entity: `wind`, `gust`, `wind_direction`, `pressure`, `dew_point`, `uv_index`, as far as it reports them. Or any other entity, such as `sensor.pool` |
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
@@ -354,8 +354,10 @@ entities:
 - The hours are shown in steps of 3 or 4, with the weather at that time and the rain until the next step. A narrow card shows fewer hours.
 - If it is already warmer or colder than the forecast for today, the high or low follows the present temperature.
 - The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
-- The background follows the weather entity. In YAML you can add the sensors `raining`, `rain_total`, `wind`, `wind_direction`, `beaufort` and
-  `illuminance` of your own station; they are then used as for the large card.
+- The background follows the weather entity. With a rain sensor (`raining`) of your own, that sensor decides if it rains. With a rain counter
+  (`rain_total`) as well, the card tells a few raindrops, rain and heavy rain apart, as in the [large card](#animated-background).
+  Text and image still come from the weather entity.
+- In YAML you can also add `wind`, `wind_direction`, `beaufort` and `illuminance` of your own station; they are then used as for the large card.
 - YAML only: `language`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
 - Tap a value or the image to open its details in Home Assistant.
 
