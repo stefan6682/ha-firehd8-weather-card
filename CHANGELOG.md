@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.39.0 (2026-12-24)
+
+### Added
+- Card for all rooms: option `room_chart`. A tap on a room shows its last 24 hours below its line, a tap on the humidity those of the humidity.
+
 ## 1.38.1 (2026-12-24)
 
 ### Changed

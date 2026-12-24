@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.38.1";
+const FHD8_VERSION = "1.39.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3588,7 +3588,7 @@ const INDOOR_TEXT = {
     select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", since: "since", close_window: "Close window, getting cool",
   },
 };
-const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" };
+const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false };
 const AIR_TILES = { co2: 0, voc: 2, indoor_temperature: 1, indoor_humidity: 0 }; // with their decimals
 const BATTERY_WARNING = 20; // %
 const AIRING = 1; // g/m³: a smaller difference between inside and outside is hardly noticed
@@ -3628,12 +3628,15 @@ const INDOOR_STYLE = `<style>
   .room.tight .trend { border: 0; margin-top: .5em; padding-top: .8em; } .room.tight .trend div { font-size: 1.25em; } .room.tight .trend #span { color: var(--label); }
   .room.tight .trend figure { height: 6em; margin: .6em -1.5em; } .room.tight .trend path { stroke-width: 2px; }
   .room.tight.long .temp { font-size: 4.5em; }
+  /* card for all rooms: the chart of the room that was tapped, below its line; its area ends at the next line or at the edge of the card */
+  .rooms .trend { overflow: hidden; border: 0; margin: 0 -1.5em; padding: 0 1.5em 1em; } .rooms .trend:last-child { margin-bottom: -1.2em; padding-bottom: 1.2em; } .trend + .line { border-top: 1px solid var(--line); }
+  .rooms .trend figure { height: 6em; margin-bottom: .6em; } .tight .trend div { font-size: 1.25em; } .rooms.charts_on .line { cursor: pointer; }
   /* options of the chart: comfortable range, reading values, humidity */
   .room .trend svg .limit { stroke: var(--label); stroke-width: 1px; stroke-dasharray: 3 5; opacity: .75; }
   .trend small { position: absolute; right: 1.3em; font-size: 1.15em; line-height: 1; color: var(--label); transform: translateY(-1.25em); } .trend small.under { transform: translateY(.35em); }
   .room .trend svg .cursor { stroke: var(--label); stroke-width: 1px; } .room .trend svg .knob { stroke-width: 10px; stroke: var(--fg); } .room.values_on .trend { touch-action: pan-y; }
   .room .trend.reading #span { color: var(--fg); white-space: pre; }
-  .humid .trend .line { stroke: ${BLUE}; } .humid .trend path.area { fill: ${BLUE}; }
+  .humid .trend .line, .trend.humid .line { stroke: ${BLUE}; } .humid .trend path.area, .trend.humid path.area { fill: ${BLUE}; }
   .airhead { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 2em; margin-bottom: 1.5em; }
   .airhead .temp .unit { font-size: .3em; vertical-align: 1.55em; margin-left: .3em; letter-spacing: 0; } .airhead .grade { font-size: 1.9em; line-height: 1.2; } .grade .dot { width: .65em; height: .65em; margin-right: .45em; }
   .scale { height: 1em; } .scale em { top: -.5em; width: .7em; height: 2em; margin-left: -.35em; } .ticks { height: 2em; } .ticks span { font-size: 1.3em; }
@@ -3717,6 +3720,7 @@ function buildIndoorForm(air, rooms) {
     sensors: ["Temperature sensors of the rooms", "Temperatursensoren der Räume"], room_name: ["Name (empty = area or name of the sensor)", "Name (leer = Bereich oder Name des Sensors)"],
     chart: ["Chart of the last 24 hours", "Verlauf der letzten 24 Stunden"], chart_values: ["Read values by dragging", "Werte durch Ziehen ablesen"],
     chart_comfort: ["Show the limits of the comfortable range", "Grenzen des angenehmen Bereichs anzeigen"], chart_humidity: ["Tap to switch to humidity", "Antippen wechselt zur Luftfeuchte"],
+    room_chart: ["Tap a room to show its last 24 hours", "Antippen zeigt die letzten 24 Stunden des Raums"],
     temperature_from: ["Comfortable from (empty = 19 °C)", "Angenehm ab (leer = 19 °C)"], temperature_to: ["Comfortable up to (empty = 24 °C)", "Angenehm bis (leer = 24 °C)"],
     humidity_from: ["Humidity from (empty = 40 %)", "Luftfeuchte ab (leer = 40 %)"], humidity_to: ["Humidity up to (empty = 60 %)", "Luftfeuchte bis (leer = 60 %)"],
     iaq: ["Air quality index (IAQ)", "Luftqualitätsindex (IAQ)"], air_quality: ["Air quality as text (empty = from the index)", "Luftqualität als Text (leer = aus dem Index)"],
@@ -3738,6 +3742,7 @@ function buildIndoorForm(air, rooms) {
         ...rooms.map((title, i) => ({ name: `room_${i}`, type: "expandable", title, icon: "mdi:home-thermometer-outline",
           schema: [{ name: "name", label: labels.room_name[l], selector: { text: {} } }, { name: "humidity", selector: { entity: { filter: [{ domain: "sensor", device_class: "humidity" }] } } }, ...extras] })),
         { name: "", type: "grid", schema: [name, theme] },
+        { name: "room_chart", selector: { boolean: {} } },
         range,
       ] : air ? [
         { name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:air-filter", schema: ["iaq", "air_quality", "co2", "voc", "indoor_temperature", "indoor_humidity"].map((key) => entity(key)) },
@@ -3755,6 +3760,34 @@ function buildIndoorForm(air, rooms) {
     ],
     computeLabel: (s) => s.label || (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),
   };
+}
+
+/** A chart without every small step of the sensor: means of size values (10 minutes each), joined by a curve, with an area below.
+    at: the heights of all values; they are moved onto the curve. */
+function smoothCurve(list, y, size, at = []) {
+  const parts = [[]], end = BUCKETS - 1;
+  for (let i = 0; i < list.length; i += size) {
+    const some = list.slice(i, i + size).filter((v) => v != null);
+    if (!some.length) { parts.push([]); continue; }
+    const last = i + size >= list.length; // the present value stays as it is
+    parts[parts.length - 1].push([i ? (last ? end : i + (size - 1) / 2) : 0, Number(y(last ? some[some.length - 1] : some.reduce((a, b) => a + b, 0) / some.length))]);
+  }
+  let line = "", area = "";
+  for (const p of parts.filter((part) => part.length > 1)) {
+    let d = `M${p[0].join(" ")}`;
+    for (let i = 1; i < p.length; i++) { // level at every point, so the curve never swings beyond the values
+      const x = (p[i - 1][0] + p[i][0]) / 2;
+      d += `C${x} ${p[i - 1][1]} ${x} ${p[i][1]} ${p[i].join(" ")}`;
+      // The dot for reading sits on the curve that is drawn
+      for (let k = Math.ceil(p[i - 1][0]); k <= p[i][0]; k++) {
+        const f = (k - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+        if (at[k] != null) at[k] = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f * f * (3 - 2 * f);
+      }
+    }
+    line += d;
+    area += `${d}L${p[p.length - 1][0]} 170L${p[0][0]} 170Z`;
+  }
+  return { line, area };
 }
 
 /** What the indoor cards have in common: size, theme, taps, and what is comfortable. */
@@ -3783,7 +3816,7 @@ class FireHd8IndoorCard extends FireHd8WeatherCard {
       this._$(".root").addEventListener("click", (e) => {
         const more = e.target.closest("[data-more]");
         if (more && more.classList.contains("trend")) this._tapChart();
-        else if (more) this._moreInfo(this._entityFor(more.dataset.more));
+        else if (more) this._tap(more.dataset.more);
       });
       this._prepare();
     } else {
@@ -3801,6 +3834,8 @@ class FireHd8IndoorCard extends FireHd8WeatherCard {
     this._size = size;
     root.classList.toggle("tight", w / size < 37);
   }
+
+  _tap(key) { this._moreInfo(this._entityFor(key)); }
 
   _updateGraphics() {}
   _drawForecast() {}
@@ -3992,36 +4027,10 @@ class FireHd8RoomCard extends FireHd8IndoorCard {
     this._$(".trend .limit").setAttribute("d", limits);
 
     this._drawn = { list, value, at: list.map((v) => (v == null ? null : Number(y(v)))) };
-    this._drawSmooth(list, y, tight ? 4 : 3);
+    const curve = smoothCurve(list, y, tight ? 4 : 3, this._drawn.at);
+    path.setAttribute("d", curve.line);
+    this._$(".trend .area").setAttribute("d", curve.area);
     if (this._readAt != null) this._read(this._readAt);
-  }
-
-  /** Without every small step of the sensor: means of 40 minutes in half the width, else of 30 (4 or 3 values), joined by a curve, with a soft area below. */
-  _drawSmooth(list, y, size) {
-    const parts = [[]], end = BUCKETS - 1;
-    for (let i = 0; i < list.length; i += size) {
-      const some = list.slice(i, i + size).filter((v) => v != null);
-      if (!some.length) { parts.push([]); continue; }
-      const last = i + size >= list.length; // the present value stays as it is
-      parts[parts.length - 1].push([i ? (last ? end : i + (size - 1) / 2) : 0, Number(y(last ? some[some.length - 1] : some.reduce((a, b) => a + b, 0) / some.length))]);
-    }
-    let line = "", area = "";
-    for (const p of parts.filter((part) => part.length > 1)) {
-      let d = `M${p[0].join(" ")}`;
-      for (let i = 1; i < p.length; i++) { // level at every point, so the curve never swings beyond the values
-        const x = (p[i - 1][0] + p[i][0]) / 2;
-        d += `C${x} ${p[i - 1][1]} ${x} ${p[i][1]} ${p[i].join(" ")}`;
-        // The dot for reading sits on the curve that is drawn
-        for (let k = Math.ceil(p[i - 1][0]); k <= p[i][0]; k++) {
-          const f = (k - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
-          if (this._drawn.at[k] != null) this._drawn.at[k] = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f * f * (3 - 2 * f);
-        }
-      }
-      line += d;
-      area += `${d}L${p[p.length - 1][0]} 170L${p[0][0]} 170Z`;
-    }
-    this._$(".trend .line").setAttribute("d", line);
-    this._$(".trend .area").setAttribute("d", area);
   }
 
   /** Show time and value at a point of the chart; null = no longer. */
@@ -4104,7 +4113,7 @@ class FireHd8RoomCard extends FireHd8IndoorCard {
 class FireHd8RoomsCard extends FireHd8IndoorCard {
   static getConfigElement() { return newEditor("firehd8-rooms-card-editor"); }
   static getConfigForm() { return null; } // its form changes with the rooms, which only the editor above can do
-  static getStubConfig() { return { rooms: [], ...AIR_OPTIONS }; }
+  static getStubConfig() { return { rooms: [], ...ROOMS_OPTIONS }; }
 
   setConfig(config) {
     const rooms = roomList(config), entities = {};
@@ -4127,11 +4136,79 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
   _prepare() {
     this._$("#name").textContent = this._config.name || "";
     this._$("#name").hidden = !this._config.name;
+    this._$(".root").classList.toggle("charts_on", this._config.room_chart === true);
+    this._past = {};
+    this._open(null);
+  }
+
+  /* ----- option room_chart: the last 24 hours of the room that was tapped ----- */
+
+  /** A tap on the line shows the temperature, on the humidity the humidity; the same tap again closes it. Symbols open their sensor. */
+  _tap(key) {
+    if (this._config.room_chart !== true || !/^(temperature|humidity):/.test(key)) super._tap(key);
+    else this._open(key === this._opened ? null : key);
+  }
+
+  /** A tap on the chart opens the sensor in Home Assistant. */
+  _tapChart() { this._moreInfo(this._entityFor(this._opened)); }
+
+  /** key: "temperature:0", or null to close. It closes by itself after a minute (idle_return). */
+  _open(key) {
+    this._opened = key;
+    clearTimeout(this._closeTimer);
+    const old = this._$(".trend"), s = Number(this._config.idle_return);
+    if (old) old.remove();
+    if (!key) return;
+    if (s > 0) this._closeTimer = setTimeout(() => this._open(null), s * 1000);
+    const [kind, i] = key.split(":"), x = this._text;
+    this._$$(".line[data-more]")[i].insertAdjacentHTML("afterend", `<div class="trend${kind === "humidity" ? " humid" : ""}" data-more="${key}"><div><span>${x[`indoor_${kind}`]}, 24 h</span><span id="span"></span></div>
+      <figure><svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg></figure><div><span>−24 h</span><span>−12 h</span><span>${x.now}</span></div></div>`);
+    this._drawRoom();
+    this._fetchHistory();
+  }
+
+  _needsHistory() { return !!this._opened; }
+
+  async _fetchHistory() {
+    const key = this._opened, all = this._past, known = all && all[key], end = Date.now(), start = end - DAY;
+    if (!key || !this._hass || (known && (known.loading || end - known.end < 60000))) return;
+    const id = this._config.entities[key];
+    all[key] = { ...known, loading: true };
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: [id],
+        minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      all[key] = { list: this._bucket(res[id] || [], start, end), end };
+    } catch (e) {
+      console.warn("firehd8-weather-card: history fetch failed", e);
+      all[key] = { list: (known && known.list) || [], end: 0 }; // retry next time
+    }
+    if (all === this._past) this._drawRoom(); // else the card was changed meanwhile
+  }
+
+  _drawRoom() {
+    const el = this._$(".trend"), key = this._opened;
+    if (!el || !key) return;
+    const humid = key.startsWith("humidity"), digits = humid ? 0 : 1, least = humid ? 10 : 2, data = this._past[key] || {}, now = this._num(key);
+    const list = [...(data.list || [])], value = (v) => `${this._fmt(v, digits)}${humid ? " %" : "°"}`;
+    if (now != null && list.some((v) => v != null)) list[list.length - 1] = now;
+    const known = list.filter((v) => v != null), low = Math.min(...known), high = Math.max(...known), room = Math.max(0, least - (high - low)) / 2; // a least height, as in the room card
+    const curve = smoothCurve(list, (v) => (100 - ((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1), this._$(".root").classList.contains("tight") ? 4 : 3);
+    el.querySelector(".line").setAttribute("d", curve.line);
+    el.querySelector(".area").setAttribute("d", curve.area);
+    el.querySelector("#span").textContent = known.length ? `${value(low)} – ${value(high)}` : TEXT[this._lang][data.list ? "nodata" : "loading"];
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this._opened) this._open(null);
   }
 
   _updateValues() {
     this._writeValues();
-    this._$$(".line").forEach((line, i) => {
+    this._$$(".line[data-more]").forEach((line, i) => {
       const at = `:${i}`, $ = (sel) => line.querySelector(sel), room = this._config.rooms[i], comfort = this._comfort(at), degrees = $(".degrees span");
       if (comfort) degrees.textContent += "°";
       $(".dot").style.background = comfort ? comfort.color : "#777";
@@ -4147,6 +4224,7 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
       sign(".sign_window", !!open, open ? open.text : "", !!open && open.cold);
       sign(".sign_battery", this._battery(at).low, TEXT[this._lang].warn_battery, true);
     });
+    this._drawRoom();
   }
 }
 
@@ -4232,7 +4310,7 @@ class FireHd8RoomsCardEditor extends FireHd8SmallCardEditor {
   _setData(config) {
     const { rooms: _, ...rest } = config, rooms = roomList(config);
     this._config = config;
-    this._data = { ...AIR_OPTIONS, ...rest, sensors: rooms.map((r) => r.temperature), ...Object.fromEntries(rooms.map((r, i) => [`room_${i}`, r])) };
+    this._data = { ...ROOMS_OPTIONS, ...rest, sensors: rooms.map((r) => r.temperature), ...Object.fromEntries(rooms.map((r, i) => [`room_${i}`, r])) };
   }
 
   _update() {

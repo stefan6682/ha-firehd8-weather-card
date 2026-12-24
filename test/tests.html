@@ -144,7 +144,7 @@
   for (const width of [490, 350, 240]) {
     for (const more of ["", "&view=hours", "&days=0", "&soon&h48&values=wind,pressure", "&small=own&fx=rain&lang=en&hatheme=light"]) view(`small&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&nochart", "&battery=87&window=on&chart=values,comfort,humidity", "&battery=12&window=off&title=Office&lang=en"]) view(`card=room&grid&w=${width}${more}`, HALF[0] > width ? HALF : ROW);
-    for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
+    for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light", "&rooms=4&open=temperature:1", "&rooms=3&open=humidity:2&lang=en", "&open=temperature:5"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&only=iaq,co2"]) view(`card=air&grid&w=${width}${more}`, ROW);
   }
 
@@ -214,6 +214,43 @@
     warning("reported by both sensors", dwd([2, "STURMBÖEN", 1, 9]), dwd([2, "STURMBÖEN", 1, 9]), () => ["2", false, "Sturmböen", `${day(1)} bis ${day(9)}`, ""]);
     warning("MeteoAlarm", ["on", { awareness_level: "3; orange; Severe", event: "Wind", onset: iso(1), expires: iso(6) }], null, () => ["2", false, "Wind", `${day(1)} bis ${day(6)}`, ""]);
   }
+
+  /* chart of a room in the card for all rooms */
+  const ROOMS = [{ temperature: "sensor.a", humidity: "sensor.ah", window: "binary_sensor.w" }, { temperature: "sensor.b" }];
+  const rooms = (name, config, run, callWS = async (msg) => ({ [msg.entity_ids[0]]: [{ s: "18", lu: Date.now() / 1000 - 80000 }, { s: "21", lu: Date.now() / 1000 - 9000 }] })) => test(`room chart: ${name}`, () => {
+    const asked = [], opened = [], hass = makeHass({ "sensor.a": [20, { unit_of_measurement: "°C" }], "sensor.ah": [50, { unit_of_measurement: "%" }], "sensor.b": [22, { unit_of_measurement: "°C" }], "binary_sensor.w": "on" },
+      { callWS: async (msg) => { asked.push(msg.entity_ids[0]); return callWS(msg); } });
+    return withCard("firehd8-rooms-card", { rooms: ROOMS, ...config }, hass, async (card) => {
+      card.addEventListener("hass-more-info", (e) => opened.push(e.detail.entityId));
+      const root = card.shadowRoot, tap = async (sel) => { root.querySelector(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(30); };
+      const shown = () => [...root.querySelectorAll(".trend")].map((el) => [el.previousElementSibling.dataset.more, el.dataset.more, el.querySelector("#span").textContent, !!el.querySelector(".line").getAttribute("d")]);
+      await run({ card, tap, shown, asked, opened, hass, line: (i) => `.line[data-more="temperature:${i}"]` });
+    });
+  });
+  rooms("off at first, a tap opens the sensor", {}, async ({ tap, shown, opened, asked, line }) => { await tap(line(1)); equal([shown(), opened, asked], [[], ["sensor.b"], []]); });
+  rooms("a tap opens it below the room, a second tap closes it", { room_chart: true }, async ({ tap, shown, opened, line }) => {
+    await tap(line(0)); equal(shown(), [["temperature:0", "temperature:0", "18,0° – 21,0°", true]]);
+    await tap(line(0)); equal([shown(), opened], [[], []]);
+  });
+  rooms("only one is open, and the humidity has its own", { room_chart: true }, async ({ tap, shown, line }) => {
+    await tap(line(0)); await tap(line(1)); equal(shown().map((x) => x[1]), ["temperature:1"]);
+    await tap("[data-more=\"humidity:0\"]"); equal(shown().map((x) => x.slice(0, 2)), [["temperature:0", "humidity:0"]]);
+  });
+  rooms("symbols and the chart open their sensor", { room_chart: true }, async ({ tap, shown, opened, line }) => {
+    await tap(".sign_window"); equal([shown(), opened], [[], ["binary_sensor.w"]]);
+    await tap(line(1)); await tap(".trend"); equal([shown().length, opened], [1, ["binary_sensor.w", "sensor.b"]]);
+  });
+  rooms("the history is not loaded again at every tap", { room_chart: true }, async ({ tap, asked, line }) => { for (const i of [0, 0, 0, 1, 0]) await tap(line(i)); equal(asked, ["sensor.a", "sensor.b"]); });
+  rooms("it closes by itself", { room_chart: true, idle_return: 0.3 }, async ({ tap, shown, line }) => { await tap(line(0)); equal(shown().length, 1); await wait(500); equal(shown(), []); });
+  rooms("new values and a changed card", { room_chart: true }, async ({ card, tap, shown, hass, line }) => {
+    await tap(line(0));
+    card.hass = { ...hass, states: { ...hass.states, "sensor.a": state("sensor.a", 25, { unit_of_measurement: "°C" }) } };
+    equal(shown()[0][2], "18,0° – 25,0°", "range with the new value");
+    card.setConfig({ rooms: [ROOMS[1]], room_chart: true });
+    card.hass = hass;
+    equal(shown(), []);
+  });
+  rooms("no history", { room_chart: true }, async ({ tap, shown, line }) => { await tap(line(0)); equal(shown()[0].slice(2), ["Keine Daten", false]); }, async () => ({}));
 
   for (const [format, want] of [["decimal_comma", "1.234,5"], ["comma_decimal", "1,234.5"], ["space_comma", "1 234,5"], ["none", "1234.5"]]) {
     test(`number format ${format}`, () => withCard("firehd8-weather-card", { entities: {} }, makeHass({}, { locale: { language: "de", number_format: format, date_format: "language", time_format: "24" } }),

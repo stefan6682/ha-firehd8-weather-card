@@ -161,6 +161,8 @@
       let v = cur;
       if (id === "sensor.buro_ts0201_humidity") v = cur + 7 * (Math.sin(m / 190) - 0) + (m ? ((m * 53) % 7 - 3) / 3 : 0); // ?card=room&chart=values,comfort,humidity
       if (id === "sensor.buro_ts0201_temperature") v = cur + 1.3 * (Math.sin((m + 330) / 230) - Math.sin(330 / 230)) + (m ? ((m * 37) % 11 - 5) / 40 : 0);
+      if (/^sensor\.raum_\d_t/.test(id)) v = cur + 1.4 * (Math.sin((m + 60 * id[12]) / 230) - Math.sin((60 * id[12]) / 230));
+      if (/^sensor\.raum_\d_h/.test(id)) v = cur + 6 * Math.sin(m / 190);
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
@@ -277,7 +279,7 @@
     return room;
   });
   // ?card=room, ?card=air : the indoor cards; &window=on|off ; &nochart ; &only=iaq,co2 : only these sensors ; &title=... ; &set={"iaq":130} : other values
-  if (q.get("card") === "rooms") card.setConfig({ rooms, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
+  if (q.get("card") === "rooms") card.setConfig({ rooms, ...(q.has("open") ? { room_chart: true } : {}), ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
   else if (q.has("card")) {
     const pick = (keys) => Object.fromEntries((q.has("only") ? q.get("only").split(",").filter(Boolean) : keys).map((key) => [key, e[key]]));
     const room = q.get("card") === "room", chosen = pick(room ? ["temperature", "humidity"] : ["iaq", "air_quality", "co2", "voc", "indoor_humidity", "indoor_absolute_humidity", "absolute_humidity"]);
@@ -319,6 +321,7 @@
     if (q.has("humid")) card._showSeries("humidity");
     if (q.has("read")) card._read(+q.get("read"));
   }, 600);
+  if (q.get("open")) card._tap(q.get("open")); // ?card=rooms&open=temperature:1 : chart of a room ; &open= : only the option
   if (q.has("week") || q.has("range")) card._setRange(q.get("range") || "week");
   // The forecast has only invented pressure values: use the image of the scene
   if (SCENE) {
