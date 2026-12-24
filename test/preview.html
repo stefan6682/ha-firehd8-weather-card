@@ -191,7 +191,7 @@
     entities.weather = "weather.home";
     put("weather.home", "partlycloudy");
     states["weather.home"].attributes = { supported_features: { daily: 1, hourly: 2, twice_daily: 4, none: 0 }[kind] ?? 3, temperature_unit: "°C", precipitation_unit: "mm", friendly_name: "Zuhause", pressure: 1012.6, pressure_unit: "hPa",
-      temperature: 6.7, humidity: 95, wind_speed: +(q.get("wind") || 14), wind_speed_unit: "km/h", wind_bearing: 300 };
+      temperature: 0.4, humidity: 95, wind_speed: +(q.get("wind") || 14), wind_speed_unit: "km/h", wind_bearing: 300, wind_gust_speed: 32.4, dew_point: -0.3, uv_index: 1.2 };
     if (q.has("sky")) states["weather.home"].state = q.get("sky"); // ?sky=rainy : condition of the weather entity
     if (q.has("nowp")) delete states["weather.home"].attributes.pressure; // ?nowp : it reports no air pressure
   }
@@ -230,6 +230,9 @@
   } };
   const own = q.has("fields") ? { fields: q.get("fields").split(","), field_names: { "sensor.pool": "Pool" } } : {};
   const e = entities, days = q.has("days") ? { days: +q.get("days") } : {};
+  // ?days=0 : one row; ?view=hours ; ?values=wind,pressure,sensor.pool : extra values
+  if (q.has("view")) days.forecast_view = q.get("view");
+  if (q.has("values")) days.fields = q.get("values").split(",");
   if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
   else card.setConfig({ ...own, ...(q.has("source") ? { image_source: q.get("source") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });

@@ -324,9 +324,9 @@ A card less than 600 px wide, for example in one column of a dashboard or on a p
 
 ### Small card
 
-![Small card in rain, in sunshine and at night](images/small.jpg)
+![Small card with days and extra values, with hours, and as one row](images/small.jpg)
 
-A card of its own for any dashboard: weather, temperature, humidity and the next days, with the [animated background](#animated-background).
+A card of its own for any dashboard: weather, temperature with the high and low of today, humidity and the next days or hours, with the [animated background](#animated-background).
 It comes with the same file, so there is nothing more to install. Add a card, search for **Fire HD 8 Weather Card (small)** and select your weather entity.
 In YAML:
 
@@ -340,17 +340,23 @@ entities:
 
 | Option | Default | Description |
 |---|---|---|
-| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity |
-| `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer |
+| `entities` | – | `weather` is required. `temperature` and `humidity` are optional; without them, or while they have no value, the values come from the weather entity. `temperature_max` and `temperature_min` are optional helpers for today; without them the forecast is used |
+| `fields` | – | Up to 4 extra values beside the humidity. From the weather entity: `wind`, `gust`, `wind_direction`, `pressure`, `dew_point`, `uv_index`, as far as it reports them. Or any other entity, such as `sensor.pool` |
+| `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
+| `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
 | `theme` | `ha` | `ha` (colours of the Home Assistant theme), `dark`, `light` or `auto` (light while the sun is up) |
 | `animated_background` | `true` | Animated background |
 | `background_…` | `true` | One switch for each weather condition, and `background_effect`, as for the [large card](#animated-background) |
 
+- Tap the forecast to switch between the days and the next 24 hours; two dots show which one is on. After 60 seconds it switches back
+  (`idle_return`, `0` = never). This needs a weather entity with an hourly forecast.
+- The hours are shown in steps of 3 or 4, with the weather at that time and the rain until the next step. A narrow card shows fewer hours.
+- If it is already warmer or colder than the forecast for today, the high or low follows the present temperature.
 - The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
 - The background follows the weather entity. In YAML you can add the sensors `raining`, `rain_total`, `wind`, `wind_direction`, `beaufort` and
   `illuminance` of your own station; they are then used as for the large card.
-- YAML only: `language`, `weather_icons`, `rain_bars`, `moon_phase`, as for the [large card](#options).
-- Tap a value, the image or the forecast to open its details in Home Assistant.
+- YAML only: `language`, `weather_icons`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
+- Tap a value or the image to open its details in Home Assistant.
 
 ### Your own fields
 
@@ -621,7 +627,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

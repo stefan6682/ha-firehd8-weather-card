@@ -5,6 +5,17 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.29.0 (2026-12-24)
+
+### Added
+- Small card: tap the forecast to switch between the days and the next 24 hours. `forecast_view` sets which one comes first.
+- Small card: high and low of today beside the temperature, from your helpers or from the forecast.
+- Small card: up to 4 extra values beside the humidity (`fields`), from the weather entity or any other entity.
+- Small card: `days: 0` makes it one low row without the forecast.
+
+### Changed
+- Small card: a tap on the forecast no longer opens the weather entity if it has an hourly forecast. A tap on the image still does.
+
 ## 1.28.0 (2026-12-24)
 
 ### Added
