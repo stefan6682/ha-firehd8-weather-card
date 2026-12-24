@@ -144,7 +144,7 @@
   for (const width of [490, 350, 240]) {
     for (const more of ["", "&view=hours", "&days=0", "&soon&h48&values=wind,pressure", "&small=own&fx=rain&lang=en&hatheme=light"]) view(`small&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&nochart", "&battery=87&window=on&chart=values,comfort,humidity", "&battery=12&window=off&title=Office&lang=en"]) view(`card=room&grid&w=${width}${more}`, HALF[0] > width ? HALF : ROW);
-    for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light", "&rooms=4&open=temperature:1", "&rooms=3&open=humidity:2&lang=en", "&open=temperature:5"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
+    for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light", "&rooms=4&open=temperature:1", "&rooms=3&open=humidity:2&lang=en", "&open=temperature:5", "&presence=on"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&only=iaq,co2"]) view(`card=air&grid&w=${width}${more}`, ROW);
   }
 
@@ -251,6 +251,17 @@
     equal(shown(), []);
   });
   rooms("no history", { room_chart: true }, async ({ tap, shown, line }) => { await tap(line(0)); equal(shown()[0].slice(2), ["Keine Daten", false]); }, async () => ({}));
+
+  for (const [value, want] of [["on", "Jemand ist da"], ["off", null], ["unavailable", null], [null, null]]) {
+    test(`presence in the card for all rooms: ${value || "sensor missing"}`, () => withCard("firehd8-rooms-card", { room_chart: true, rooms: [{ temperature: "sensor.b" }, { temperature: "sensor.a", presence: "binary_sensor.p" }] },
+      makeHass({ "sensor.a": 20, "sensor.b": 21, ...(value ? { "binary_sensor.p": value } : {}) }), (card) => {
+        const signs = [...card.shadowRoot.querySelectorAll(".sign_presence")], el = signs[1];
+        let opened = "";
+        card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; });
+        equal([signs[0].hasAttribute("hidden"), el.hasAttribute("hidden") ? null : el.querySelector("title").textContent], [true, want]);
+        if (want) { el.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal([opened, !!card.shadowRoot.querySelector(".trend")], ["binary_sensor.p", false], "a tap opens the sensor, not the chart"); }
+      }));
+  }
 
   for (const [format, want] of [["decimal_comma", "1.234,5"], ["comma_decimal", "1,234.5"], ["space_comma", "1 234,5"], ["none", "1234.5"]]) {
     test(`number format ${format}`, () => withCard("firehd8-weather-card", { entities: {} }, makeHass({}, { locale: { language: "de", number_format: format, date_format: "language", time_format: "24" } }),

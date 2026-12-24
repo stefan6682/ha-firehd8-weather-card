@@ -276,6 +276,7 @@
     };
     add("temperature", room.temperature, t, "°C");
     if (h != null) { add("humidity", `${id}_humidity`, h, "%"); add("battery", `${id}_battery`, battery, "%"); add("window", `binary_sensor.raum_${i}_window`, open); }
+    if (q.has("presence")) { put(`binary_sensor.raum_${i}_presence`, q.get("presence") || (i % 2 ? "off" : "on")); room.presence = `binary_sensor.raum_${i}_presence`; } // ?card=rooms&presence : in every second room ; =on|off : all
     return room;
   });
   // ?card=room, ?card=air : the indoor cards; &window=on|off ; &nochart ; &only=iaq,co2 : only these sensors ; &title=... ; &set={"iaq":130} : other values

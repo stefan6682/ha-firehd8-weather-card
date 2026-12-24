@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.40.0 (2026-12-24)
+
+### Added
+- Card for all rooms: optional presence or motion sensor for each room (`presence`). A small blue person shows that somebody is in the room.
+
 ## 1.39.0 (2026-12-24)
 
 ### Added

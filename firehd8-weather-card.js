@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.39.0";
+const FHD8_VERSION = "1.40.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3577,7 +3577,7 @@ const INDOOR_TEXT = {
     drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
     classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
     indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
-    select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", since: "seit", close_window: "Fenster schließen, es wird kühl",
+    select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
   },
   en: {
     select_room: "Please select a temperature sensor", select_air: "Please select a sensor for the air quality", air: "Indoor air", day: "Last 24 hours", now: "Now",
@@ -3585,14 +3585,15 @@ const INDOOR_TEXT = {
     drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
     classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
     indoor_temperature: "Temperature", indoor_humidity: "Humidity",
-    select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", since: "since", close_window: "Close window, getting cool",
+    select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
   },
 };
 const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false };
 const AIR_TILES = { co2: 0, voc: 2, indoor_temperature: 1, indoor_humidity: 0 }; // with their decimals
 const BATTERY_WARNING = 20; // %
 const AIRING = 1; // g/m³: a smaller difference between inside and outside is hardly noticed
-const ROOM_SENSORS = ["temperature", "humidity", "window", "battery"]; // of each room in the card for all rooms
+const PERSON = "M12 3.800a3.700 3.700 0 1 1 0 7.400a3.700 3.700 0 0 1 0-7.400zM4.800 20.200c0-4.400 3-7 7.200-7s7.200 2.600 7.200 7z";
+const ROOM_SENSORS = ["temperature", "humidity", "window", "battery", "presence"]; // of each room in the card for all rooms
 
 const INDOOR_STYLE = `<style>
   .title { font-size: 1.6em; color: var(--label); margin-bottom: .55em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
@@ -3607,11 +3608,12 @@ const INDOOR_STYLE = `<style>
   .line { display: flex; align-items: center; padding: .85em 0; } .line + .line { border-top: 1px solid var(--line); } .line:first-child { padding-top: 0; } .line:last-child { padding-bottom: 0; }
   .line .dot { flex: none; width: 1.05em; height: 1.05em; margin-right: 1.1em; } .who { flex: 1; min-width: 0; display: flex; align-items: baseline; }
   .who span, .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; } .who span { flex: 0 1 auto; font-size: 1.9em; } .who small { flex: 1 1 0; font-size: 1.4em; color: var(--label); margin-left: 1em; }
-  .signs { flex: none; display: flex; gap: .5em; color: var(--label); margin-left: .6em; } .signs [hidden] { display: none; }
+  .signs { flex: none; display: flex; gap: .5em; color: var(--label); margin-left: .6em; } .signs [hidden] { display: none; } .signs .sign_presence { color: ${BLUE}; fill: currentColor; }
   .line .humidity { flex: none; width: 6em; text-align: right; color: var(--label); white-space: nowrap; } .line .humidity span { font-size: 1.6em; } .line .humidity .unit { margin-left: .2em; color: inherit; }
   .line .degrees { flex: none; width: 7.8em; text-align: right; white-space: nowrap; } .line .degrees span { font-size: 2.3em; font-weight: bold; }
   .tight .who { display: block; } .tight .who span, .tight .who small { display: block; margin: 0; } .tight .who span { font-size: 1.6em; } .tight .who small { font-size: 1.25em; }
   .tight .line .dot { margin-right: .9em; } .tight .line .humidity { width: 4.9em; } .tight .line .humidity span { font-size: 1.4em; } .tight .line .degrees { width: 5.9em; } .tight .line .degrees span { font-size: 1.9em; } .tight .signs { gap: .2em; margin-left: .3em; }
+  .people.tight .signs { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 0 .2em; } .people.tight .signs svg { width: 1.75em; height: 1.75em; } /* one above the other, to leave room for the name */
   .ring { flex: none; position: relative; width: 9.4em; height: 9.4em; } .tight .ring { width: 7.6em; height: 7.6em; }
   .ring svg { width: 100%; height: 100%; display: block; fill: none; stroke-width: 4; } .ring circle { stroke: var(--line); } .ring circle + circle { stroke: ${BLUE}; stroke-linecap: round; }
   .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2em; } .tight .ring span { font-size: 1.7em; }
@@ -3716,7 +3718,7 @@ function buildIndoorForm(air, rooms) {
     temperature: ["Temperature sensor", "Temperatursensor"], humidity: ["Humidity sensor (optional)", "Luftfeuchtesensor (optional)"],
     temperature_max: ["Highest temperature today (empty = calculated)", "Höchste Temperatur heute (leer = berechnet)"],
     temperature_min: ["Lowest temperature today (empty = calculated)", "Tiefste Temperatur heute (leer = berechnet)"],
-    battery: ["Battery of the sensor (optional)", "Batterie des Sensors (optional)"], window: ["Window (optional)", "Fenster (optional)"],
+    battery: ["Battery of the sensor (optional)", "Batterie des Sensors (optional)"], window: ["Window (optional)", "Fenster (optional)"], presence: ["Presence or motion sensor (optional)", "Präsenz- oder Bewegungssensor (optional)"],
     sensors: ["Temperature sensors of the rooms", "Temperatursensoren der Räume"], room_name: ["Name (empty = area or name of the sensor)", "Name (leer = Bereich oder Name des Sensors)"],
     chart: ["Chart of the last 24 hours", "Verlauf der letzten 24 Stunden"], chart_values: ["Read values by dragging", "Werte durch Ziehen ablesen"],
     chart_comfort: ["Show the limits of the comfortable range", "Grenzen des angenehmen Bereichs anzeigen"], chart_humidity: ["Tap to switch to humidity", "Antippen wechselt zur Luftfeuchte"],
@@ -3740,7 +3742,8 @@ function buildIndoorForm(air, rooms) {
       ...(rooms ? [
         { name: "sensors", selector: { entity: { multiple: true, reorder: true, filter: [{ domain: "sensor", device_class: "temperature" }] } } },
         ...rooms.map((title, i) => ({ name: `room_${i}`, type: "expandable", title, icon: "mdi:home-thermometer-outline",
-          schema: [{ name: "name", label: labels.room_name[l], selector: { text: {} } }, { name: "humidity", selector: { entity: { filter: [{ domain: "sensor", device_class: "humidity" }] } } }, ...extras] })),
+          schema: [{ name: "name", label: labels.room_name[l], selector: { text: {} } }, { name: "humidity", selector: { entity: { filter: [{ domain: "sensor", device_class: "humidity" }] } } }, ...extras,
+            { name: "presence", selector: { entity: { filter: [{ domain: "binary_sensor", device_class: ["occupancy", "presence", "motion", "moving"] }] } } }] })),
         { name: "", type: "grid", schema: [name, theme] },
         { name: "room_chart", selector: { boolean: {} } },
         range,
@@ -4126,7 +4129,7 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
     const sign = (path, key, i, more = "") => `<svg viewBox="0 0 24 24" class="sign_${key}" data-more="${key}:${i}" role="img" hidden><title></title><path d="${path}"/>${more}</svg>`;
     return `<div class="root rooms"><section data-page="main"><div class="title" id="name"></div><div class="lines">${this._config.rooms.map((room, i) => `
       <div class="line" data-more="temperature:${i}"><b class="dot"></b><div class="who"><span></span><small></small></div>
-        <div class="signs">${sign(WINDOW, "window", i)}${sign(BATTERY, "battery", i)}</div>
+        <div class="signs">${sign(PERSON, "presence", i)}${sign(WINDOW, "window", i)}${sign(BATTERY, "battery", i)}</div>
         <div class="humidity"${room.humidity ? ` data-more="humidity:${i}"><span data-v="humidity:${i}" data-d="0"></span><span class="unit" data-u="humidity:${i}"></span>` : ">"}</div>
         <div class="degrees"><span data-v="temperature:${i}" data-d="1"></span></div></div>`).join("")}</div></section>${THEME_HOLDER}</div>`;
   }
@@ -4137,6 +4140,7 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
     this._$("#name").textContent = this._config.name || "";
     this._$("#name").hidden = !this._config.name;
     this._$(".root").classList.toggle("charts_on", this._config.room_chart === true);
+    this._$(".root").classList.toggle("people", this._config.rooms.some((room) => room.presence));
     this._past = {};
     this._open(null);
   }
@@ -4214,13 +4218,15 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
       $(".dot").style.background = comfort ? comfort.color : "#777";
       $(".who span").textContent = roomName(this._hass, room.name, room.temperature);
       $(".who small").textContent = comfort ? comfort.text : TEXT[this._lang].nodata;
-      // Only what needs attention: an open window and a low battery
+      // Only what matters now: somebody in the room, an open window and a low battery
       const open = this._window(at), sign = (sel, shown, text, low) => {
         const el = $(sel);
         el.toggleAttribute("hidden", !shown);
         el.classList.toggle("low", low);
         el.firstElementChild.textContent = text;
       };
+      const presence = this._state(`presence${at}`);
+      sign(".sign_presence", !!presence && presence.state === "on", this._text.occupied, false);
       sign(".sign_window", !!open, open ? open.text : "", !!open && open.cold);
       sign(".sign_battery", this._battery(at).low, TEXT[this._lang].warn_battery, true);
     });

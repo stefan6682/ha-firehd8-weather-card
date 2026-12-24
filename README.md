@@ -432,7 +432,7 @@ With a window sensor as `window`, the card shows when the window is open and sin
 After a restart of Home Assistant the time can be that of the restart.
 
 **Fire HD 8 Rooms Card**: all rooms in one card, one line each, with temperature, humidity and a coloured dot that shows whether the room is
-comfortable. Symbols appear only when a window is open or a battery is low.
+comfortable. Symbols appear only when somebody is in the room, a window is open or a battery is low.
 
 ```yaml
 type: custom:firehd8-rooms-card
@@ -442,6 +442,7 @@ rooms:
     humidity: sensor.office_humidity        # optional, like the rest
     window: binary_sensor.office_window
     battery: sensor.office_battery
+    presence: binary_sensor.office_presence
   - temperature: sensor.bedroom_temperature
     name: Bedroom
     temperature_from: 16                    # this room may be cooler
@@ -449,7 +450,7 @@ rooms:
 
 | Option | Default | Description |
 |---|---|---|
-| `rooms` | – | The rooms in their order. Each needs `temperature`; `humidity`, `window`, `battery` and `name` are optional |
+| `rooms` | – | The rooms in their order. Each needs `temperature`; `humidity`, `window`, `battery`, `presence` and `name` are optional |
 | `name` | – | Title of the card |
 | `temperature_from`, `temperature_to`, `humidity_from`, `humidity_to` | as above | Comfortable range for all rooms. In YAML a room can have its own |
 | `room_chart` | `false` | Tap a room to show its last 24 hours below its line |
@@ -460,6 +461,8 @@ rooms:
   or battery sensor, it is filled in; you can change or clear it.
 - Without a name, a room is called like the area of its sensor.
 - Tap a room to open its temperature, or the humidity or a symbol to open that sensor.
+- With a presence or motion sensor as `presence`, a small blue person appears while somebody is in the room. A pure motion sensor only knows
+  whether something moved, so somebody sitting still can look like an empty room.
 - With `room_chart: true` a tap on a room shows the last 24 hours of its temperature right below, and a tap on the humidity those of the humidity.
   One chart is open at a time. Tap again to close it; it also closes after 60 seconds (`idle_return` in YAML, `0` = never). Tap the chart to open the sensor.
 
@@ -758,7 +761,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
