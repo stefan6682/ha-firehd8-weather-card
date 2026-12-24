@@ -143,6 +143,7 @@
     const footer = card.shadowRoot.querySelector("footer"), box = footer.getBoundingClientRect(), parts = [...footer.children].filter((el) => el.getClientRects().length), nav = footer.querySelector("nav");
     for (const el of [...parts, ...nav.children]) { const r = el.getBoundingClientRect(); check(r.left >= box.left - 1 && r.right <= box.right + 1 && r.bottom <= box.bottom + 1, `"${el.textContent.trim()}" is outside the footer`); }
     for (const el of nav.children) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent.trim()}" is cut off`);
+    if (size === WIDE && nav.children.length > 7 && card._config.navigation === "icons") { const [a, b] = [...nav.children].map((el) => el.getBoundingClientRect().left); check(b - a >= 55, `the icons are only ${Math.round(b - a)} px apart`); }
     if (size === WIDE) for (const el of parts) if (el !== nav) { const a = el.getBoundingClientRect(), b = nav.getBoundingClientRect(); check(a.right <= b.left + 1 || a.left >= b.right - 1, `"${el.textContent.trim()}" lies on the navigation`); }
   });
   for (const size of [WIDE, NARROW]) view("scene=rain&forecast&page=rooms&rooms=2", size, (card) => {

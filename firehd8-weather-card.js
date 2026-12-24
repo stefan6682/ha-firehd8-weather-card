@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.42.1";
+const FHD8_VERSION = "1.42.2";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -614,6 +614,7 @@ const FHD8_STYLE = `<style>
   /* more than seven pages: the buttons share the room that date and time leave */
   .crowded footer { grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); column-gap: .8em; } .crowded nav { min-width: 0; }
   .crowded nav.many button { flex: 0 1 auto; min-width: 0; padding: 0 .5em; font-size: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crowded nav.many .with_icon { font-size: 1.9em; padding: 0 .35em; } .crowded nav.many .with_icon span { font-size: .7em; }
+  .crowded.icons_only:not(.narrow) nav.many .with_icon { width: 3em; padding: 0; } /* more apart, as far as there is room */
   .crowded .updated, .crowded .warning { line-height: 1.1; white-space: normal; }
   .with_icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em; --mdc-icon-size: 1.45em; }
   .with_icon svg { height: 1.45em; width: 1.45em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -2374,6 +2375,7 @@ class FireHd8WeatherCard extends HTMLElement {
     nav.classList.toggle("many", nav.children.length > 4);
     this._$(".root").classList.toggle("crowded", nav.children.length > 7);
     this._$(".root").classList.toggle("words", !["icons", "icons_text"].includes(this._config.navigation));
+    this._$(".root").classList.toggle("icons_only", this._config.navigation === "icons");
     nav.style.setProperty("--columns", Math.ceil(nav.children.length / 2)); // for names in two rows
   }
 
