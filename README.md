@@ -304,6 +304,8 @@ entities:
 - A blue bar behind each day shows how much rain is expected, compared with the wettest day. In a [narrow card](#narrow-card) the bar lies behind the amount.
   If the entity gives no amounts, the bars show the chance of rain. `rain_bars: false` hides them.
 - The next 24 hours with the temperature as a line and the rain as bars. If the entity gives no amount of rain, the bars show the chance of rain.
+  Swipe sideways on the hours to see the later ones, or drag them with the mouse. A line and the weekday mark the start of the next day.
+  To change the page, swipe on another part of the page or use the buttons.
 - It works with any weather integration of Home Assistant that has a forecast. What you see depends on it: without hourly values the
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
 - The images are the same [weather images](#weather-images) as on the other pages.
@@ -351,7 +353,7 @@ entities:
 
 - Tap the forecast to switch between the days and the next 24 hours; two dots show which one is on. After 60 seconds it switches back
   (`idle_return`, `0` = never). This needs a weather entity with an hourly forecast.
-- Every hour has its own column. Swipe sideways to see the later hours, or drag them with the mouse.
+- Every hour has its own column. Swipe sideways to see the later hours, or drag them with the mouse. The first hour of the next day shows the weekday.
 - If it is already warmer or colder than the forecast for today, the high or low follows the present temperature.
 - The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
 - The background follows the weather entity. With a rain sensor (`raining`) of your own, that sensor decides if it rains. With a rain counter
@@ -723,7 +725,7 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
 `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).

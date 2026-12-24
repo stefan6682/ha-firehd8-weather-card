@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.36.0 (2026-12-24)
+
+### Added
+- Large and small card: in the hourly forecast, the first hour of the next day shows the weekday.
+
+### Changed
+- Large card: the Forecast page shows every hour with weather image and temperature instead of every third, and the hours can be scrolled sideways with a finger or the mouse.
+
 ## 1.35.0 (2026-12-24)
 
 ### Added

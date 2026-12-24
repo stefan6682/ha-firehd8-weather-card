@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.35.0";
+const FHD8_VERSION = "1.36.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -567,8 +567,9 @@ const FHD8_STYLE = `<style>
   .day .bar { position: absolute; z-index: -1; left: 14%; right: 14%; bottom: 2.2em; height: calc(var(--rain) * 12.4em); min-height: .3em; background: ${BLUE}; opacity: .38; border-radius: .4em .4em 0 0; }
   .days > .msg { flex: 1; font-size: 2em; line-height: 1.4; color: var(--label); text-align: center; }
   .hours { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: .6em; }
-  .hplot { flex: 1; min-height: 0; } .hplot svg { width: 100%; height: 100%; display: block; overflow: visible; }
-  .hplot text { fill: var(--label); text-anchor: middle; } .hplot .t { fill: var(--fg); } .hplot image { filter: var(--edge, none); }
+  .hplot { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .hplot::-webkit-scrollbar { display: none; }
+  .hplot svg { height: 100%; display: block; } .hplot.more { cursor: grab; }
+  .hplot text { fill: var(--label); text-anchor: middle; } .hplot .t, .hplot .d { fill: var(--fg); } .hplot .d { font-weight: bold; } .hplot image { filter: var(--edge, none); }
 
   .area { flex: 1; min-height: 0; position: relative; overflow: hidden; }
   .holder { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: normal; }
@@ -1526,12 +1527,14 @@ class FireHd8WeatherCard extends HTMLElement {
       const range = e.target.closest("[data-range]");
       if (range) this._setRange(range.dataset.range);
       else if (go) this._show(go.dataset.goto);
+      else if (more && more.id === "hours" && this._scrolled) this._scrolled = false; // dragged with the mouse, not clicked
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
     watchPictures(root);
     this._$("#theme").addEventListener("click", () => this._switchTheme());
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
     this._bindSwipe(root);
+    if (this._$(".hplot")) this._bindScroll(this._$(".hplot")); // no Forecast page without a weather entity
     this._$$(".chart[data-chart]").forEach((el) => this._bindChart(el));
 
     this._embedded = [];
@@ -1555,6 +1558,7 @@ class FireHd8WeatherCard extends HTMLElement {
       if (this._fc && this._fc.failed) this._dropForecast(); // try again
       this._subscribeForecast();
       this._drawForecast();
+      this._$(".hplot").scrollLeft = 0;
     }
     if (this._needsRainSums()) this._fetchRainSums();
     if (this._needsRain24()) this._fetchRain24();
@@ -1574,8 +1578,8 @@ class FireHd8WeatherCard extends HTMLElement {
     // Dragging a control of an extra card must not change the page either
     const control = (n) => n.matches && (n.matches("input, select, textarea, [role=slider]") || n.localName.includes("slider"));
     root.addEventListener("touchstart", (e) => {
-      // Dragging on a plot reads values, so it must not change the page
-      start = e.target.closest(".plot") || e.composedPath().some(control) ? null : e.touches[0];
+      // Dragging on a plot reads values, and on the hours scrolls them, so it must not change the page
+      start = e.target.closest(".plot, .hplot.more") || e.composedPath().some(control) ? null : e.touches[0];
     }, { passive: true });
     root.addEventListener("touchend", (e) => {
       if (!start) return;
@@ -1586,6 +1590,27 @@ class FireHd8WeatherCard extends HTMLElement {
       const next = pages[pages.indexOf(this._page) + (dx < 0 ? 1 : -1)];
       if (next) this._show(next);
     }, { passive: true });
+  }
+
+  /** The hours are scrolled by the browser with a finger or a touchpad; with a mouse they can be dragged. */
+  _bindScroll(box) {
+    let start = null;
+    this._scrolled = false;
+    box.addEventListener("dragstart", (e) => e.preventDefault()); // the browser would drag the image
+    box.addEventListener("pointerdown", (e) => {
+      this._scrolled = false;
+      start = e.pointerType === "mouse" && e.button === 0 && box.scrollWidth > box.clientWidth ? { x: e.clientX, left: box.scrollLeft } : null;
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      if (!e.buttons) { start = null; return; } // released outside of the card
+      if (!this._scrolled && Math.abs(e.clientX - start.x) > 5) {
+        this._scrolled = true;
+        try { box.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      }
+      if (this._scrolled) box.scrollLeft = start.left + start.x - e.clientX;
+    });
+    box.addEventListener("pointerup", () => { start = null; });
   }
 
   _moreInfo(entityId) {
@@ -1702,14 +1727,23 @@ class FireHd8WeatherCard extends HTMLElement {
     return (r) => r.condition === "clear-night" || (!!sun && (clock(r.t) < clock(sun.rise) || clock(r.t) >= clock(sun.set)));
   }
 
-  /** The next 24 hours: temperature as a line, rain as bars, every third hour with image and value. False without data. */
+  /** Label of an hour, { text, day }: the first hour of a new day shows the weekday. */
+  _hourLabel(t, before) {
+    const d = new Date(t), day = before != null && d.toDateString() !== new Date(before).toDateString(), name = day ? d.toLocaleDateString(this._lang, { weekday: "short" }) : "";
+    return { day, text: !day ? this._time(t) : d.getHours() ? `${name} ${this._time(t)}` : name };
+  }
+
+  /** The next 24 hours, to be scrolled sideways: temperature as a line, rain as bars, every hour with image and value. False without data. */
   _drawHours(el) {
     const from = new Date().setMinutes(0, 0, 0), rows = (this._fc.rows.hourly || [])
       .map((r) => ({ ...r, t: Date.parse(r.datetime) })).filter((r) => r.t >= from && r.t < from + DAY && r.temperature != null).sort((a, b) => a.t - b.t);
     if (rows.length < 3) return false;
     el.hidden = false; // to measure it
-    const t = TEXT[this._lang], em = this._size || 10, plot = el.querySelector(".hplot"), W = plot.clientWidth, H = plot.clientHeight;
-    if (!W || !H) return true;
+    const t = TEXT[this._lang], em = this._size || 10, plot = el.querySelector(".hplot"), room = plot.clientWidth, H = plot.clientHeight;
+    if (!room || !H) return true;
+    const least = 6.9 * em, column = rows.length * least > room ? room / (Math.floor(room / least - 0.5) + 0.5) : room / rows.length; // half an hour at the edge shows that there is more
+    const W = Math.round(rows.length * column);
+    plot.classList.toggle("more", W > room + 1);
     const amount = rows.some((r) => r.precipitation != null), wet = rows.map((r) => (amount ? r.precipitation : r.precipitation_probability) || 0);
     const chance = Math.max(...rows.map((r) => r.precipitation_probability || 0));
     const known = amount || rows.some((r) => r.precipitation_probability != null);
@@ -1721,27 +1755,27 @@ class FireHd8WeatherCard extends HTMLElement {
       b.textContent = amount ? this._rainText(wet.reduce((a, v) => a + v, 0)) : `${this._fmt(chance, 0)} %`;
     }
 
-    const gap = rows[1].t - rows[0].t, start = rows[0].t, end = rows[rows.length - 1].t + gap, L = 1.5 * em, R = 0.5 * em;
-    const x = (ms) => L + ((ms - start) / (end - start)) * (W - L - R);
-    const image = 6 * em, top = image + 2.4 * em, bottom = H - 2.6 * em; // images, then line and bars, then the hours
+    const gap = rows[1].t - rows[0].t, start = rows[0].t, end = rows[rows.length - 1].t + gap;
+    const x = (ms) => ((ms - start) / (end - start)) * W;
+    const image = 5.4 * em, top = image + 2.4 * em, bottom = H - 2.6 * em; // images, then line and bars, then the hours
     const temps = rows.map((r) => r.temperature), mid = (Math.max(...temps) + Math.min(...temps)) / 2, span = Math.max(4, Math.max(...temps) - Math.min(...temps));
     const y = (v) => top + (0.5 - (v - mid) / span) * (bottom - top - 1.5 * em);
     const most = amount ? Math.max(this._state("weather").attributes.precipitation_unit === "in" ? 0.1 : 2, ...wet) : 100;
     const isNight = this._nightCheck();
-    let svg = `<line x1="0" x2="${W}" y1="${bottom}" y2="${bottom}" style="stroke:var(--line)"/>`, line = "", marks = "", next = start;
+    let svg = `<line x1="0" x2="${W}" y1="${bottom}" y2="${bottom}" style="stroke:var(--line)"/>`, line = "", marks = "";
     rows.forEach((r, i) => {
       const h = (wet[i] / most) * (bottom - top) * 0.8, x0 = x(r.t), middle = x(r.t + gap / 2);
       if (h > 0.5) svg += `<rect x="${x0 + 1.5}" width="${x(r.t + gap) - x0 - 3}" y="${bottom - h}" height="${h}" rx="2" style="fill:${BLUE}" opacity=".6"/>`;
       line += `${i ? "L" : "M"}${middle.toFixed(1)},${y(r.temperature).toFixed(1)}`;
-      if (r.t < next) return;
-      next = r.t + (this._narrow ? 4 : 3) * HOUR;
+      const label = this._hourLabel(r.t, i ? rows[i - 1].t : null);
+      if (label.day) svg += `<line x1="${x0}" x2="${x0}" y1="0" y2="${H}" style="stroke:var(--label)" opacity=".6"/>`;
       const name = this._conditionImage(r.condition, isNight(r)), place = `x="${middle - image / 2}" y="0" width="${image}" height="${image}"`;
       if (name) marks += `<image ${place} ${pictureAttributes(name, pictureUrl(this._config.weather_icons, name), "", "href")}/>${drawPicture(name, "", `${place} style="width:${image}px;height:${image}px"`)}`;
       marks += `<circle cx="${middle}" cy="${y(r.temperature)}" r="${0.35 * em}" style="fill:${ORANGE}"/>
         <text class="t" x="${middle}" y="${y(r.temperature) - 0.9 * em}" font-size="${2 * em}">${this._fmt(r.temperature, 0)}°</text>
-        <text x="${middle}" y="${H - 0.7 * em}" font-size="${1.5 * em}">${this._time(r.t)}</text>`;
+        <text x="${middle}" y="${H - 0.7 * em}"${label.day ? ` class="d"` : ""} font-size="${(label.day ? 1.7 : 1.5) * em}">${label.text}</text>`;
     });
-    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${svg}<path d="${line}" fill="none" style="stroke:${ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>${marks}</svg>`;
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:${W}px">${svg}<path d="${line}" fill="none" style="stroke:${ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>${marks}</svg>`;
     return true;
   }
 
@@ -3089,7 +3123,7 @@ const SMALL_STYLE = `<style>
   .hours_on .day .name { font-size: 1.4em; line-height: 1.143; }
   /* every hour, to be scrolled sideways; half a column at the edge shows that there is more */
   .hours_on .days { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; } .hours_on .days::-webkit-scrollbar { display: none; }
-  .hours_on .day { flex: 1 0 calc(100% / var(--columns, 6.5)); }
+  .hours_on .day { flex: 1 0 calc(100% / var(--columns, 6.5)); } .hours_on .new_day { border-left-color: var(--label) !important; } .new_day .name { font-weight: bold; }
   .day .hi { font-size: 1.9em; } .day .lo { font-size: 1.4em; margin-left: .2em; }
   .long .hi { font-size: 1.55em; line-height: 1.225; } .long .lo { font-size: 1.15em; }
   .day .wet { font-size: 1.3em; margin-top: .45em; }
@@ -3247,10 +3281,8 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     if (view !== standard && s > 0) this._viewTimer = setTimeout(() => this._switchView(standard), s * 1000);
   }
 
-  /** The hours are scrolled by the browser with a finger or a touchpad; with a mouse they can be dragged. */
   _bindScroll(box) {
-    let start = null;
-    this._scrolled = false;
+    super._bindScroll(box);
     box.addEventListener("scroll", () => {
       if (!box.scrollLeft) return;
       // Back to the start, and to the view that is set, some time after the last movement
@@ -3258,21 +3290,6 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
       clearTimeout(this._viewTimer);
       if (s > 0) this._viewTimer = setTimeout(() => this._switchView(this._config.forecast_view === "hours" ? "hours" : "days"), s * 1000);
     }, { passive: true });
-    box.addEventListener("dragstart", (e) => e.preventDefault()); // the browser would drag the image
-    box.addEventListener("pointerdown", (e) => {
-      this._scrolled = false;
-      start = e.pointerType === "mouse" && e.button === 0 && box.scrollWidth > box.clientWidth ? { x: e.clientX, left: box.scrollLeft } : null;
-    });
-    box.addEventListener("pointermove", (e) => {
-      if (!start) return;
-      if (!e.buttons) { start = null; return; } // released outside of the card
-      if (!this._scrolled && Math.abs(e.clientX - start.x) > 5) {
-        this._scrolled = true;
-        try { box.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
-      }
-      if (this._scrolled) box.scrollLeft = start.left + start.x - e.clientX;
-    });
-    box.addEventListener("pointerup", () => { start = null; });
   }
 
   disconnectedCallback() {
@@ -3403,10 +3420,11 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     }
     const bar = this._rainBars(list, hours ? 2 : 5), amounts = list.some((d) => d.rain != null), degrees = (v) => `${this._fmt(v, 0)}°`;
     box.classList.toggle("long", list.some((d) => d.hi != null && d.lo != null && (degrees(d.hi) + degrees(d.lo)).length > 7)); // such as -18° -26°
-    box.innerHTML = list.map((d) => {
+    box.innerHTML = list.map((d, i) => {
+      const label = hours ? this._hourLabel(d.hour, i ? list[i - 1].hour : null) : {};
       const wet = amounts ? (d.rain >= 0.05 || (d.rain > 0 && state.attributes.precipitation_unit === "in") ? this._rainText(d.rain) : "") : d.chance >= 1 ? `${this._fmt(d.chance, 0)} %` : "";
-      const name = hours ? this._time(d.hour) : d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" });
-      return `<div class="day"><div class="name">${name}</div>
+      const name = hours ? label.text : d.day === today ? t.today : new Date(d.day).toLocaleDateString(this._lang, { weekday: "short" });
+      return `<div class="day${label.day ? " new_day" : ""}"><div class="name">${name}</div>
         ${d.image ? `<img alt="" ${pictureAttributes(d.image, pictureUrl(this._config.weather_icons, d.image))}>${drawPicture(d.image)}` : `<img alt="" style="visibility:hidden">`}
         <div class="temps"><span class="hi">${d.hi == null ? "–" : degrees(d.hi)}</span>${d.lo == null ? "" : `<span class="lo">${degrees(d.lo)}</span>`}</div>
         <div class="wet">${wet}</div>${bar(d)}</div>`;
