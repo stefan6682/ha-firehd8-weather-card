@@ -370,8 +370,11 @@ entities:
 - The colour follows the level: yellow (1), orange (2), red (3) and violet (4). From level 3 on the warning lies on a coloured strip.
 - You see what the warning is for and how long it lasts. If there is not enough room for both, the time is left out.
 - With several warnings you see the most severe one and how many more there are, for example "+1". A warning that has ended disappears.
-- Tap the warning to open its details in Home Assistant.
+- Tap the line to read all warnings with their time, level, text and safety advice, as in the picture below. A tap on the name of a warning opens
+  its sensor in Home Assistant. The list closes with the cross, or by itself after 60 seconds without a touch (`idle_return`, `0` = never).
 - Without a warning the card looks as usual. It also shows nothing while the sensor is unavailable, so do not rely on the card alone for severe weather.
+
+![All weather warnings with their texts](images/warning_texts.jpg)
 
 ### Narrow card
 

@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.41.0";
+const FHD8_VERSION = "1.42.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -56,7 +56,7 @@ const TEXT = {
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
-    advance: "Vorwarnung", warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
+    advance: "Vorwarnung", alerts: "Amtliche Wetterwarnungen", alert_level: "Stufe", close: "Schließen", warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
   },
   en: {
     main: "Weather", forecast: "Forecast", rooms: "Rooms", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", rain_from: "from", rain_until: "until", rain_all: "for 24 hours", rain_none: "No rain for 24 hours", fc_loading: "Loading forecast…", fc_none: "No forecast from",
@@ -71,7 +71,7 @@ const TEXT = {
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
-    advance: "Early warning", warn_battery: "Battery low", warn_data: "No data for",
+    advance: "Early warning", alerts: "Official weather warnings", alert_level: "Level", close: "Close", warn_battery: "Battery low", warn_data: "No data for",
   },
 };
 
@@ -200,7 +200,8 @@ const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
 /** The standard fields; a sensor for the rain of the last 24 hours takes the place of the rain today. */
 const standardFields = (config) => DEFAULT_FIELDS.map((key) => (key === "rain" && ((config && config.entities) || {}).rain_24h ? "rain_24h" : key));
 /** An official weather warning at the top of the Weather page and of the small card. */
-const ALERT = `<div class="alert" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500L22 20.500H2zM12 10v5M12 17.800v.2"/></svg><div><b></b><span></span></div><i></i></div>`;
+const ALERT_SIGN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500L22 20.500H2zM12 10v5M12 17.800v.2"/></svg>`;
+const ALERT = `<div class="alert" role="button" hidden>${ALERT_SIGN}<div><b></b><span></span></div><i></i></div><div class="alerts" hidden></div>`;
 const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
 const SPECIAL_FIELDS = {
   wind_direction: `<div class="cell" data-more="wind_direction">
@@ -430,6 +431,16 @@ const FHD8_STYLE = `<style>
   .alert[data-level="1"] { --level: #f5c518; } .alert[data-level="2"] { --level: #fb8c00; } .alert[data-level="3"] { --level: #e53935; } .alert[data-level="4"] { --level: #b54ae0; }
   .light .alert[data-level="1"] { --level: #c79a00; } .light .alert[data-level="2"] { --level: #d96f00; }
   .alert.severe { padding: .35em .7em; border-radius: .4em; background: color-mix(in srgb, var(--level) 18%, transparent); box-shadow: inset .25em 0 0 var(--level); }
+  .alert { cursor: pointer; }
+  /* all warnings with their text, in place of the values */
+  .alerts_open [data-page="main"] { display: flex !important; } .alerts_open [data-page="main"] > :not(.alerts) { display: none !important; }
+  .alerts { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .alerts header { flex: none; display: flex; align-items: center; justify-content: space-between; height: 4.8em; border-bottom: 1px solid var(--line); } .alerts header span { font-size: 1.8em; color: var(--label); }
+  .alerts .close { flex: none; width: 6.4em; height: 4.8em; margin-right: -1.6em; padding: 1.3em 2.1em; cursor: pointer; fill: none; stroke: var(--label); stroke-width: 2; stroke-linecap: round; }
+  .alerts .texts { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; padding-bottom: 1em; }
+  .alerts article { padding: 1.4em 0; } .alerts article + article { border-top: 1px solid var(--line); }
+  .alerts .alert { display: flex; margin: 0; } .alerts .alert div { height: auto; white-space: normal; overflow: visible; } .alerts .alert b { overflow: visible; } .alerts .alert span { display: block; }
+  .alerts p { margin: .55em 0 0; font-size: 1.8em; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; } .alerts p + p, .alerts .source { color: var(--label); } .alerts .source { font-size: 1.4em; margin: 0; }
   .curve, .mscale, .daylight, .compass, .cscale, .symbol, .night { display: none; }
   .temperature_curve .curve, .compass_on .compass, .night_mode.dark .night { display: block; }
   .curve { position: absolute; left: 0; bottom: 1.4em; width: 46.4em; height: 8em; pointer-events: none; }
@@ -1538,6 +1549,7 @@ class FireHd8WeatherCard extends HTMLElement {
     clearTimeout(this._strikeTimer);
     this._strikeTimer = null;
     clearTimeout(this._idleTimer);
+    if (this._alertsShown != null) this._openAlerts(false);
   }
 
   /** Fill the space below the HA header (if any) and scale the design to it. */
@@ -1622,6 +1634,7 @@ class FireHd8WeatherCard extends HTMLElement {
       else if (more && more.id === "hours" && this._scrolled) this._scrolled = false; // dragged with the mouse, not clicked
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
+    this._bindAlert();
     watchPictures(root);
     this._$("#theme").addEventListener("click", () => this._switchTheme());
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
@@ -1640,6 +1653,7 @@ class FireHd8WeatherCard extends HTMLElement {
   /* ----- pages ----- */
 
   _show(page) {
+    this._openAlerts(false);
     this._page = page;
     this._$$("section").forEach((s) => { s.hidden = s.dataset.page !== page; });
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
@@ -1849,11 +1863,12 @@ class FireHd8WeatherCard extends HTMLElement {
   _warningsOf(key) {
     const s = this._config.entities[key] && this._state(key), a = (s && s.attributes) || {}, list = [];
     if (!s || ["unknown", "unavailable", "off"].includes(s.state)) return list;
-    const add = (level, name, start, end) => list.push({ level: Number(level), name: String(name || a.friendly_name || ""), start: Date.parse(start), end: Date.parse(end), id: s.entity_id, advance: key === "warning_advance" });
-    for (let i = 1; i <= (Number(a.warning_count) || 0); i++) add(a[`warning_${i}_level`], a[`warning_${i}_name`] || a[`warning_${i}_headline`], a[`warning_${i}_start`], a[`warning_${i}_end`]);
+    const add = (level, name, start, end, text, advice) => list.push({ level: Number(level), name: String(name || a.friendly_name || ""), start: Date.parse(start), end: Date.parse(end), id: s.entity_id, advance: key === "warning_advance",
+      text: String(text || "").trim(), advice: String(advice || "").trim(), source: a.attribution || "" });
+    for (let i = 1; i <= (Number(a.warning_count) || 0); i++) add(a[`warning_${i}_level`], a[`warning_${i}_name`] || a[`warning_${i}_headline`], a[`warning_${i}_start`], a[`warning_${i}_end`], a[`warning_${i}_description`], a[`warning_${i}_instruction`]);
     if (s.state === "on") {
       const awareness = parseInt(a.awareness_level, 10) - 1; // "2; yellow; Moderate"
-      add(awareness > 0 ? awareness : { Moderate: 2, Severe: 3, Extreme: 4 }[a.severity] || 1, a.event || a.headline, a.onset || a.effective, a.expires);
+      add(awareness > 0 ? awareness : { Moderate: 2, Severe: 3, Extreme: 4 }[a.severity] || 1, a.event || a.headline, a.onset || a.effective, a.expires, a.description, a.instruction);
     }
     // Without an end it stays; the sensor may be some minutes behind
     return list.filter((w) => w.level >= 1 && !(w.end <= Date.now())).map((w) => ({ ...w, level: Math.min(4, Math.round(w.level)),
@@ -1866,22 +1881,74 @@ class FireHd8WeatherCard extends HTMLElement {
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  /** The most severe warning, the earlier one first, and how many more there are. */
+  /** All warnings, the most severe first, then the earlier one. One that both sensors report counts once. */
+  _allWarnings() {
+    const all = [...this._warningsOf("warning"), ...this._warningsOf("warning_advance")];
+    return all.filter((w, i) => all.findIndex((o) => o.name === w.name && (o.start || 0) === (w.start || 0) && (o.end || 0) === (w.end || 0)) === i)
+      .sort((a, b) => b.level - a.level || a.advance - b.advance || (a.start || 0) - (b.start || 0));
+  }
+
+  _warningName(w) { return w.advance && !/^vor/i.test(w.name) ? `${TEXT[this._lang].advance}: ${w.name}` : w.name; }
+
+  /** A tap on the line shows all warnings with their text. */
+  _bindAlert() {
+    const box = this._$(".alerts");
+    this._alertsShown = null; // null = closed, else what is written there
+    this._$(".alert").addEventListener("click", (e) => { e.stopPropagation(); this._openAlerts(true); });
+    box.addEventListener("click", (e) => {
+      if (!e.target.closest(".close")) return;
+      e.stopPropagation();
+      this._openAlerts(false);
+    });
+    for (const type of ["pointerdown", "wheel", "touchmove"]) box.addEventListener(type, () => this._closeAlertsLater(), { passive: true });
+  }
+
+  /** Closes by itself after a minute without a touch (idle_return). */
+  _closeAlertsLater() {
+    const s = Number(this._config.idle_return);
+    clearTimeout(this._alertsTimer);
+    if (s > 0) this._alertsTimer = setTimeout(() => this._openAlerts(false), s * 1000);
+  }
+
+  _openAlerts(open) {
+    clearTimeout(this._alertsTimer);
+    if (open === (this._alertsShown != null)) return;
+    this._alertsShown = open ? "" : null;
+    this._$(".alerts").hidden = !open;
+    this._$(".root").classList.toggle("alerts_open", open);
+    if (open) { this._closeAlertsLater(); this._updateAlert(); return; }
+    this._$(".alerts").innerHTML = "";
+    this._drawForecast(); // could not be measured while hidden
+  }
+
+  _writeAlerts(list) {
+    if (this._alertsShown == null) return;
+    if (!list.length) { this._openAlerts(false); return; }
+    const t = TEXT[this._lang], html = list.map((w) => {
+      const time = w.start && w.end ? `${this._dayTime(w.start)} – ${this._dayTime(w.end)}` : w.end ? `${t.rain_until} ${this._dayTime(w.end)}` : w.start ? `${t.rain_from} ${this._dayTime(w.start)}` : "";
+      return `<article><div class="alert" data-level="${w.level}" data-more="${esc(w.id)}">${ALERT_SIGN}<div><b>${esc(this._warningName(w))}</b><span>${[time, `${t.alert_level} ${w.level}/4`].filter(Boolean).join(" · ")}</span></div></div>
+        ${[w.text, w.advice].filter(Boolean).map((text) => `<p>${esc(text)}</p>`).join("")}</article>`;
+    }).join("") + [...new Set(list.map((w) => w.source).filter(Boolean))].map((source) => `<p class="source">${esc(source)}</p>`).join("");
+    if (html === this._alertsShown) return; // keep the place in a long text
+    const box = this._$(".alerts"), old = box.querySelector(".texts"), top = old ? old.scrollTop : 0;
+    this._alertsShown = html;
+    box.innerHTML = `<header><span>${t.alerts}</span><svg class="close" role="button" viewBox="0 0 24 24" aria-label="${t.close}"><path d="M3 3l18 18M21 3L3 21"/></svg></header><div class="texts">${html}</div>`;
+    box.querySelector(".texts").scrollTop = top;
+  }
+
+  /** The most severe warning and how many more there are. */
   _updateAlert() {
     const el = this._$(".alert"), t = TEXT[this._lang];
     if (!el) return;
-    const all = [...this._warningsOf("warning"), ...this._warningsOf("warning_advance")];
-    const list = all.filter((w, i) => all.findIndex((o) => o.name === w.name && (o.start || 0) === (w.start || 0) && (o.end || 0) === (w.end || 0)) === i)
-      .sort((a, b) => b.level - a.level || a.advance - b.advance || (a.start || 0) - (b.start || 0));
-    const w = list[0], shown = !!w;
+    const list = this._allWarnings(), w = list[0], shown = !!w;
+    this._writeAlerts(list);
     el.hidden = !shown;
     this._$(".root").classList.toggle("alerted", shown);
     if (shown) {
       const [name, time] = el.querySelector("div").children, later = w.start > Date.now();
       el.dataset.level = w.level;
-      el.dataset.more = w.id;
       el.classList.toggle("severe", w.level > 2);
-      name.textContent = w.advance && !/^vor/i.test(w.name) ? `${t.advance}: ${w.name}` : w.name;
+      name.textContent = this._warningName(w);
       time.textContent = [later ? (w.end ? "" : `${t.rain_from} `) + this._dayTime(w.start) : "", w.end ? `${t.rain_until} ${this._dayTime(w.end)}` : ""].filter(Boolean).join(" ");
       el.title = `${name.textContent} ${time.textContent}`.trim();
       el.lastElementChild.textContent = list.length > 1 ? `+${list.length - 1}` : "";
@@ -3603,6 +3670,7 @@ const SMALL_STYLE = `<style>
   .root:not(.ha) { border: 1px solid var(--line); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px)); }
   section { padding: 1.3em 1.5em 1.2em; }
   .now { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+  .alerts { flex: none; } .alerts .texts { max-height: 44em; } .alerts header { height: 3.6em; margin-top: -.6em; } .alerts .close { height: 3.6em; width: 5em; padding: .9em 1.6em; margin-right: -1.5em; } .alerts article { padding: 1.1em 0; } .alerts p { font-size: 1.6em; } .alerts header span { white-space: nowrap; } .tight .alerts header span { font-size: 1.45em; }
   .now > div:first-child { flex: 1; min-width: 0; }
   .temp { font-size: 6.4em; font-weight: bold; letter-spacing: -.03em; white-space: nowrap; }
   .temp .unit { font-size: .42em; font-weight: normal; vertical-align: .95em; color: inherit; }
@@ -3754,6 +3822,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
         else if (more && more.id === "days" && this._hourRows().length) this._switchView(this._view === "days" ? "hours" : "days");
         else if (more) this._moreInfo(this._entityFor(more.dataset.more));
       });
+      this._bindAlert();
       watchPictures(root);
       this._addExtra();
       if (this._wantedDays === 0) this._$("#days").remove();

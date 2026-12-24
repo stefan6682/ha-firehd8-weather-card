@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.42.0 (2026-12-25)
+
+### Changed
+- Large and small card: a tap on the weather warning shows all warnings in the card, with time, level, text and safety advice. Before, it opened the sensor; now a tap on the name of a warning in the list does that.
+
 ## 1.41.0 (2026-12-25)
 
 ### Added

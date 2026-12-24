@@ -154,6 +154,11 @@
   for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
   view("scene=rain&all&forecast", WIDE); view("scene=rain&none&forecast", WIDE); view("extra&nav=icons_text", WIDE); view("theme=ha&grid&nav=icons", WIDE);
   view("scene=rain&forecast&page=forecast&soon&h48", WIDE); view("scene=rain&forecast&page=forecast&soon&h48", NARROW);
+  for (const lang of ["de", "en&theme=light"]) {
+    for (const size of [WIDE, NARROW]) view(`scene=rain&forecast&warn=2,1&advance=4&alerts&lang=${lang}`, size);
+    for (const width of [490, 240]) view(`small&grid&w=${width}&warn=2,1&advance=4&alerts&lang=${lang}`, [500, 700]);
+  }
+  view("small&grid&w=490&days=0&warn=1&alerts", ROW); view("small&grid&w=490&view=hours&warn=2&alerts&hatheme=light", ROW);
   for (const warn of ["warn=1", "warn=3,1", "warn=2&advance=4"]) {
     for (const size of [WIDE, NARROW]) view(`scene=rain&forecast&${warn}`, size, (card) => check(!card.shadowRoot.querySelector(".alert").hidden, "the warning is missing"));
     for (const width of [490, 240]) view(`small&grid&w=${width}&${warn}`, ROW, (card) => check(!card.shadowRoot.querySelector(".alert").hidden, "the warning is missing"));
@@ -218,8 +223,33 @@
         let opened = "";
         card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; });
         el.click();
-        equal(opened, el.dataset.more, "details opened by a tap");
+        const items = [...card.shadowRoot.querySelectorAll("article")], more = el.querySelector("i").textContent;
+        equal([opened, items.length, items[0].querySelector("b").textContent], ["", 1 + Number(more), el.querySelector("b").textContent], "all warnings after a tap");
+        items[0].querySelector("b").click();
+        check(/^(sensor\.(now|early)|binary_sensor\.now)$/.test(opened), "a tap on a warning does not open its sensor");
       }));
+    const texts = (name, more, run) => test(`warning texts (${tag}): ${name}`, () => {
+      const hass = makeHass({ "weather.home": "cloudy", "sensor.now": [2, { attribution: "DWD", warning_count: 2, warning_1_level: 1, warning_1_name: "FROST", warning_1_start: iso(-2), warning_1_end: iso(5), warning_1_description: "Leichter <b>Frost</b>.",
+        warning_2_level: 2, warning_2_name: "DAUERREGEN", warning_2_start: iso(1), warning_2_end: iso(9), warning_2_description: "Es regnet.", warning_2_instruction: "Achtung!" }] });
+      return withCard(tag, { entities: { weather: "weather.home", warning: "sensor.now" }, ...more }, hass, async (card) => {
+        const $ = (sel) => card.shadowRoot.querySelector(sel), tap = (sel) => $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+        const open = () => { const shown = (sel) => !!$(sel) && $(sel).getClientRects().length > 0; check(shown(".alerts") !== shown(".temp, .big"), "warnings and values are both shown, or neither"); return shown(".alerts"); };
+        await run({ card, hass, $, tap, open });
+      });
+    });
+    texts("open and close", {}, async ({ card, $, tap, open }) => {
+      equal(open(), false); tap(".alert"); equal(open(), true);
+      equal([...card.shadowRoot.querySelectorAll("article")].map((el) => [el.querySelector("b").textContent, el.querySelector("span").textContent, ...[...el.querySelectorAll("p")].map((p) => p.textContent)]),
+        [["Dauerregen", `${day(1)} – ${day(9)} · Stufe 2/4`, "Es regnet.", "Achtung!"], ["Frost", `${day(-2)} – ${day(5)} · Stufe 1/4`, "Leichter <b>Frost</b>."]]);
+      equal($(".source").textContent, "DWD"); tap(".close"); equal(open(), false); tap(".alert"); equal(open(), true, "opened again");
+    });
+    texts("they close by themselves, but not while they are read", { idle_return: 0.3 }, async ({ $, tap, open }) => {
+      tap(".alert"); for (let i = 0; i < 4; i++) { await wait(150); $(".texts").dispatchEvent(new Event("pointerdown", { bubbles: true })); } equal(open(), true); await wait(450); equal(open(), false);
+    });
+    texts("the place in a long text stays, and the end of the warnings closes them", {}, async ({ card, hass, $, tap, open }) => {
+      tap(".alert"); const box = $(".texts"); card.hass = { ...hass, states: { ...hass.states } }; check($(".texts") === box, "written anew without a change");
+      card.hass = { ...hass, states: { ...hass.states, "sensor.now": state("sensor.now", 0, { warning_count: 0 }) } }; equal([open(), $(".alert").hidden], [false, true]);
+    });
     warning("none", dwd(), dwd(), null);
     warning("sensor unavailable", ["unavailable"], ["unknown"], null);
     warning("sensor missing", null, null, null);

@@ -252,11 +252,15 @@
     if (!q.has(name)) continue;
     const levels = q.get(name).split(",").map(Number).filter(Boolean);
     put(id, Math.max(0, ...levels));
-    const a = Object.assign(states[id].attributes, { friendly_name: "DWD Warnstufe", warning_count: levels.length });
+    const a = Object.assign(states[id].attributes, { friendly_name: "DWD Warnstufe", attribution: q.get("lang") === "en" ? "Data provided by DWD" : "Daten bereitgestellt von DWD", warning_count: levels.length });
     levels.forEach((level, i) => {
       const start = new Date(now).setMinutes(0, 0, 0) + (level === 1 ? -2 : 2) * H;
       Object.assign(a, { [`warning_${i + 1}_level`]: level, [`warning_${i + 1}_name`]: (q.get("lang") === "en" ? ["", "Frost", "Gale-force gusts", "Violent storm gusts", "Extremely heavy rain"] : ["", "FROST", "STURMBÖEN", "ORKANARTIGE BÖEN", "EXTREM HEFTIGER STARKREGEN"])[level],
-        [`warning_${i + 1}_start`]: new Date(start).toISOString(), [`warning_${i + 1}_end`]: new Date(start + 8 * H).toISOString() });
+        [`warning_${i + 1}_start`]: new Date(start).toISOString(), [`warning_${i + 1}_end`]: new Date(start + 8 * H).toISOString(),
+        ...(q.get("lang") === "en" ? { [`warning_${i + 1}_description`]: ["", "There is light frost between 0 °C and -3 °C.", "There are gale-force gusts between 65 km/h (18 m/s) and 85 km/h (24 m/s) from westerly directions. In exposed places, violent gusts up to 95 km/h (26 m/s) are possible.", "There are violent storm gusts up to 125 km/h (35 m/s) from westerly directions.", "There is extremely heavy rain with amounts of more than 80 l/m² in a few hours."][level],
+          [`warning_${i + 1}_instruction`]: ["", "", "NOTE: Single branches may fall. Watch out for falling objects.", "DANGER: Trees may be uprooted and roofs damaged. Avoid staying outdoors.", "DANGER TO LIFE: Flooding of roads and basements is possible. Avoid staying outdoors."][level] }
+        : { [`warning_${i + 1}_description`]: ["", "Es tritt leichter Frost zwischen 0 °C und -3 °C auf.", "Es treten Sturmböen mit Geschwindigkeiten zwischen 65 km/h (18 m/s) und 85 km/h (24 m/s) aus westlicher Richtung auf. In exponierten Lagen muss mit schweren Sturmböen bis 95 km/h (26 m/s) gerechnet werden.", "Es treten orkanartige Böen mit Geschwindigkeiten bis 125 km/h (35 m/s) aus westlicher Richtung auf.", "Es tritt extrem heftiger Starkregen mit Niederschlagsmengen von mehr als 80 l/m² in wenigen Stunden auf."][level],
+          [`warning_${i + 1}_instruction`]: ["", "", "ACHTUNG! Hinweis auf mögliche Gefahren: Vereinzelt können zum Beispiel Äste herabstürzen. Achten Sie besonders auf herabfallende Gegenstände.", "ACHTUNG! Bäume können entwurzelt und Dächer beschädigt werden. Vermeiden Sie möglichst den Aufenthalt im Freien.", "LEBENSGEFAHR! Überflutungen von Straßen und Kellern sind möglich. Vermeiden Sie den Aufenthalt im Freien."][level] }) });
     });
     entities[key] = id;
   }
@@ -359,6 +363,7 @@
     if (q.has("humid")) card._showSeries("humidity");
     if (q.has("read")) card._read(+q.get("read"));
   }, 600);
+  if (q.has("alerts")) card._openAlerts(true); // ?warn=2,1&alerts : all warnings with their text ; both cards
   if (q.has("room")) card._openRoom(+q.get("room"));
   if (q.has("down")) card.shadowRoot.querySelector(".rlist").scrollTop = +q.get("down"); // ?page=rooms&rooms=9&down=200 : the list scrolled
   if (q.get("open")) card._tap(q.get("open")); // ?card=rooms&open=temperature:1 : chart of a room ; &open= : only the option
