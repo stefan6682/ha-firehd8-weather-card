@@ -19,6 +19,7 @@ Also included for your other dashboards: a [small weather card](#small-card) and
 |---|---|
 | **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain today or in the last 24 h, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
 | **Forecast** (optional) | The next 7 days and 24 hours from a weather entity, see [Forecast page](#forecast-page) |
+| **Rooms** (optional) | All rooms with temperature, humidity and thermostat in a list. Tap a room to see it large and to change its heating, see [Rooms page](#rooms-page) |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
 | **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure |
 | **Station** | Brightness, solar radiation, rain today, per hour, this week, month and year and in total, batteries, solar storage and reception of the station |
@@ -94,7 +95,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 5. On the **Forecast & warnings** tab, open **Pressure for the forecast** and pick your pressure sensor.
    Without a barometer select a weather entity instead, see [Weather entity in place of the barometer](#weather-entity-in-place-of-the-barometer).
 
-The editor has four tabs. The version number of the card that is loaded is shown at the bottom.
+The editor has five tabs. The version number of the card that is loaded is shown at the bottom.
 
 **Display**
 
@@ -126,6 +127,8 @@ The editor has four tabs. The version number of the card that is loaded is shown
 | Fog detection | Humidity from which the fog image is shown |
 | Official weather warnings | Sensors for [weather warnings](#weather-warnings) and early warnings |
 | Warnings | Battery voltage and time without data that trigger the warning |
+
+**Rooms**: thermostats and sensors of the rooms and the comfortable range, see [Rooms page](#rooms-page).
 
 **Extra pages**: add pages with any other card, see [Extra pages](#extra-pages).
 
@@ -215,6 +218,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
+| `rooms` | – | Rooms with their thermostats and sensors, see [Rooms page](#rooms-page) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen in a panel view. In other views its height follows from its width (8:5), and a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
 | `entities` | – | Your sensors, see [Sensors](#sensors) |
@@ -316,6 +320,37 @@ entities:
   lower part is missing, without daily values the days are put together from the hours, and today then only covers the hours still to come.
 - The images are the same [weather images](#weather-images) as on the other pages.
 - The forecast text and image on the other pages come from your own barometer, unless you [choose the weather entity](#weather-entity-in-place-of-the-barometer) or have no barometer.
+
+### Rooms page
+
+![List of the rooms, and one room large with the controls of its thermostat](images/rooms.jpg)
+
+The page appears once you have added a room. In the visual editor open the **Rooms** tab and select one entity for each room: its thermostat
+or, without one, its temperature sensor. Each room then gets a section of its own for the other sensors. If the device of the thermostat
+also has a battery or a window sensor, it is filled in; you can change or clear it. In YAML:
+
+```yaml
+rooms:
+  - climate: climate.office                 # thermostat
+    temperature: sensor.office_temperature  # optional, like the rest; without it the thermostat measures
+    humidity: sensor.office_humidity
+    window: binary_sensor.office_window
+    battery: sensor.office_battery
+    presence: binary_sensor.office_presence
+  - climate: climate.bedroom
+    name: Bedroom
+    temperature_from: 16                    # this room may be cooler
+  - temperature: sensor.basement_temperature # a room without a thermostat
+```
+
+- The list shows the last 24 hours, humidity, temperature and what the thermostat is set to. With more than six rooms it can be scrolled.
+- The coloured dot, the comfortable range (`temperature_from`, `temperature_to`, `humidity_from`, `humidity_to`) and the symbols for presence, an
+  open window and a low battery are those of the [card for all rooms](#indoor-cards). `battery_warning` can be set in YAML too.
+- Tap a room to see it large. **−** and **+** change the temperature; several taps are sent as one change. The buttons below choose the mode.
+  Drag along the chart, or point with a mouse, to read time and value. Tap a value or the chart to open its details in Home Assistant. The cross or the **Rooms** button leads back to the list.
+- Any thermostat with a target temperature works. For thermostats of the **FRITZ!SmartHome** integration the card also shows the next change of
+  the schedule. During holidays, the summer break or while the thermostat is locked it shows no buttons, because Home Assistant cannot change it then.
+- Home Assistant does not know whether a FRITZ! radiator is heating right now, so the card does not show it.
 
 ### Weather warnings
 
@@ -464,7 +499,8 @@ rooms:
 - With a presence or motion sensor as `presence`, a small blue person appears while somebody is in the room. A pure motion sensor only knows
   whether something moved, so somebody sitting still can look like an empty room.
 - With `room_chart: true` a tap on a room shows the last 24 hours of its temperature right below, and a tap on the humidity those of the humidity.
-  One chart is open at a time. Tap again to close it; it also closes after 60 seconds (`idle_return` in YAML, `0` = never). Tap the chart to open the sensor.
+  One chart is open at a time. Tap again to close it; it also closes after 60 seconds (`idle_return` in YAML, `0` = never). Drag along the chart, or point with
+  a mouse, to read time and value. Tap the chart to open the sensor.
 
 **Fire HD 8 Air Card**: air quality index on a colour scale, CO₂, VOC, temperature and humidity, and what airing does to the humidity.
 
@@ -763,7 +799,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

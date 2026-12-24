@@ -57,6 +57,7 @@
           range.selectNodeContents(child);
           for (const r of range.getClientRects()) {
             const left = Math.max(r.left, box.left), right = Math.min(r.right, box.right), top = Math.max(r.top, box.top), bottom = Math.min(r.bottom, box.bottom);
+            if (box.cut && (r.top < box.top - 1 || r.bottom > box.bottom + 1)) continue; // partly out of a list that can be scrolled
             if (right - left > 1 && bottom - top > 1) list.push({ text, node: child, left, right, top: r.top, bottom: r.bottom, svg: !!node.ownerSVGElement, height: r.height });
           }
         } else if (child.nodeType === 1 && !/^(style|script|title)$/i.test(child.localName)) {
@@ -65,7 +66,7 @@
           let inner = box;
           if (/hidden|auto|scroll|clip/.test(s.overflowX + s.overflowY)) {
             const r = child.getBoundingClientRect();
-            inner = { left: Math.max(box.left, r.left), right: Math.min(box.right, r.right), top: Math.max(box.top, r.top), bottom: Math.min(box.bottom, r.bottom) };
+            inner = { left: Math.max(box.left, r.left), right: Math.min(box.right, r.right), top: Math.max(box.top, r.top), bottom: Math.min(box.bottom, r.bottom), cut: box.cut || /auto|scroll/.test(s.overflowY) };
           }
           walk(child, inner);
           if (child.shadowRoot) walk(child.shadowRoot, inner);
@@ -132,6 +133,22 @@
     view(`nosensors&page=${page}`, WIDE);
   }
   view("case=extreme", WIDE);
+  for (const more of ["", "&lang=en", "&rooms=9&presence=on", "&rooms=1", "&heat=none&rooms=3", "&heat=only&rooms=4", "&heat=holiday", "&room=0", "&room=2&presence=on&theme=light", "&room=3&lang=en", "&room=5", "&room=0&heat=only", "&room=1&heat=none", "&room=1&heat=holiday", "&room=1&heat=lock"]) {
+    for (const size of [WIDE, NARROW]) view(`scene=rain&forecast&page=rooms${more}`, size, (card) => {
+      for (const el of card.shadowRoot.querySelectorAll(".rm .tg small, .rm .tg span, .modes span")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
+    });
+  }
+  for (const size of [WIDE, NARROW]) view("scene=rain&forecast&page=rooms&rooms=9&nav=icons_text", size, async (card) => {
+    const list = card.shadowRoot.querySelector(".rlist"), last = () => [...list.children].pop().getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 2;
+    check(list.scrollHeight > list.clientHeight + 50 && !last(), "nine rooms fit without scrolling");
+    list.scrollTop = 1e4; await wait(50);
+    check(last(), "the last room cannot be reached"); checkView(card);
+    const place = list.scrollTop;
+    list.children[8].click(); await wait(50);
+    equal([list.hidden, card.shadowRoot.querySelector(".nm").textContent], [true, "Gästezimmer"]);
+    card.shadowRoot.querySelector(".close").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(50);
+    check(!list.hidden && Math.abs(list.scrollTop - place) < 2, "the list has lost its place");
+  });
   for (const range of ["week", "month", "year"]) view(`page=history&range=${range}`, WIDE);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
   for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
@@ -250,7 +267,123 @@
     card.hass = hass;
     equal(shown(), []);
   });
+  /** Pointer events on a chart, x from 0 (24 hours ago) to 1 (now). */
+  const point = (el, type, x, pointerType) => {
+    const r = el.querySelector("svg").getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId: 1, pointerType, clientX: r.left + x * r.width, clientY: r.top + r.height / 2 }));
+  };
+  /** The same in the card for all rooms and on the Rooms page: pointing, dragging, tapping. */
+  async function reading(el, span, tap, opened) {
+    const text = () => span.textContent, rest = text(), marks = () => [".cursor", ".knob"].map((sel) => !!el.querySelector(sel).getAttribute("d"));
+    point(el, "pointermove", 0.5, "mouse");
+    check(/^\d\d:\d\d +18,0°$/.test(text()), `text while pointing: "${text()}"`); equal(marks(), [true, true]);
+    const [h, m] = text().split(/[ :]/).map(Number), then = new Date(Date.now() - 12 * H), off = Math.abs(h * 60 + m - then.getHours() * 60 - then.getMinutes());
+    check(Math.min(off, 1440 - off) <= 11, `the time at the middle is ${text()}`);
+    point(el, "pointermove", 1, "mouse"); check(/ 2\d,\d°$/.test(text()), `the end is not the present value: ${text()}`);
+    point(el, "pointerleave", 1, "mouse"); equal([text(), marks()], [rest, [false, false]], "after pointing");
+    point(el, "pointermove", 0.4, "touch"); equal(text(), rest, "a finger that was not put down");
+    point(el, "pointerdown", 0.4, "touch"); point(el, "pointermove", 0.5, "touch"); point(el, "pointerup", 0.5, "touch");
+    await tap(); equal([/18,0°$/.test(text()), opened.length], [true, 0], "dragging reads and does not open the sensor");
+    point(el, "pointerdown", 0.5, "touch"); point(el, "pointerup", 0.5, "touch"); await tap(); equal(opened.length, 1, "opened by a tap");
+  }
+  rooms("read values", { room_chart: true }, async ({ card, tap, line, opened }) => { await tap(line(0)); const el = card.shadowRoot.querySelector(".trend"); await reading(el, el.querySelector("#span"), () => tap(".trend"), opened); });
+  rooms("it stays open while it is read", { room_chart: true, idle_return: 0.4 }, async ({ card, tap, shown, line }) => {
+    await tap(line(0)); const el = card.shadowRoot.querySelector(".trend");
+    for (let i = 0; i < 6; i++) { point(el, "pointermove", 0.3 + i / 20, "mouse"); await wait(100); }
+    equal(shown().length, 1); await wait(600); equal(shown(), []);
+  });
   rooms("no history", { room_chart: true }, async ({ tap, shown, line }) => { await tap(line(0)); equal(shown()[0].slice(2), ["Keine Daten", false]); }, async () => ({}));
+
+  /* Rooms page of the large card */
+  const FRITZ = { device_id: "d", platform: "fritzbox" };
+  const heater = (state = "heat", more = {}) => [state, { friendly_name: "Heizung", current_temperature: 19.5, temperature: 21, preset_mode: "comfort", preset_modes: ["eco", "comfort", "boost"], hvac_modes: ["heat", "off"], supported_features: 401, min_temp: 8, max_temp: 28, ...more }];
+  const HEATED = { rooms: [{ climate: "climate.a" }, { temperature: "sensor.b", climate: "climate.b", name: "Bad" }] };
+  const page = (name, config, states, run, more = {}) => test(`rooms page: ${name}`, () => {
+    const calls = [], opened = [];
+    const hass = makeHass({ "climate.a": heater(), "climate.b": heater("off", { temperature: null, preset_mode: null }), "sensor.b": [23, { unit_of_measurement: "°C" }], ...states },
+      { callService: async (domain, service, data) => { calls.push([domain, service, data]); }, ...more });
+    return withCard("firehd8-weather-card", { entities: {}, ...config }, hass, async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)];
+      card.addEventListener("hass-more-info", (e) => opened.push(e.detail.entityId));
+      const tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(20); };
+      if ($(`[data-goto="rooms"]`)) await tap(`[data-goto="rooms"]`);
+      await run({ card, hass, $, $$, tap, calls, opened, target: () => $(".set > div > span").textContent, active: () => $$(".modes .active").map((el) => el.textContent) });
+    });
+  });
+  page("not there without rooms", {}, {}, ({ $, $$ }) => equal([$$(`[data-page="rooms"], [data-goto="rooms"]`).length, $(".rm")], [0, null]));
+  page("list with thermostat", HEATED, {}, ({ $$ }) => equal($$(".rm").map((row) => [".who span", ".no", ".tg span", ".tg small"].map((sel) => row.querySelector(sel).textContent.trim())),
+    [["Heizung", "19,5°", "21,0°", "Komfort"], ["Bad", "23,0°", "Aus", ""]]));
+  page("next change of a FRITZ! thermostat", HEATED, { "sensor.t": iso(3), "sensor.n": [17, {}], "sensor.other": iso(1) }, async ({ $, tap }) => {
+    equal($(".rm .tg small").textContent.replace(/\u00a0/g, " "), `Komfort · ${day(3)} → 17,0°`);
+    await tap(".rm"); equal($(".next").textContent, `Ab ${day(3)}: 17,0°`);
+  }, { entities: { "climate.a": FRITZ, "sensor.t": { ...FRITZ, translation_key: "nextchange_time" }, "sensor.n": { ...FRITZ, translation_key: "nextchange_temperature" }, "sensor.other": { ...FRITZ, device_id: "x", translation_key: "nextchange_time" } } });
+  page("a tap opens the room, another closes it", HEATED, {}, async ({ $, tap, opened, active }) => {
+    await tap(".rm:nth-child(2) .no"); equal([$(".rlist").hidden, $(".nm").textContent, active(), opened], [true, "Bad", ["Aus"], []]);
+    await tap(".now [data-more]"); await tap(".past"); await tap(".set [data-more]"); equal(opened, ["sensor.b", "sensor.b", "climate.b"]);
+    await tap(".close"); equal([$(".rlist").hidden, $(".rone").hidden], [false, true]);
+    await tap(".rm"); await tap(`[data-goto="rooms"]`); equal($(".rone").hidden, true, "closed by the button of the page");
+  });
+  page("several taps on + are one change", HEATED, {}, async ({ tap, calls, target, active }) => {
+    await tap(".rm"); for (const by of [1, 1, 1, -1]) await tap(`[data-heat="${by}"]`);
+    equal([target(), calls, active()], ["22,0°", [], []], "before sending"); await wait(900);
+    equal(calls, [["climate", "set_temperature", { entity_id: "climate.a", temperature: 22 }]]);
+  });
+  page("limits of the thermostat", HEATED, { "climate.a": heater("heat", { temperature: 27.5 }) }, async ({ tap, target, calls }) => {
+    await tap(".rm"); for (let i = 0; i < 4; i++) await tap(`[data-heat="1"]`); equal(target(), "28,0°"); await wait(900); equal(calls.length, 1);
+  });
+  page("a change is sent although the room is closed", HEATED, {}, async ({ tap, calls }) => { await tap(".rm"); await tap(`[data-heat="1"]`); await tap(".close"); await wait(900); equal(calls.map((c) => c[2].temperature), [21.5]); });
+  page("modes", HEATED, {}, async ({ $$, tap, calls, active }) => {
+    await tap(".rm"); equal([$$(".modes b").map((el) => el.textContent), active()], [["Komfort", "Eco", "Boost", "Aus"], ["Komfort"]]);
+    await tap(`[data-mode="preset:eco"]`); equal(active(), ["Eco"]); await tap(`[data-mode="hvac:off"]`); equal(active(), ["Aus"]);
+    equal(calls.map((c) => [c[1], c[2]]), [["set_preset_mode", { entity_id: "climate.a", preset_mode: "eco" }], ["set_hvac_mode", { entity_id: "climate.a", hvac_mode: "off" }]]);
+  });
+  page("a mode chosen right after + wins", HEATED, {}, async ({ tap, calls }) => { await tap(".rm"); await tap(`[data-heat="1"]`); await tap(`[data-mode="preset:eco"]`); await wait(900); equal(calls.map((c) => c[1]), ["set_preset_mode"]); });
+  page("off: no change by + and −", HEATED, {}, async ({ $, tap, calls, target }) => { await tap(".rm:nth-child(2)"); await tap(`[data-heat="1"]`); await wait(900); equal([target(), calls, $(".set").classList.contains("fixed")], ["Aus", [], true]); });
+  page("the old value returns if it fails", HEATED, {}, async ({ tap, target }) => { await tap(".rm"); await tap(`[data-heat="1"]`); equal(target(), "21,5°"); await wait(950); equal(target(), "21,0°"); }, { callService: async () => { throw new Error("no connection"); } });
+  page("holidays", HEATED, { "climate.a": heater("heat", { temperature: 16, preset_mode: "holiday", preset_modes: ["holiday"], supported_features: 16 }) }, async ({ $, tap, calls }) => {
+    await tap(".rm"); equal([$(".set").classList.contains("fixed"), $(".modes").hidden, $(".next").textContent], [true, true, "Urlaub: Beim Thermostat aktiv, hier nicht änderbar"]); await tap(`[data-heat="1"]`); await wait(900); equal(calls, []);
+  });
+  page("locked", HEATED, { "binary_sensor.l": "off" }, async ({ $, tap }) => { await tap(".rm"); equal([$(".set").classList.contains("fixed"), $(".modes").hidden, $(".next").textContent], [true, true, "Am Thermostat ist die Tastensperre aktiv"]); },
+    { entities: { "climate.a": FRITZ, "binary_sensor.l": { ...FRITZ, translation_key: "lock" } } });
+  page("thermostat unavailable or missing", { rooms: [{ climate: "climate.x" }, { climate: "climate.a" }] }, { "climate.a": "unavailable" }, async ({ $$, tap }) => {
+    equal($$(".rm").map((row) => [row.querySelector(".no span").textContent, row.querySelector(".tg span").textContent]), [["–", "–"], ["–", "–"]]); await tap(".rm:nth-child(2)"); });
+  page("other thermostat without modes", { rooms: [{ climate: "climate.a" }] }, { "climate.a": ["heat", { current_temperature: 20, temperature: 21, hvac_modes: ["heat", "off"], supported_features: 1 }] }, async ({ $$, tap, active, calls }) => {
+    await tap(".rm"); equal([$$(".modes b").map((el) => el.textContent), active()], [["An", "Aus"], ["An"]]); await tap(`[data-mode="hvac:off"]`); equal(calls[0][2].hvac_mode, "off"); });
+  const asked = [];
+  page("history of sensors and thermostats", HEATED, {}, async ({ $, $$, tap }) => {
+    await wait(50); equal(asked, [[["sensor.b"], true], [["climate.a"], false]], "requests"); check($$(".mini .line").every((el) => el.getAttribute("d")), "a small chart is empty");
+    await tap(".rm"); equal($(".past .span").textContent, "18,0° – 19,5°"); equal(asked.length, 2, "not loaded again");
+  }, { callWS: async (msg) => {
+    if (!/sensor.b|climate.a/.test(msg.entity_ids[0])) return {};
+    asked.push([msg.entity_ids, msg.no_attributes]);
+    const at = (h) => Date.now() / 1000 - h * 3600;
+    return msg.no_attributes ? { "sensor.b": [{ s: "22", lu: at(20) }, { s: "23", lu: at(2) }] } : { "climate.a": [{ s: "heat", a: { current_temperature: 18 }, lu: at(20) }, { s: "heat", a: { current_temperature: 19.5 }, lu: at(2) }] };
+  } });
+  page("read values", { rooms: [{ temperature: "sensor.b" }] }, {}, async ({ $, tap, opened }) => { await tap(".rm"); await wait(30); await reading($(".past"), $(".past .span"), () => tap(".past"), opened); },
+    { callWS: async (msg) => ({ [msg.entity_ids[0]]: [{ s: "18", lu: Date.now() / 1000 - 80000 }, { s: "21", lu: Date.now() / 1000 - 9000 }] }) });
+  test("rooms page: wrong rooms are refused", () => { for (const rooms of ["x", [{}], [{ name: "Bad" }]]) { let failed = false; try { document.createElement("firehd8-weather-card").setConfig({ rooms }); } catch (e) { failed = true; } check(failed, JSON.stringify(rooms)); } });
+
+  test("rooms page: editor", async () => {
+    const editor = await customElements.get("firehd8-weather-card").getConfigElement(), start = { type: "custom:firehd8-weather-card", entities: {}, language: "de" };
+    editor.hass = makeHass({ "climate.a": heater(), "sensor.b": [23, { friendly_name: "Bad" }], "sensor.batt": [80, { device_class: "battery" }], "binary_sensor.win": "off" },
+      { entities: { "climate.a": FRITZ, "sensor.batt": FRITZ, "binary_sensor.win": { ...FRITZ, translation_key: "window_open" } } });
+    editor.setConfig(start);
+    document.querySelector("#stage").append(editor);
+    try {
+      let saved = null;
+      editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+      editor.shadowRoot.querySelectorAll("[role=tab]")[3].click();
+      const form = editor._roomsForm, change = (value) => { form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, ...value } } })); return saved; };
+      equal(change({ sensors: ["climate.a", "sensor.b"] }), { ...start, rooms: [{ climate: "climate.a", battery: "sensor.batt", window: "binary_sensor.win" }, { temperature: "sensor.b" }] }, "chosen rooms");
+      equal(form.schema.filter((s) => /^room_/.test(s.name)).map((s) => s.title), ["Heizung", "Bad"], "sections");
+      for (const name of NAMES(form.schema)) check(form.computeLabel({ name }) && form.computeLabel({ name }) !== name, `the field "${name}" has no text`);
+      equal(change({ room_1: { temperature: "sensor.b", climate: "climate.c", name: "" } }).rooms[1], { temperature: "sensor.b", climate: "climate.c" }, "thermostat added");
+      equal(change({ room_0: {} }).rooms[0].climate, "climate.a", "a room keeps its only sensor");
+      equal(change({ temperature_from: 20 }).temperature_from, 20); check(!("temperature_from" in change({ temperature_from: undefined })), "an emptied limit stays");
+      equal(change({ sensors: ["climate.c", "climate.a"] }).rooms.map((r) => r.climate), ["climate.c", "climate.a"], "order");
+      equal(change({ sensors: [] }), start, "without rooms");
+    } finally { editor.remove(); }
+  });
 
   for (const [value, want] of [["on", "Jemand ist da"], ["off", null], ["unavailable", null], [null, null]]) {
     test(`presence in the card for all rooms: ${value || "sensor missing"}`, () => withCard("firehd8-rooms-card", { room_chart: true, rooms: [{ temperature: "sensor.b" }, { temperature: "sensor.a", presence: "binary_sensor.p" }] },

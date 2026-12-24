@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.41.0 (2026-12-25)
+
+### Added
+- Large card: optional page **Rooms** (`rooms`), a list of all rooms with temperature, humidity, a small chart and the thermostat. It can be scrolled if there are more rooms than fit. A tap on a room shows it large, with buttons for temperature and mode. For FRITZ! thermostats it also shows the next change.
+- Card for all rooms: drag along the opened chart, or point with a mouse, to read time and value, as in the room card.
+
 ## 1.40.0 (2026-12-24)
 
 ### Added
