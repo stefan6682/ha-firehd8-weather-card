@@ -351,7 +351,7 @@ entities:
 
 - Tap the forecast to switch between the days and the next 24 hours; two dots show which one is on. After 60 seconds it switches back
   (`idle_return`, `0` = never). This needs a weather entity with an hourly forecast.
-- The hours are shown in steps of 3 or 4, with the weather at that time and the rain until the next step. A narrow card shows fewer hours.
+- Every hour has its own column. Swipe sideways to see the later hours, or drag them with the mouse.
 - If it is already warmer or colder than the forecast for today, the high or low follows the present temperature.
 - The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
 - The background follows the weather entity. With a rain sensor (`raining`) of your own, that sensor decides if it rains. With a rain counter

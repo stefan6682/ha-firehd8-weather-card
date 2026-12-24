@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.33.0";
+const FHD8_VERSION = "1.34.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3087,6 +3087,9 @@ const SMALL_STYLE = `<style>
   .dots { position: absolute; left: 0; right: 0; bottom: .45em; display: flex; justify-content: center; gap: .6em; pointer-events: none; }
   .dots b { width: .55em; height: .55em; border-radius: 50%; background: var(--label); opacity: .35; } .dots b.on { opacity: 1; }
   .hours_on .day .name { font-size: 1.4em; line-height: 1.143; }
+  /* every hour, to be scrolled sideways; half a column at the edge shows that there is more */
+  .hours_on .days { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; } .hours_on .days::-webkit-scrollbar { display: none; }
+  .hours_on .day { flex: 1 0 calc(100% / var(--columns, 6.5)); }
   .day .hi { font-size: 1.9em; } .day .lo { font-size: 1.4em; margin-left: .2em; }
   .long .hi { font-size: 1.55em; line-height: 1.225; } .long .lo { font-size: 1.15em; }
   .day .wet { font-size: 1.3em; margin-top: .45em; }
@@ -3199,12 +3202,14 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     if (this._config.entities.weather) {
       root.addEventListener("click", (e) => {
         const more = e.target.closest("[data-more]");
-        if (more && more.id === "days" && this._hourRows().length) this._switchView(this._view === "days" ? "hours" : "days");
+        if (more && more.id === "days" && this._scrolled) this._scrolled = false; // dragged with the mouse, not clicked
+        else if (more && more.id === "days" && this._hourRows().length) this._switchView(this._view === "days" ? "hours" : "days");
         else if (more) this._moreInfo(this._entityFor(more.dataset.more));
       });
       watchPictures(root);
       this._addExtra();
       if (this._wantedDays === 0) this._$("#days").remove();
+      else this._bindScroll(this._$("#days"));
       this._embedForecast();
     } else {
       this._$("#days").remove();
@@ -3236,9 +3241,38 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
   _switchView(view) {
     const standard = this._config.forecast_view === "hours" ? "hours" : "days", s = Number(this._config.idle_return);
     this._view = view;
+    this._drawForecast();
+    if (this._$("#days")) this._$("#days").scrollLeft = 0;
     clearTimeout(this._viewTimer);
     if (view !== standard && s > 0) this._viewTimer = setTimeout(() => this._switchView(standard), s * 1000);
-    this._drawForecast();
+  }
+
+  /** The hours are scrolled by the browser with a finger or a touchpad; with a mouse they can be dragged. */
+  _bindScroll(box) {
+    let start = null;
+    this._scrolled = false;
+    box.addEventListener("scroll", () => {
+      if (!box.scrollLeft) return;
+      // Back to the start, and to the view that is set, some time after the last movement
+      const s = Number(this._config.idle_return);
+      clearTimeout(this._viewTimer);
+      if (s > 0) this._viewTimer = setTimeout(() => this._switchView(this._config.forecast_view === "hours" ? "hours" : "days"), s * 1000);
+    }, { passive: true });
+    box.addEventListener("dragstart", (e) => e.preventDefault()); // the browser would drag the image
+    box.addEventListener("pointerdown", (e) => {
+      this._scrolled = false;
+      start = e.pointerType === "mouse" && e.button === 0 && box.scrollWidth > box.clientWidth ? { x: e.clientX, left: box.scrollLeft } : null;
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      if (!e.buttons) { start = null; return; } // released outside of the card
+      if (!this._scrolled && Math.abs(e.clientX - start.x) > 5) {
+        this._scrolled = true;
+        try { box.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      }
+      if (this._scrolled) box.scrollLeft = start.left + start.x - e.clientX;
+    });
+    box.addEventListener("pointerup", () => { start = null; });
   }
 
   disconnectedCallback() {
@@ -3341,15 +3375,10 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     return rows.length > 2 ? rows : [];
   }
 
-  /** The hours put together to as many columns as there is room for: weather at the hour shown, rain until the next one. */
+  /** One column for each hour. */
   _hourColumns() {
-    const rows = this._hourRows(), step = Math.max(3, Math.ceil(24 / Math.max(this._room || 6, 6))) * HOUR, night = this._nightCheck(), columns = [];
-    for (const r of rows) {
-      const i = Math.floor((r.t - rows[0].t) / step), c = columns[i] || (columns[i] = { hour: r.t, hi: r.temperature, image: this._conditionImage(r.condition, night(r)), rain: null, chance: null });
-      if (r.precipitation != null) c.rain = (c.rain || 0) + r.precipitation;
-      if (r.precipitation_probability != null) c.chance = Math.max(c.chance || 0, r.precipitation_probability);
-    }
-    return columns.filter(Boolean).slice(0, this._room || 6);
+    const night = this._nightCheck();
+    return this._hourRows().map((r) => ({ hour: r.t, hi: r.temperature, image: this._conditionImage(r.condition, night(r)), rain: r.precipitation, chance: r.precipitation_probability }));
   }
 
   _drawForecast() {
@@ -3364,6 +3393,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     dots.hidden = !both || !list.length;
     [...dots.children].forEach((dot, i) => dot.classList.toggle("on", (i === 1) === hours));
     this._$(".root").classList.toggle("hours_on", hours);
+    box.style.setProperty("--columns", (this._room || 6) + 0.5);
     if (!list.length) {
       const msg = document.createElement("div");
       msg.className = "msg";
