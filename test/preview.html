@@ -148,7 +148,7 @@
     const cur = parseFloat(states[id].state), rows = [];
     for (let m = 1440; m >= 0; m -= 4) {
       let v = cur;
-      if (id === "sensor.buro_ts0201_temperature") v = cur + 1.3 * (Math.sin((m + 330) / 230) - Math.sin(330 / 230));
+      if (id === "sensor.buro_ts0201_temperature") v = cur + 1.3 * (Math.sin((m + 330) / 230) - Math.sin(330 / 230)) + (m ? ((m * 37) % 11 - 5) / 40 : 0);
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;

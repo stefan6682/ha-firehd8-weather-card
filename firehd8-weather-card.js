@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.32.0";
+const FHD8_VERSION = "1.32.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -3445,6 +3445,16 @@ const INDOOR_STYLE = `<style>
   .trend svg { display: block; width: 100%; height: 7em; margin: .7em 0 .5em; overflow: visible; }
   .trend path { fill: none; stroke: ${ORANGE}; stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
   .trend div { display: flex; justify-content: space-between; font-size: 1.4em; color: var(--label); line-height: 1.2; } .trend #span { color: var(--fg); }
+  .trend .area { display: none; }
+  /* room card in half the width: temperature and ring, below them comfort and today, the chart from edge to edge */
+  .room.tight .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.1em .8em; } .room.tight .now > div:first-child, .room.tight .tempbox { display: contents; }
+  .room.tight .temp { font-size: 5.6em; grid-area: 1 / 1; } .room.tight .temp .unit { font-size: .36em; vertical-align: 1.25em; color: var(--label); letter-spacing: 0; }
+  .room.tight .ring { grid-area: 1 / 2; justify-self: end; width: 6.4em; height: 6.4em; } .room.tight .ring svg { stroke-width: 3.4; } .room.tight .ring span { font-size: 1.5em; }
+  .room.tight .about { grid-area: 2 / 1; margin: 0; font-size: 1.5em; } .room.tight .today { grid-area: 2 / 2; gap: .9em; align-self: center; } .room.tight .today span { font-size: 1.4em; color: var(--label); } .room.tight .today b { font-weight: normal; }
+  .room.tight .trend { border: 0; margin-top: .5em; padding-top: .8em; } .room.tight .trend div { font-size: 1.25em; } .room.tight .trend #span { color: var(--label); }
+  .room.tight .trend svg { width: calc(100% + 3em); height: 6em; margin: .6em -1.5em .6em; } .room.tight .trend path { stroke-width: 2px; }
+  .room.tight .trend .area { display: block; stroke: none; fill: ${ORANGE}; opacity: .16; } .room.tight .trend div { position: relative; }
+  .room.tight.long .temp { font-size: 4.5em; }
   .airhead { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 2em; margin-bottom: 1.5em; }
   .airhead .temp .unit { font-size: .3em; vertical-align: 1.55em; margin-left: .3em; letter-spacing: 0; } .airhead .grade { font-size: 1.9em; line-height: 1.2; } .grade .dot { width: .65em; height: .65em; margin-right: .45em; }
   .scale { height: 1em; } .scale em { top: -.5em; width: .7em; height: 2em; margin-left: -.35em; } .ticks { height: 2em; } .ticks span { font-size: 1.3em; }
@@ -3458,7 +3468,7 @@ const INDOOR_STYLE = `<style>
 </style>`;
 const THEME_HOLDER = `<svg id="theme" hidden><path/></svg>`; // the theme switch of the large card, not shown here
 const ROOM_TEMPLATE = `
-<div class="root">
+<div class="root room">
   <section data-page="main">
     <div class="title" id="name"></div>
     <div class="now">
@@ -3470,7 +3480,7 @@ const ROOM_TEMPLATE = `
       <div class="ring" data-more="humidity"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19.500"/><circle cx="22" cy="22" r="19.500" pathLength="100" transform="rotate(-90 22 22)"/></svg><span></span></div>
     </div>
     <div class="trend" data-more="temperature"><div><span id="day"></span><span id="span"></span></div>
-      <svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div><span>−24 h</span><span>−12 h</span><span id="now"></span></div></div>
+      <svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg><div><span>−24 h</span><span>−12 h</span><span id="now"></span></div></div>
   </section>
   ${THEME_HOLDER}
 </div>`;
@@ -3650,6 +3660,7 @@ class FireHd8RoomCard extends FireHd8IndoorCard {
     this._updateToday();
     this._writeValues();
     this._$("#name").textContent = this._name;
+    this._$(".root").classList.toggle("long", this._$(".temp [data-v]").textContent.length > 4); // such as −18,8
     const values = ["temperature_max", "temperature_min"].map((key) => this._num(key)), today = this._$(".today");
     today.hidden = values.every((v) => v == null);
     today.querySelectorAll("b").forEach((b, i) => { b.textContent = values[i] == null ? "–" : `${this._fmt(values[i], 1)}°`; });
@@ -3667,18 +3678,50 @@ class FireHd8RoomCard extends FireHd8IndoorCard {
 
   /** Temperature of the last 24 hours; gaps stay open. */
   _drawCurve() {
-    const path = this._$(".trend path");
+    const path = this._$(".trend .line"), tight = this._$(".root").classList.contains("tight");
     if (!path) return;
+    this._drawnTight = tight;
     const list = [...((this._data && this._data.temperature) || [])], now = this._num("temperature"), known = list.filter((v) => v != null);
     if (known.length && now != null) { list[list.length - 1] = now; known.push(now); }
     const low = Math.min(...known), high = Math.max(...known), room = Math.max(0, 2 - (high - low)) / 2; // at least 2 degrees high, or noise looks like a change
-    this._$("#span").textContent = known.length ? `${this._fmt(low, 1)}° – ${this._fmt(high, 1)}°` : TEXT[this._lang][this._data ? "nodata" : "loading"];
+    this._$("#span").textContent = known.length ? tight ? "" : `${this._fmt(low, 1)}° – ${this._fmt(high, 1)}°` : TEXT[this._lang][this._data ? "nodata" : "loading"];
+    const y = (v) => (100 - ((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1);
+    if (tight) { this._drawSmooth(list, y); return; }
     let line = "", open = false;
     list.forEach((v, i) => {
-      if (v != null) line += `${open ? "L" : "M"}${i} ${(100 - ((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1)}`;
+      if (v != null) line += `${open ? "L" : "M"}${i} ${y(v)}`;
       open = v != null;
     });
     path.setAttribute("d", line);
+  }
+
+  /** In half the width there is no room for every small step: means of 40 minutes, joined by a curve, with a soft area below. */
+  _drawSmooth(list, y) {
+    const size = 4, parts = [[]], end = BUCKETS - 1;
+    for (let i = 0; i < list.length; i += size) {
+      const some = list.slice(i, i + size).filter((v) => v != null);
+      if (!some.length) { parts.push([]); continue; }
+      const last = i + size >= list.length; // the present value stays as it is
+      parts[parts.length - 1].push([i ? (last ? end : i + (size - 1) / 2) : 0, Number(y(last ? some[some.length - 1] : some.reduce((a, b) => a + b, 0) / some.length))]);
+    }
+    let line = "", area = "";
+    for (const p of parts.filter((part) => part.length > 1)) {
+      let d = `M${p[0].join(" ")}`;
+      for (let i = 1; i < p.length; i++) { // level at every point, so the curve never swings beyond the values
+        const x = (p[i - 1][0] + p[i][0]) / 2;
+        d += `C${x} ${p[i - 1][1]} ${x} ${p[i][1]} ${p[i].join(" ")}`;
+      }
+      line += d;
+      area += `${d}L${p[p.length - 1][0]} 170L${p[0][0]} 170Z`;
+    }
+    this._$(".trend .line").setAttribute("d", line);
+    this._$(".trend .area").setAttribute("d", area);
+  }
+
+  _fit() {
+    super._fit();
+    const root = this._$(".root");
+    if (root && this._$(".trend .line") && this._drawnTight !== root.classList.contains("tight")) this._drawCurve();
   }
 
   _tick() {
