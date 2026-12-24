@@ -345,6 +345,7 @@ entities:
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
 | `theme` | `ha` | `ha` (colours of the Home Assistant theme), `dark`, `light` or `auto` (light while the sun is up) |
+| `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `animated_background` | `true` | Animated background |
 | `background_…` | `true` | One switch for each weather condition, and `background_effect`, as for the [large card](#animated-background) |
 
@@ -355,7 +356,7 @@ entities:
 - The blue bars show how much rain is expected, compared with the wettest day. If the entity gives no amounts, they show the chance of rain.
 - The background follows the weather entity. In YAML you can add the sensors `raining`, `rain_total`, `wind`, `wind_direction`, `beaufort` and
   `illuminance` of your own station; they are then used as for the large card.
-- YAML only: `language`, `weather_icons`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
+- YAML only: `language`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
 - Tap a value or the image to open its details in Home Assistant.
 
 ### Your own fields

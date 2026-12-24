@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.30.0 (2026-12-24)
+
+### Added
+- Small card: field for the folder of the weather images in the visual editor.
+
+### Fixed
+- Visual editor: emptying the folder of the weather images is now saved, so that the drawn images appear. Before, the standard folder could come back.
+
 ## 1.29.0 (2026-12-24)
 
 ### Added

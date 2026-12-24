@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.29.0";
+const FHD8_VERSION = "1.30.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1107,7 +1107,7 @@ const FORM_LABELS = {
   language: ["Language", "Sprache"],
   idle_return: ["Return to main page after (0 = never)", "Zurück zur Hauptseite nach (0 = nie)"],
   pressure: ["Pressure sensor", "Luftdrucksensor"],
-  weather_icons: ["Weather image folder", "Ordner der Wetterbilder"],
+  weather_icons: ["Weather image folder (empty = drawn images)", "Ordner der Wetterbilder (leer = gezeichnete Bilder)"],
   altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
   navigation: ["Navigation", "Navigation"],
   fields: ["Fields in this order, at most 12 (empty = standard). Any entity: type its ID", "Felder in dieser Reihenfolge, höchstens 12 (leer = Standard). Beliebige Entität: ID eintippen"],
@@ -2873,6 +2873,8 @@ class FireHd8WeatherCardEditor extends HTMLElement {
       if (!(key in value) || (!(key in this._config) && value[key] === this._data[key])) continue;
       config[key] = value[key];
     }
+    // An emptied field arrives as undefined, which is not saved: the standard folder would come back
+    if ("weather_icons" in value && value.weather_icons == null) config.weather_icons = "";
     this._save(config);
   }
 
@@ -3145,6 +3147,7 @@ function buildSmallForm() {
       { name: "", type: "grid", schema: [{ name: "days", selector: { number: { min: 0, max: FORECAST_DAYS, step: 1, mode: "box" } } },
         { name: "forecast_view", selector: { select: { mode: "dropdown", options: [{ value: "days", label: l ? "Tage" : "Days" }, { value: "hours", label: text.next24 }] } } },
         find(all.schema, (s) => s.name === "theme")] },
+      find(all.schema, (s) => s.name === "weather_icons"),
       { ...background, schema: background.schema.filter((s) => s.name !== "background_raindrops") }, // needs a rain sensor
       all.schema[all.schema.length - 1], // version
     ],
