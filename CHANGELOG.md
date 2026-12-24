@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.42.1 (2026-12-25)
+
+### Fixed
+- Large card: with many pages, date and time at the bottom right were cut off. The navigation now leaves enough room for them, and a narrow card shows the names of the pages in two rows.
+
+### Changed
+- Rooms page: a few rooms start at the top instead of the middle.
+
 ## 1.42.0 (2026-12-25)
 
 ### Changed

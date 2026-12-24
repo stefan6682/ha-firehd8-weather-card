@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.42.0";
+const FHD8_VERSION = "1.42.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -611,6 +611,10 @@ const FHD8_STYLE = `<style>
   button { font: inherit; font-size: 1.9em; color: var(--label); background: none; border: 0; border-top: 2px solid transparent;
     padding: 0 1em; height: 100%; min-width: 5.6em; cursor: pointer; }
   nav.many button { padding: 0 .6em; min-width: 4.4em; }
+  /* more than seven pages: the buttons share the room that date and time leave */
+  .crowded footer { grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); column-gap: .8em; } .crowded nav { min-width: 0; }
+  .crowded nav.many button { flex: 0 1 auto; min-width: 0; padding: 0 .5em; font-size: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crowded nav.many .with_icon { font-size: 1.9em; padding: 0 .35em; } .crowded nav.many .with_icon span { font-size: .7em; }
+  .crowded .updated, .crowded .warning { line-height: 1.1; white-space: normal; }
   .with_icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em; --mdc-icon-size: 1.45em; }
   .with_icon svg { height: 1.45em; width: 1.45em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .with_icon span { font-size: .8em; line-height: 1.15; }
@@ -649,6 +653,8 @@ const FHD8_STYLE = `<style>
   .narrow .days > .msg { flex: none; }
   .narrow footer { height: 9.4em; grid-template: 5.8em 1fr / auto 1fr; padding: 0 1.2em .4em; }
   .narrow nav { grid-area: 1 / 1 / 2 / 3; } .narrow nav button { flex: 1 1 auto; min-width: 0; padding: 0 .3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .narrow nav.many button { font-size: 1.6em; }
+  .narrow.crowded nav.many button { flex: 1 1 auto; } .narrow.crowded nav.many .with_icon { padding: 0 .1em; } .narrow.crowded nav.many .with_icon span { font-size: .65em; }
+  .narrow.crowded.words footer { height: 13.6em; grid-template-rows: 10em 1fr; } .narrow.crowded.words nav { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); } .narrow.crowded.words nav button { height: 3.333em; padding: 0; font-size: 1.5em; } /* names in two rows */
   .narrow .status, .narrow .clockbox { grid-row: 2; } .narrow .updated, .narrow .clock, .narrow .warning { font-size: 1.4em; } .narrow .warning { margin: 0; } .narrow .warning:not([hidden]) + .updated { display: none; }
   .narrow .theme { height: 3.6em; width: 3.6em; padding: .7em; }
 ${PICTURE_STYLE}
@@ -656,8 +662,8 @@ ${PICTURE_STYLE}
 
 /* Rooms page of the large card: a list that can be scrolled, and one room large */
 const ROOMS_PAGE_STYLE = `<style>
-  .rlist { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; } .rlist::-webkit-scrollbar { display: none; }
-  .rlist.more { justify-content: flex-start; } .rlist.more .rm { flex: 0 0 15.4%; } /* six and a half rooms: the cut one shows that there are more */
+  .rlist { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; } .rlist::-webkit-scrollbar { display: none; }
+  .rlist.more .rm { flex: 0 0 15.4%; } /* six and a half rooms: the cut one shows that there are more */
   .rm { flex: 1 1 0; min-height: 0; max-height: 12em; display: flex; align-items: center; gap: 1.4em; cursor: pointer; } .rm + .rm { border-top: 1px solid var(--line); }
   .led { flex: none; width: 1.2em; height: 1.2em; border-radius: 50%; }
   .rm .who { flex: 1 1 19em; min-width: 0; } .rm .who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
@@ -2366,6 +2372,9 @@ class FireHd8WeatherCard extends HTMLElement {
       this._extras[id] = { page, holder, observer, el: null };
     });
     nav.classList.toggle("many", nav.children.length > 4);
+    this._$(".root").classList.toggle("crowded", nav.children.length > 7);
+    this._$(".root").classList.toggle("words", !["icons", "icons_text"].includes(this._config.navigation));
+    nav.style.setProperty("--columns", Math.ceil(nav.children.length / 2)); // for names in two rows
   }
 
   /** The card is created when its page is opened for the first time. */

@@ -188,7 +188,7 @@
     setConfig(c) { this.innerHTML = `<ha-card style="display:block;height:${c.height}px;outline:2px solid #888;outline-offset:-2px"><input type="range"> <span></span></ha-card>`; }
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
-  const pages = q.has("extra") ? window.extraPages || [{ title: "Demo", icon: "mdi:solar-power", card: { type: "custom:demo-card", height: 700 } }] : [];
+  const pages = q.has("extra") ? window.extraPages || ["Demo", "Solar", "Heizung", "Garage"].slice(0, +q.get("extra") || 1).map((title) => ({ title, icon: "mdi:solar-power", card: { type: "custom:demo-card", height: 700 } })) : []; // ?extra=3 : three of them
   const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("icons")) graphics.label_icons = true;

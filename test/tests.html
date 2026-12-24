@@ -138,6 +138,16 @@
       for (const el of card.shadowRoot.querySelectorAll(".rm .tg small, .rm .tg span, .modes span")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
     });
   }
+  // Many pages: the clock stays inside, the names are complete
+  for (const extra of [1, 2, 3]) for (const nav of ["text", "icons", "icons_text"]) for (const size of [WIDE, NARROW]) view(`scene=rain&forecast&page=rooms&theme=auto&extra=${extra}&nav=${nav}${size === WIDE ? "&lang=en" : ""}`, size, (card) => {
+    const footer = card.shadowRoot.querySelector("footer"), box = footer.getBoundingClientRect(), parts = [...footer.children].filter((el) => el.getClientRects().length), nav = footer.querySelector("nav");
+    for (const el of [...parts, ...nav.children]) { const r = el.getBoundingClientRect(); check(r.left >= box.left - 1 && r.right <= box.right + 1 && r.bottom <= box.bottom + 1, `"${el.textContent.trim()}" is outside the footer`); }
+    for (const el of nav.children) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent.trim()}" is cut off`);
+    if (size === WIDE) for (const el of parts) if (el !== nav) { const a = el.getBoundingClientRect(), b = nav.getBoundingClientRect(); check(a.right <= b.left + 1 || a.left >= b.right - 1, `"${el.textContent.trim()}" lies on the navigation`); }
+  });
+  for (const size of [WIDE, NARROW]) view("scene=rain&forecast&page=rooms&rooms=2", size, (card) => {
+    const top = (sel) => card.shadowRoot.querySelector(sel).getBoundingClientRect().top; check(Math.abs(top(".rm") - top(".rlist")) < 2, "the rooms do not start at the top");
+  });
   for (const size of [WIDE, NARROW]) view("scene=rain&forecast&page=rooms&rooms=9&nav=icons_text", size, async (card) => {
     const list = card.shadowRoot.querySelector(".rlist"), last = () => [...list.children].pop().getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 2;
     check(list.scrollHeight > list.clientHeight + 50 && !last(), "nine rooms fit without scrolling");
