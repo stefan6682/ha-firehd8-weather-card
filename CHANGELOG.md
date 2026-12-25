@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.45.0 (2026-12-25)
+
+### Added
+- Weather page: with `tap_history: true`, a tap on temperature, wind, rain, sun or air pressure opens its subpage of the History page instead of the details in Home Assistant. In the editor under **Display → Weather page: fields and tapping**; off by default.
+
+### Fixed
+- Packets and checksum errors per hour now have their unit in the language of the card ("packets/h" and "errors/h", or "Pakete/h" and "Fehler/h"), whatever the sensor reports.
+
 ## 1.44.0 (2026-12-25)
 
 ### Added

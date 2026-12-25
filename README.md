@@ -27,7 +27,7 @@ Also included for your other dashboards: a [small weather card](#small-card) and
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
 - The card returns to the main page after 60 s without a touch (adjustable).
-- Tap a value to open its Home Assistant history. Tap the weather image to open the History page.
+- Tap a value to open its Home Assistant history, or with `tap_history: true` its History subpage in the card. Tap the weather image to open the History page.
 - **24 h**, **7 days**, **30 days** and **1 year** at the top of the History page switch the period of all charts, see
   [7-day history](#7-day-history) and [30 days and 1 year](#30-days-and-1-year).
 - Touch a chart to read the values at that time.
@@ -102,7 +102,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Section | Settings |
 |---|---|
 | (top) | Language, time until the card returns to the main page, design (dark, light, automatic or as Home Assistant), navigation with text or icons |
-| Weather page: fields | Values on the Weather page and their order |
+| Weather page: fields and tapping | Values on the Weather page and their order, and what a tap on them opens |
 | Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
 | Animated background | Main switch, one switch for each weather condition, and an effect to try out |
 
@@ -215,6 +215,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `theme_button` | `true` | Button beside the clock to switch light and dark by hand; only with `theme: light` or `auto` |
 | `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
 | `fields` | 12 fields | Which values the Weather page shows, and in what order, see [Your own fields](#your-own-fields) |
+| `tap_history` | `false` | A tap on temperature, wind, rain, sun or air pressure on the Weather page opens its [subpage of the History page](#subpages-of-the-history-page). Other values, or a tap on the subpage itself, still open the details in Home Assistant |
 | `field_names` | – | Short names for your own entities on the Weather page (YAML only) |
 | `station_image` | – | Your own picture for the [Station page](#station-page), e.g. `/local/station.jpg`; empty = the drawing of the card |
 | `station_name` | – | Model of the station on the Station page; empty = the model Home Assistant knows |
@@ -536,7 +537,7 @@ entities:
 
 ### Your own fields
 
-Choose what the Weather page shows below the temperature, and in what order. In the visual editor open **Weather page: fields**.
+Choose what the Weather page shows below the temperature, and in what order. In the visual editor open **Weather page: fields and tapping**.
 In YAML:
 
 ```yaml

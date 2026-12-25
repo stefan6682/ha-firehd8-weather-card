@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.44.0";
+const FHD8_VERSION = "1.45.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -20,6 +20,7 @@ const DEFAULT_OPTIONS = {
   theme_button: true, // sun or moon beside the clock, to switch by hand; only with theme "light" or "auto"
   // Graphics; each one can be switched off
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
+  tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
   color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
@@ -132,6 +133,11 @@ const TOPICS = {
   sun: { label: "sun", chart: "sun", needs: ["solar_radiation", "illuminance"], values: [["illuminance", "lux", 0], ["solar_radiation", "solar", 0], ["sun_max", "sun_max", 0], ["uv_index", "uv", 0]] },
   pressure: { label: "pressure", chart: "pressure", needs: ["pressure"], values: [["pressure", "pressure", 1], ["change3", "change3", 1], ["change24", "change24", 1]] },
 };
+// Subpage with the chart of a value; humidity, UV index and others have none there and keep opening their details
+const TOPIC_OF = { temperature: "temperature", temperature_max: "temperature", temperature_min: "temperature", wind: "wind", gust: "wind", wind_direction: "wind", beaufort: "wind",
+  rain: "rain", rain_24h: "rain", rain_rate: "rain", rain_week: "rain", rain_month: "rain", rain_year: "rain", rain_total: "rain", illuminance: "sun", solar_radiation: "sun", pressure: "pressure" };
+// Words in the units of the receiver, German and English
+const UNIT_WORDS = [["Pakete", "packets"], ["Fehler", "errors"]];
 const HOURS = 24, BUCKETS = 144; // 10-minute buckets
 const HOUR = 3600000, DAY = 24 * HOUR, WEEK_DAYS = 7;
 const RANGES = { day: "last24", week: "last7", month: "last30", year: "last365" }; // with their text keys
@@ -1255,6 +1261,7 @@ const FORM_GROUPS = [
   } },
 ];
 const FORM_LABELS = {
+  tap_history: ["Tap temperature, wind, rain, sun or pressure to open its History subpage", "Antippen von Temperatur, Wind, Regen, Sonne oder Luftdruck öffnet die Unterseite im Verlauf"],
   rain_soon: ["Show when it will rain", "Anzeigen, wann es regnet"],
   forecast_48h: ["48 hours instead of 24 (if the weather entity has them)", "48 Stunden statt 24 (falls die Wetter-Entität sie liefert)"],
   language: ["Language", "Sprache"],
@@ -1323,9 +1330,9 @@ function buildConfigForm() {
           ["ha", "Home Assistant theme", "Wie das Home-Assistant-Design"]]) },
         { name: "navigation", selector: options([["text", "Text", "Text"], ["icons_text", "Icons and text", "Symbole und Text"], ["icons", "Icons only", "Nur Symbole"]]) },
       ] },
-      { name: "", type: "expandable", title: l ? "Wetterseite: Felder" : "Weather page: fields", icon: "mdi:view-grid-outline", flatten: true,
+      { name: "", type: "expandable", title: l ? "Wetterseite: Felder und Antippen" : "Weather page: fields and tapping", icon: "mdi:view-grid-outline", flatten: true,
         schema: [{ name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown",
-          options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }] },
+          options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }, { name: "tap_history", selector: { boolean: {} } }] },
       { name: "", type: "expandable", title: l ? "Stationsseite: Bild und Modelle" : "Station page: picture and models", icon: "mdi:image-outline", flatten: true,
         schema: ["station_image", "station_name", "receiver_name"].map((name) => ({ name, selector: { text: {} } })) },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
@@ -1708,6 +1715,7 @@ class FireHd8WeatherCard extends HTMLElement {
       else if (go) this._show(go.dataset.goto);
       else if (more && more.classList.contains("past") && this._dragged) this._dragged = false; // values were read, not tapped
       else if (more && more.id === "hours" && this._scrolled) this._scrolled = false; // dragged with the mouse, not clicked
+      else if (more && this._config.tap_history === true && this._page === "main" && this._$(`[data-topic="${TOPIC_OF[more.dataset.more]}"]`)) this._show("history", TOPIC_OF[more.dataset.more]);
       else if (more) this._moreInfo(this._entityFor(more.dataset.more));
     });
     this._bindAlert();
@@ -2998,7 +3006,10 @@ class FireHd8WeatherCard extends HTMLElement {
   _unit(key) {
     const s = this._state(key) || ([...RAIN_SUMS, "rain_24h"].includes(key) ? this._state("rain_total") || this._state("rain") : null);
     if (s && isClimate(s.entity_id)) return (((this._hass.config || {}).unit_system) || {}).temperature || "°C";
-    return (s && s.attributes.unit_of_measurement) || "";
+    const unit = (s && s.attributes.unit_of_measurement) || "";
+    if (key !== "packets" && key !== "crc_errors") return unit;
+    const [word] = unit.split("/"), both = UNIT_WORDS.find((words) => words.some((w) => w.toLowerCase() === word.trim().toLowerCase()));
+    return both ? both[this._lang === "de" ? 0 : 1] + unit.slice(word.length) : unit; // in the language of the card
   }
 
   _needsRainSums() { return (this._page === "history" && this._topic === "rain") || (this._page === "main" && this._config.fields.some((key) => RAIN_SUMS.includes(key))); }

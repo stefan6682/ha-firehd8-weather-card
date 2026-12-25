@@ -493,6 +493,24 @@
       }));
   }
 
+  for (const on of [true, false]) test(`weather page: a tap opens the ${on ? "History subpage" : "details"}`, () => {
+    const entities = { temperature: "sensor.t", temperature_max: "sensor.t", wind: "sensor.w", rain: "sensor.r", rain_total: "sensor.r", humidity: "sensor.h", uv_index: "sensor.u" };
+    return withCard("firehd8-weather-card", { entities, ...(on ? { tap_history: true } : {}) }, makeHass({ "sensor.t": 10, "sensor.w": 5, "sensor.r": 2, "sensor.h": 60, "sensor.u": 3 }), async (card) => {
+      let opened = "";
+      card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; });
+      const tap = async (page, key) => {
+        card.shadowRoot.querySelector(`[data-goto="${page}"]`).click(); opened = "";
+        if (page === "history") { card.shadowRoot.querySelector(`[data-topic="rain"]`).click(); await wait(10); }
+        [...card.shadowRoot.querySelectorAll(`[data-page="${page}"] [data-more="${key}"]`)].find((el) => el.getClientRects().length).click(); await wait(10);
+        return opened || `${card._page} ${card._topic}`;
+      };
+      equal([await tap("main", "temperature"), await tap("main", "temperature_max"), await tap("main", "wind"), await tap("main", "rain")], on ? ["history temperature", "history temperature", "history wind", "history rain"] : ["sensor.t", "sensor.t", "sensor.w", "sensor.r"]);
+      equal([await tap("main", "humidity"), await tap("main", "uv_index"), await tap("history", "rain")], ["sensor.h", "sensor.u", "sensor.r"], "values without a chart, and values on the subpage");
+    });
+  });
+  for (const [language, unit, want] of [["en", "Pakete/h", "packets/h"], ["de", "packets/h", "Pakete/h"], ["de", "Pakete/h", "Pakete/h"], ["en", "Fehler/h", "errors/h"], ["en", "pkt/h", "pkt/h"], ["en", "", ""]]) {
+    test(`unit "${unit}" in ${language}`, () => { const key = want.startsWith("errors") ? "crc_errors" : "packets"; return withCard("firehd8-weather-card", { entities: { [key]: "sensor.x" }, language }, makeHass({ "sensor.x": [5, { unit_of_measurement: unit }] }), (card) => equal(card.shadowRoot.querySelector(`[data-u="${key}"]`).textContent, want)); });
+  }
   for (const [format, want] of [["decimal_comma", "1.234,5"], ["comma_decimal", "1,234.5"], ["space_comma", "1 234,5"], ["none", "1234.5"]]) {
     test(`number format ${format}`, () => withCard("firehd8-weather-card", { entities: {} }, makeHass({}, { locale: { language: "de", number_format: format, date_format: "language", time_format: "24" } }),
       (card) => equal(card._fmt(1234.5, 1).replace(/[\u00a0\u202f]/g, " "), want)));
