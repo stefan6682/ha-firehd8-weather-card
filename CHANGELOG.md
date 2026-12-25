@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.43.0 (2026-12-25)
+
+### Added
+- History page: a subpage for each topic (temperature, wind, rain, sun and air pressure) with the present values, a large chart and the total or the highest and lowest value of the period. **Overview** shows all charts as before. A topic appears if its sensor is selected.
+- Station page: a drawing of the station and its receiver above the values, with their state, model and firmware and the time of the last data. The waves follow the signal strength and turn orange without data; a weak battery is marked. Choose your own picture with `station_image`, and the model with `station_name` if Home Assistant does not know it.
+- New charts for solar radiation or brightness, and for the air pressure of the last 24 hours.
+
+### Changed
+- Brightness, solar radiation and the rain values moved from the Station page to the subpages **Sun** and **Rain** of the History page. The Station page now shows only the station itself. The total of the rain counter (`rain_total`) is no longer shown there, but you can still choose it as a field of the Weather page.
+
 ## 1.42.2 (2026-12-25)
 
 ### Changed

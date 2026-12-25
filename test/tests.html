@@ -161,6 +161,19 @@
     check(!list.hidden && Math.abs(list.scrollTop - place) < 2, "the list has lost its place");
   });
   for (const range of ["week", "month", "year"]) view(`page=history&range=${range}`, WIDE);
+  for (const topic of ["temperature", "wind", "rain", "sun", "pressure"]) for (const [i, range] of ["day", "week", "month", "year"].entries()) {
+    for (const size of [WIDE, NARROW]) view(`scene=rain&page=history&topic=${topic}&range=${range}${i % 2 ? "&lang=en&theme=light" : "&icons"}`, size, (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), head = $(".chart:not([hidden]) .chead");
+      check(head.scrollWidth <= head.clientWidth + 1, `"${head.textContent}" is cut off`);
+      check($(".chart:not([hidden]) .plot svg") && head.querySelectorAll(".s").length, "no chart or no summary");
+    });
+  }
+  for (const size of [WIDE, NARROW]) for (const more of ["scene=rain&lang=en&icons", "case=extreme&nav=icons_text", "case=missing&theme=light", "nosensors"]) view(`${more}&page=station`, size, (card) => {
+    const $ = (sel) => card.shadowRoot.querySelector(sel), site = $(".site").getBoundingClientRect(), first = $(`[data-page="station"] .cell`).getBoundingClientRect();
+    for (const el of card.shadowRoot.querySelectorAll(".siteinfo b, .siteinfo h3")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
+    check($(".sitepic .drawn").getBoundingClientRect().height > 100, "the picture is too small"); check($(".siteinfo").getBoundingClientRect().bottom <= site.bottom + 1 && first.top >= site.bottom - 1, "the information lies on the values");
+  });
+  view("case=missing&page=history&topic=rain", WIDE); view("case=extreme&page=history&topic=sun", WIDE); view("case=extreme&page=history&topic=rain", NARROW); view("case=extreme&page=history&topic=temperature&icons", NARROW);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
   for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
   view("scene=rain&all&forecast", WIDE); view("scene=rain&none&forecast", WIDE); view("extra&nav=icons_text", WIDE); view("theme=ha&grid&nav=icons", WIDE);
@@ -402,6 +415,49 @@
   } });
   page("read values", { rooms: [{ temperature: "sensor.b" }] }, {}, async ({ $, tap, opened }) => { await tap(".rm"); await wait(30); await reading($(".past"), $(".past .span"), () => tap(".past"), opened); },
     { callWS: async (msg) => ({ [msg.entity_ids[0]]: [{ s: "18", lu: Date.now() / 1000 - 80000 }, { s: "21", lu: Date.now() / 1000 - 9000 }] }) });
+  /* subpages of the History page */
+  const OUTSIDE = { temperature: "sensor.t", rain: "sensor.r", rain_total: "sensor.rt", illuminance: "sensor.lux", solar_radiation: "sensor.sun", pressure: "sensor.p" };
+  const history = (name, entities, run) => test(`history: ${name}`, () => {
+    const asked = [], unit = (u) => ({ unit_of_measurement: u }), at = (hours) => Date.now() / 1000 - hours * 3600;
+    const hass = makeHass({ "sensor.t": [10, unit("°C")], "sensor.r": [2, unit("mm")], "sensor.rt": [500, unit("mm")], "sensor.lux": [9000, unit("lx")], "sensor.sun": [80, unit("W/m²")], "sensor.p": [1010, unit("hPa")] }, { callWS: async (msg) => {
+      asked.push(msg);
+      if (msg.type.startsWith("recorder")) return { "sensor.rt": [3, 2, 1].map((d) => ({ start: new Date().setHours(0, 0, 0, 0) - d * 24 * H + 2 * H, change: d === 2 ? 0 : 5 })), "sensor.sun": [2, 1].map((d) => ({ start: new Date().setHours(0, 0, 0, 0) - d * 24 * H + 2 * H, mean: 100 * d, max: 300 * d })) };
+      return Object.fromEntries(msg.entity_ids.map((id) => [id, id === "sensor.sun" ? [{ s: "700", lu: at(23.9) }, { s: "80", lu: at(23.5) }] : id === "sensor.p" ? [{ s: "1015", lu: at(24) }, { s: "1010", lu: at(5) }] : [{ s: "1", lu: at(20) }]]));
+    } });
+    return withCard("firehd8-weather-card", { entities, rain_bars: true }, hass, async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), shown = (sel) => [...card.shadowRoot.querySelectorAll(sel)].filter((el) => el.getClientRects().length);
+      const tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      await run({ card, $, tap, shown, asked, facts: () => shown(".facts .cell").map((el) => [el.querySelector(".label").textContent, el.querySelector(".value").textContent.trim()]), charts: () => shown(".chart").map((el) => el.dataset.chart || el.id) });
+    });
+  });
+  history("a subpage for each topic with a sensor", OUTSIDE, async ({ tap, shown, charts, facts }) => {
+    await tap(`[data-goto="history"]`); equal(shown("[data-topic]").map((el) => el.textContent), ["Überblick", "Temperatur", "Regen", "Sonne", "Luftdruck"]); equal([charts(), facts()], [["temp", "wind", "rain", "forecast"], []]);
+    await tap(`[data-topic="rain"]`); equal([charts(), shown("[data-topic].active").length], [["rain"], 1]);
+    await tap(`[data-goto="main"]`); await tap(`[data-goto="history"]`); equal(charts().length, 4, "charts when opened again");
+  });
+  history("no subpages without sensors", {}, async ({ tap, shown, charts }) => { await tap(`[data-goto="history"]`); equal([shown("[data-topic]").length, charts().length], [0, 4]); });
+  history("rain with the sums and the total of the period", OUTSIDE, async ({ card, $, tap, facts }) => {
+    await tap(`[data-goto="history"]`); await tap(`[data-topic="rain"]`); equal(facts()[0], ["Regen heute", "2,0mm"]);
+    equal(facts().map(([label]) => label), ["Regen heute", "Regen Woche", "Regen Monat", "Regen Jahr"]); check(facts().every(([, value]) => value !== "–"), "a sum is missing");
+    await tap(`[data-range="week"]`); equal($(`[data-chart="rain"] .chead`).textContent, "Regen pro Tag · 7 TageGesamt 12,0 mm · 3 Regentage");
+    equal(card.shadowRoot.querySelectorAll(`[data-page="station"] [data-more^="rain"], [data-page="station"] [data-more="illuminance"]`).length, 0, "rain and sun on the Station page");
+  });
+  history("sun: the highest value counts only today", OUTSIDE, async ({ $, tap, facts }) => {
+    await tap(`[data-goto="history"]`); await tap(`[data-topic="sun"]`); equal(facts(), [["Helligkeit", "9.000lx"], ["Sonnenstrahlung", "80W/m²"], ["Höchste heute", new Date(Date.now() - 23.7 * H).getDate() === new Date().getDate() ? "700W/m²" : "80W/m²"]]);
+    equal($(`[data-chart="sun"] .chead`).textContent, "Sonnenstrahlung · 24 hHöchste 700 W/m²");
+    await tap(`[data-range="month"]`); equal($(`[data-chart="sun"] .chead`).textContent, "Höchste pro Tag · 30 TageHöchste 600 W/m²");
+  });
+  history("sun with a sensor for brightness only", { temperature: "sensor.t", illuminance: "sensor.lux" }, async ({ $, tap, facts }) => {
+    await tap(`[data-goto="history"]`); await tap(`[data-topic="sun"]`); equal(facts().map(([label]) => label), ["Helligkeit", "Höchste heute"]); check($(`[data-chart="sun"] .chead`).textContent.startsWith("Helligkeit · 24 h"), "title");
+  });
+  history("pressure and its change, also after another range was chosen", OUTSIDE, async ({ $, tap, facts }) => {
+    await tap(`[data-goto="history"]`); await tap(`[data-range="month"]`); await tap(`[data-topic="pressure"]`); await wait(50);
+    equal(facts(), [["Luftdruck", "1.010,0hPa"], ["Änderung 3 h", "0,0hPa"], ["Änderung 24 h", "−5,0hPa"]]);
+  });
+  history("other pages do not load what only the subpages need", OUTSIDE, async ({ tap, asked }) => {
+    const sun = () => asked.filter((msg) => (msg.entity_ids || []).includes("sensor.sun")).length;
+    equal(sun(), 0); await tap(`[data-goto="history"]`); equal(sun(), 1); await tap(`[data-topic="sun"]`); equal(sun(), 1, "requests for the sun");
+  });
   test("rooms page: wrong rooms are refused", () => { for (const rooms of ["x", [{}], [{ name: "Bad" }]]) { let failed = false; try { document.createElement("firehd8-weather-card").setConfig({ rooms }); } catch (e) { failed = true; } check(failed, JSON.stringify(rooms)); } });
 
   test("rooms page: editor", async () => {
@@ -447,6 +503,31 @@
     await withCard("firehd8-weather-card-small", small(), hass, () => check(open > 0, "no forecast was requested"));
     await wait(50);
     equal(open, 0, "open requests");
+  });
+
+  /* Station page: picture and devices */
+  const PARTS = { "sensor.batt": [3.1, { unit_of_measurement: "V" }], "sensor.esp": [4.2, { unit_of_measurement: "V" }], "sensor.signal": [-60, { unit_of_measurement: "dBm" }], "sensor.packet": [6, { unit_of_measurement: "s" }] };
+  const DEVICES = { devices: { a: { model: "WS90" }, b: { model: "ESP32", sw_version: "2026.12.0 (Dec 17 2026)" } }, entities: { "sensor.batt": { device_id: "a" }, "sensor.esp": { device_id: "b" } } };
+  const site = (name, states, more, config, run) => test(`station page: ${name}`, () => withCard("firehd8-weather-card", { entities: { battery: "sensor.batt", receiver_battery: "sensor.esp", signal: "sensor.signal", last_packet: "sensor.packet" }, language: "de", ...config }, makeHass({ ...PARTS, ...states }, { ...DEVICES, ...more }), async (card) => {
+    const $ = (sel) => card.shadowRoot.querySelector(sel); $(`[data-goto="station"]`).click(); await wait(30);
+    await run({ card, $, blocks: [...card.shadowRoot.querySelectorAll(".siteinfo > div:not([hidden])")].map((el) => [...el.querySelectorAll("h3, p")].map((line) => line.textContent)), marks: [...$(".site").classList].slice(1), waves: $(".site").dataset.waves });
+  }));
+  site("model, firmware and time", {}, {}, {}, ({ blocks, marks, waves }) => {
+    const at = new Date(Date.parse(iso(0)) - 6000), time = `${at.toDateString() === new Date().toDateString() ? "" : `${at.getDate()}.${at.getMonth() + 1}. `}${at.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit", ...(at.toDateString() === new Date().toDateString() ? { second: "2-digit" } : {}) })}`;
+    equal(blocks, [["StationVerbunden", "ModellWS90", `Daten empfangen${time}`], ["EmpfängerOnline", "ModellESP32", "Firmware2026.12.0"]]); equal([marks, waves], [[], "3"]);
+  });
+  const ONE = { entities: { "sensor.batt": { device_id: "b" }, "sensor.esp": { device_id: "b" } } };
+  site("one device is the receiver", {}, ONE, {}, ({ blocks }) => { check(!blocks[0].some((line) => line.startsWith("Modell")), "the receiver is shown as the model of the station"); equal(blocks[1][1], "ModellESP32"); });
+  site("own model of the station", {}, ONE, { station_name: "<b>WS90</b>" }, ({ blocks }) => equal(blocks[0][1], "Modell<b>WS90</b>"));
+  site("without devices in Home Assistant", {}, { entities: undefined, devices: undefined }, {}, ({ blocks }) => equal([blocks[0].length, blocks[1]], [2, ["EmpfängerOnline"]]));
+  site("no data", { "sensor.packet": [1200, { unit_of_measurement: "s" }] }, {}, {}, ({ blocks, marks }) => equal([blocks[0][0], blocks[1][0], marks], ["StationKeine Daten", "EmpfängerOnline", ["lost"]]));
+  site("receiver offline", Object.fromEntries(Object.keys(PARTS).map((id) => [id, "unavailable"])), {}, {}, ({ blocks, marks }) => equal([blocks[0], blocks[1][0], marks], [["Station", "ModellWS90"], "EmpfängerOffline", ["off"]]));
+  site("weak signal and low batteries", { "sensor.signal": [-95, {}], "sensor.batt": [2.3, {}], "sensor.esp": [3.35, {}] }, {}, {}, ({ marks, waves }) => equal([marks, waves], [["weak1", "weak2"], "2"]));
+  test("station page: nothing known, only the picture", () => withCard("firehd8-weather-card", { entities: {} }, makeHass(), (card) => {
+    equal([card.shadowRoot.querySelector(".siteinfo").hidden, card.shadowRoot.querySelector(".site").classList.contains("bare"), !!card.shadowRoot.querySelector(".sitepic .drawn")], [true, true, true]);
+  }));
+  for (const [picture, shown] of [["../images/station.jpg", "IMG"], ["/none.jpg", "svg"], ["", "svg"]]) site(`picture "${picture}"`, {}, {}, { station_image: picture }, async ({ $ }) => {
+    await wait(500); equal([...$(".sitepic").children].filter((el) => getComputedStyle(el).display !== "none").map((el) => el.nodeName), [shown]);
   });
 
   /* ===== 3. every card: new, empty, and its editor ===== */

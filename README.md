@@ -21,8 +21,8 @@ Also included for your other dashboards: a [small weather card](#small-card) and
 | **Forecast** (optional) | The next 7 days and 24 hours from a weather entity, see [Forecast page](#forecast-page) |
 | **Rooms** (optional) | All rooms with temperature, humidity and thermostat in a list. Tap a room to see it large and to change its heating, see [Rooms page](#rooms-page) |
 | **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
-| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure |
-| **Station** | Brightness, solar radiation, rain today, per hour, this week, month and year and in total, batteries, solar storage and reception of the station |
+| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure. A [subpage for each topic](#subpages-of-the-history-page) has a large chart |
+| **Station** | Batteries, solar storage and reception of the station |
 
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
 - Switch pages with the buttons at the bottom or by swiping.
@@ -215,6 +215,8 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `navigation` | `text` | `text`, `icons_text` (icon above the name) or `icons` (icons only), see [Navigation](#navigation) |
 | `fields` | 12 fields | Which values the Weather page shows, and in what order, see [Your own fields](#your-own-fields) |
 | `field_names` | – | Short names for your own entities on the Weather page (YAML only) |
+| `station_image` | – | Your own picture for the [Station page](#station-page), e.g. `/local/station.jpg`; empty = the drawing of the card |
+| `station_name` | – | Model of the station on the Station page; empty = the model Home Assistant knows |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
@@ -618,7 +620,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
 | `night_from` | sunset | Night mode starts at this time, e.g. `"22:00"` |
 | `night_to` | sunrise | Night mode ends at this time, e.g. `"06:30"` |
-| `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages |
+| `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages and the subpages of the History page |
 | `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
 
 ![Weather page with symbols beside the labels](images/icons.jpg)
@@ -675,13 +677,32 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 
 ### Rain totals
 
-The Station page shows the rain of this week (from Monday), month and year. The card adds it up from the long-term statistics
+The **Rain** subpage of the History page shows the rain of this week (from Monday), month and year. The card adds it up from the long-term statistics
 of `rain_total`, so the totals start with the first day your station recorded. If you have helpers for this, for example a
 `utility_meter`, enter them as `rain_week`, `rain_month` and `rain_year`; the card then shows those values.
 
 **Last 24 hours:** select a sensor as `rain_24h`, and the Weather page shows it instead of the rain today. If you have none, create a
 **Statistics** helper in Home Assistant with your total rain counter, the characteristic **Change**, a **Max age** of 24 hours and
 **Keep last sample** switched on. If you add the field `rain_24h` without a sensor, the card calculates it from the history of `rain_total` or `rain`.
+
+### Subpages of the History page
+
+| Rain | Sun |
+|---|---|
+| ![Rain of the last 30 days](images/history_rain.jpg) | ![Solar radiation of the last 24 hours](images/history_sun.jpg) |
+
+Tap a topic at the top left of the History page. **Overview** shows all charts together. A topic appears if one of its sensors is selected:
+
+| Subpage | Values at the top | Chart | Sensors |
+|---|---|---|---|
+| **Temperature** | Now, highest and lowest today, humidity, dew point | Temperature | `temperature` |
+| **Wind** | Wind, gusts, direction, wind force | Wind and gusts | `wind` or `gust` |
+| **Rain** | Today, per hour, this week, month and year | Rain, with the total of the period | `rain` or `rain_total` |
+| **Sun** | Brightness, solar radiation, highest today, UV index | Solar radiation, or brightness without that sensor | `solar_radiation` or `illuminance` |
+| **Air pressure** | Now, change in 3 and 24 hours | Air pressure | `pressure` |
+
+- 24 h, 7 days, 30 days and 1 year work on every subpage. For the sun, 30 days and 1 year show the highest value of each day.
+- The History page always opens with the overview.
 
 ### 7-day history
 
@@ -702,6 +723,20 @@ of `rain_total`, so the totals start with the first day your station recorded. I
 - Temperature: highest and lowest value of each day. Wind: daily mean and strongest gust. Pressure: daily mean.
 - Rain: per day, or per month in the 1-year view, which shows the last 12 calendar months.
 - The values come from the long-term statistics, which Home Assistant keeps permanently. They start with the day the sensor was added.
+
+### Station page
+
+![Station page](images/station.jpg)
+
+Above the values, the Station page shows the station and its receiver. There is nothing to set up; a line without information is left out.
+
+- **Station:** connected or no data (after the time in `data_timeout`; 10 minutes if that is `0`), model, and the time of the last data (needs `last_packet`).
+- **Receiver:** online, or offline if none of its sensors is available, with model and firmware.
+- Model and firmware come from the devices your sensors belong to in Home Assistant. If station and receiver are one device there, it counts as the receiver. Enter the model of the station yourself then (`station_name`).
+- In the drawing, the waves follow the signal strength (`signal`) and turn orange without data. A weak battery is marked in red.
+- To show a photo of your station, copy it to the `www` folder of Home Assistant and enter its address, e.g. `/local/station.jpg`. If it cannot be loaded, the drawing appears.
+
+Both options are in the editor under **Display → Station page: picture**.
 
 ### Extra pages
 
@@ -802,7 +837,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests
