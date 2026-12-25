@@ -222,7 +222,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `receiver_name` | – | Model of the receiver on the Station page; empty = the model Home Assistant knows |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
-| Graphics | see below | Twelve switches, see [Graphics](#graphics) |
+| Graphics | see below | Thirteen switches, see [Graphics](#graphics) |
 | `rooms` | – | Rooms with their thermostats and sensors, see [Rooms page](#rooms-page) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen in a panel view. In other views its height follows from its width (8:5), and a [narrow card](#narrow-card) is as high as it needs to be (YAML only) |
@@ -618,6 +618,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `rain_bars` | `true` | Rain as bars: per hour on the History page instead of the daily total, and behind the days of the Forecast page |
 | `station_symbols` | `true` | Battery and signal symbols on the Station page |
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
+| `value_symbols` | `false` | Symbols beside wind, gusts, rain, humidity and indoor temperature on the Weather page that follow the value |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
@@ -625,6 +626,10 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `night_to` | sunrise | Night mode ends at this time, e.g. `"06:30"` |
 | `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages and the subpages of the History page |
 | `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
+
+![Weather page with symbols that follow the values](images/symbols.jpg)
+
+*Symbols that follow the values.*
 
 ![Weather page with symbols beside the labels](images/icons.jpg)
 
@@ -639,6 +644,9 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 - `daylight` and `night_mode` (without own times) use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
+- `value_symbols`: the windmill turns faster in stronger wind and rests without wind or while another page is open. The windsock is horizontal from gusts of 40 km/h.
+  The rain gauge (`rain_24h` or `rain`) is full at 30 mm, and the thermometer goes from 10 to 30 °C. These fields then have no symbol beside the label.
+  If a value is too long for its field, the symbol is left out.
 - `moon_phase` works with the four clear and cloudy night images of the [VClouds set](#weather-images). In the thunderstorm image the
   moon is almost hidden and stays full. Other image sets are not changed. The moon in the drawn images is always a crescent.
 - Night mode darkens the picture, not the backlight of the tablet.

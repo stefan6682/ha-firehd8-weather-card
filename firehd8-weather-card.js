@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.45.0";
+const FHD8_VERSION = "1.46.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -22,7 +22,7 @@ const DEFAULT_OPTIONS = {
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
   tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
-  color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  value_symbols: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
@@ -41,7 +41,7 @@ const NUMBER_LOCALES = {
 const EFFECTS = ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
-  "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
+  "value_symbols", "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
@@ -262,10 +262,23 @@ const SPECIAL_FIELDS = {
       <div class="value iaq"><span data-v="iaq" data-d="0"></span><span class="quality"><b class="dot iaqdot"></b><span data-text="air_quality"></span></span></div>
       ${scale("iaqmark", [[100, "#0aac23"], [50, "#fbb315"], [50, "#f18a59"], [150, "#dc3c3d"]])}</div>`,
 };
+// Weather page: symbols beside the value that follow it, see _updateValueSymbols()
+const DROP_SHAPE = "M17 2C24 13 31 20 31 28a14 14 0 0 1-28 0C3 20 10 13 17 2z";
+const VALUE_SYMBOLS = {
+  // The blades are an image of their own, so that turning them costs the tablet as little as possible
+  mill: () => `<svg viewBox="0 0 40 44"><path class="line" d="M20 18v24"/></svg><svg class="blades" viewBox="3 0 34 34">${[0, 120, 240].map((a) => `<path d="M20 17c-3-4-2-10 0-15 2 5 3 11 0 15z" transform="rotate(${a} 20 17)"/>`).join("")}<circle cx="20" cy="17" r="2.5"/></svg>`,
+  sock: () => `<svg viewBox="0 0 42 44"><path class="line" d="M5 4v38"/><g class="cloth" stroke="#929ba6" stroke-width=".8"><path d="M7 3l9 1.200v11L7 16.500z" fill="#e76624"/><path d="M16 4.200l8 1.100v8.800l-8 1.100z" fill="#e4e7eb"/><path d="M24 5.300l8 1.100v6.600l-8 1.100z" fill="#e76624"/><path d="M32 6.400l7 1v4.600l-7 1z" fill="#e4e7eb"/></g></svg>`,
+  gauge: () => `<svg viewBox="2 0 20 44"><rect class="water" x="6" y="5" width="12" height="34" rx="1.5"/><path class="line" d="M4 3v34a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V3M20 10h-4M20 18h-4M20 26h-4M20 34h-4"/></svg>`,
+  drop: (key) => `<svg viewBox="0 0 34 44"><clipPath id="drop_${key}"><path d="${DROP_SHAPE}"/></clipPath><g clip-path="url(#drop_${key})"><rect class="water" y="2" width="34" height="40"/></g><path class="line" d="${DROP_SHAPE}"/></svg>`,
+  thermometer: () => `<svg viewBox="0 0 22 44"><circle class="warmth" cx="11" cy="34" r="5"/><rect class="warmth column" x="9.5" y="7" width="3" height="26"/><path class="line" d="M7 28V8a4 4 0 0 1 8 0v20a8 8 0 1 1-8 0z"/></svg>`,
+};
+const SYMBOL_OF = { wind: "mill", gust: "sock", rain: "gauge", rain_24h: "gauge", humidity: "drop", indoor_humidity: "drop", indoor_temperature: "thermometer" };
+const RAIN_FULL = 30, GUST_FULL = 40; // mm and km/h: the rain gauge is full, the windsock is horizontal
 const fieldCell = (key) => {
   if (SPECIAL_FIELDS[key]) return SPECIAL_FIELDS[key];
   if (!FIELDS[key]) return `<div class="cell own" data-more="${key}" data-own="${key}"><div class="label"></div><div class="value"><span></span><span class="unit"></span></div></div>`;
   const [label, digits, symbol] = FIELDS[key];
+  if (SYMBOL_OF[key]) return cell(key, label, digits, "with_moving").replace(`<div class="value">`, `<div class="value"><span class="moving ${SYMBOL_OF[key]}" data-moving="${key}" aria-hidden="true">${VALUE_SYMBOLS[SYMBOL_OF[key]](key)}</span>`);
   return symbol ? symbolCell(key, label, digits, symbol) : cell(key, label, digits);
 };
 /** Rows with up to four fields, filled evenly: 9 fields are 3 + 3 + 3. */
@@ -510,6 +523,12 @@ const FHD8_STYLE = `<style>
   .label_icons .label svg { display: inline-block; }
   .label_icons.station_symbols .with_symbol .label svg { display: none; } /* has a symbol already */
   .station_symbols .symbol { display: inline-block; height: .62em; width: 1.05em; margin-right: .3em; }
+  .value_symbols.label_icons .with_moving .label svg { display: none; }
+  .moving { display: none; } .value_symbols .moving { display: inline-block; position: relative; height: .95em; margin-right: .2em; vertical-align: -.14em; } .moving.drop { height: .58em; vertical-align: .02em; } .moving.mill, .moving.sock { margin-right: .08em; }
+  .value_symbols .moving.crowds { display: none; } .moving.unknown { opacity: .35; }
+  .moving svg { display: block; height: 100%; width: auto; } .moving .line { fill: none; stroke: var(--label); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .moving.drop .line { stroke-width: 2.5; opacity: .75; }
+  .moving .blades { position: absolute; left: 7.5%; top: 0; height: 77.3%; fill: var(--blue); will-change: transform; } .moving .blades circle { fill: var(--label); }
+  .moving .cloth { transform-origin: 7px 8px; } .moving .water { fill: var(--blue); transform-origin: 0 39px; } .moving.drop .water { fill-opacity: .5; transform-origin: 0 42px; } .moving .warmth { fill: var(--orange); } .moving .column { transform-origin: 0 33px; }
   .night { position: absolute; inset: 0; background: #c98a5a; mix-blend-mode: multiply; pointer-events: none; z-index: 10; }
 
   /* animated background; hidden pages do not animate */
@@ -686,7 +705,7 @@ const FHD8_STYLE = `<style>
   .narrow [data-page="station"] { grid-template-rows: 30em; } .narrow .site { grid-column: 1 / -1; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1em; padding-bottom: 1.2em; }
   .narrow .siteinfo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; } .narrow .siteinfo h3 { font-size: 1.7em; } .narrow .siteinfo p { font-size: 1.45em; gap: .6em; }
   .narrow .label { font-size: 1.55em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
-  .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; }
+  .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; } .narrow.value_symbols .moving:not(.drop) { height: .75em; margin-right: .08em; vertical-align: -.06em; }
   .narrow .quality { font-size: .38em; margin-left: .4em; } .narrow .compass { height: 8em; } .narrow .cscale { width: 12em; margin-top: .6em; }
   .narrow.alerted [data-page="main"] { grid-template-rows: auto 23em; } .narrow .alert { grid-column: 1 / -1; }
   .narrow .top { grid-column: 1 / -1; height: 21.5em; grid-template: 1fr 5em / minmax(29em, auto) minmax(0, 1fr); }
@@ -1298,6 +1317,7 @@ const FORM_LABELS = {
   night_from: ["Night mode from (empty: sunset)", "Nachtmodus von (leer: Sonnenuntergang)"],
   night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
+  value_symbols: ["Moving symbols beside wind, gusts, rain, humidity and indoor temperature", "Bewegte Symbole neben Wind, Böen, Regen, Luftfeuchte und Innentemperatur"],
   label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
   background_sunny: ["Sunshine (day)", "Sonnenschein (Tag)"],
   background_stars: ["Stars (clear night)", "Sterne (klare Nacht)"],
@@ -1669,6 +1689,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._drawCharts();
     this._drawForecast();
     this._fitExtra();
+    if (this._hass) this._updateValueSymbols(); // whether there is room for them
   }
 
   _$(sel) { return this.shadowRoot && this.shadowRoot.querySelector(sel); }
@@ -1746,6 +1767,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._narrow) this._fit(); // its height depends on the page
     if (page === "history") this._drawCharts();
     if (page === "main") this._drawCurve();
+    this._updateValueSymbols();
     if (page === "rooms") {
       this._openRoom(null);
       this._$(".rlist").scrollTop = 0;
@@ -2865,6 +2887,7 @@ class FireHd8WeatherCard extends HTMLElement {
     mark("#uvmark", this._num("uv_index"), UV_MAX);
     mark("#iaqmark", this._num("iaq"), IAQ_MAX);
 
+    this._updateValueSymbols();
     this._$$(".symbol").forEach((el) => {
       const v = this._num(el.dataset.key);
       if (el.dataset.symbol === "signal") {
@@ -2893,6 +2916,40 @@ class FireHd8WeatherCard extends HTMLElement {
   _stationSilent() { return this._silentMinutes() >= (Number(this._config.data_timeout) || 10); }
 
   /** Battery and reception problems of the station, shown in the footer. */
+  /** Weather page: windmill, windsock, rain gauge, drops and thermometer follow their values. */
+  _updateValueSymbols() {
+    if (this._config.value_symbols !== true) return;
+    const part = (v) => Math.min(1, Math.max(0, v)), scale = (el, cls, v) => { el.querySelector(cls).style.transform = `scaleY(${part(v).toFixed(3)})`; };
+    this._$$(".moving").forEach((el) => {
+      const key = el.dataset.moving, v = this._num(key), kind = SYMBOL_OF[key], unit = this._unit(key), n = v == null ? 0 : v, speed = n * (KMH[unit] || 1);
+      el.classList.toggle("unknown", v == null);
+      if (kind === "mill") this._turnMill(el.querySelector(".blades"), speed);
+      else if (kind === "sock") el.querySelector(".cloth").style.transform = `rotate(${Math.round(78 * (1 - part(speed / GUST_FULL)))}deg)`;
+      else if (kind === "gauge") scale(el, ".water", (n * (unit.startsWith("in") ? 25.4 : 1)) / RAIN_FULL);
+      else if (kind === "drop") scale(el, ".water", n / 100);
+      else scale(el, ".column", 0.1 + (0.9 * ((unit.includes("F") ? (n - 32) * 5 / 9 : n) - 10)) / 20); // 10 to 30 °C
+      // No room beside a long value: the value counts
+      const value = el.parentNode;
+      if (!value.clientWidth) return; // another page is open
+      el.classList.remove("crowds");
+      el.classList.toggle("crowds", value.scrollWidth > value.clientWidth + 1);
+    });
+  }
+  /** The windmill turns with the wind, and only while it can be seen. */
+  _turnMill(el, speed) {
+    if (!el.animate) return;
+    const still = speed <= 0 || this._page !== "main" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!this._mill || this._mill.of !== el) {
+      if (still) return;
+      if (this._mill) this._mill.turning.cancel();
+      this._mill = { of: el, turning: el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 4000, iterations: Infinity }) };
+    }
+    const { turning } = this._mill;
+    if (still) { if (turning.playState !== "paused") turning.pause(); return; }
+    turning.playbackRate = Math.min(4, Math.max(0.3, speed / 10)); // goes on from where the blades are
+    if (turning.playState !== "running") turning.play();
+  }
+
   /** How full a battery is. Voltage range from empty to full: two AA cells (station) or one LiPo cell (receiver). */
   _voltage(key) {
     const v = this._num(key), station = key === "battery", [empty, full] = station ? [2.2, 3.0] : [3.3, 4.15];

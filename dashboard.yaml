@@ -33,6 +33,7 @@ views:
         rain_bars: true                         # rain as bars (History and Forecast page)
         moon_phase: true                        # real moon phase in the night image
         station_symbols: true                   # battery and signal symbols (Station page)
+        value_symbols: false                    # windmill, windsock, rain gauge, drops and thermometer beside the values
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         night_mode: false                       # dimmed and warm at night

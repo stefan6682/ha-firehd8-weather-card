@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.46.0 (2026-12-25)
+
+### Added
+- Weather page: symbols beside the values that follow them, with `value_symbols: true`: a windmill that turns with the wind, a windsock for the gusts, a rain gauge, drops for the humidity and a thermometer indoors. In the editor under **Display → Graphics**; off by default.
+
 ## 1.45.0 (2026-12-25)
 
 ### Added

@@ -173,6 +173,10 @@
     for (const el of card.shadowRoot.querySelectorAll(".siteinfo b, .siteinfo h3")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
     check($(".sitepic .drawn").getBoundingClientRect().height > 100, "the picture is too small"); check($(".siteinfo").getBoundingClientRect().bottom <= site.bottom + 1 && first.top >= site.bottom - 1, "the information lies on the values");
   });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["scene=rain&icons&lang=en", "scene=fair&theme=light", "case=extreme", "case=missing"]) view(`${more}&symbols`, size, (card) => {
+    for (const el of card.shadowRoot.querySelectorAll(".with_moving .value")) check(el.scrollWidth <= el.clientWidth + 1 || !el.querySelector(".moving").getClientRects().length, `no room for the symbol beside "${el.textContent}"`);
+    for (const key of ["humidity", "indoor_temperature"]) check(card.shadowRoot.querySelector(`[data-moving="${key}"]`).getClientRects().length, `no symbol for ${key}`);
+  });
   view("case=missing&page=history&topic=rain", WIDE); view("case=extreme&page=history&topic=sun", WIDE); view("case=extreme&page=history&topic=rain", NARROW); view("case=extreme&page=history&topic=temperature&icons", NARROW);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
   for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
@@ -508,6 +512,26 @@
       equal([await tap("main", "humidity"), await tap("main", "uv_index"), await tap("history", "rain")], ["sensor.h", "sensor.u", "sensor.r"], "values without a chart, and values on the subpage");
     });
   });
+  /* Symbols beside the values */
+  const moving = (name, states, more, run) => test(`value symbols: ${name}`, () => withCard("firehd8-weather-card", { entities: { wind: "sensor.w", gust: "sensor.g", rain_24h: "sensor.r", humidity: "sensor.h", indoor_temperature: "sensor.i", indoor_humidity: "sensor.j" }, value_symbols: true, ...more },
+    makeHass({ "sensor.w": [10, { unit_of_measurement: "km/h" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.r": [15, { unit_of_measurement: "mm" }], "sensor.h": [60, { unit_of_measurement: "%" }], "sensor.i": [20, { unit_of_measurement: "°C" }], "sensor.j": [40, { unit_of_measurement: "%" }], ...states }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), moved = (key, cls) => $(`[data-moving="${key}"] ${cls}`).style.transform, mill = () => { const [turning] = $(".blades").getAnimations(); return turning ? [turning.playState, turning.playbackRate] : null; };
+      await run({ card, $, moved, mill });
+    }));
+  moving("follow their values", {}, {}, ({ card, moved, mill }) => {
+    equal([moved("gust", ".cloth"), moved("rain_24h", ".water"), moved("humidity", ".water"), moved("indoor_humidity", ".water"), moved("indoor_temperature", ".column")], ["rotate(39deg)", "scaleY(0.5)", "scaleY(0.6)", "scaleY(0.4)", "scaleY(0.55)"]);
+    equal(mill(), ["running", 1]); equal(card.shadowRoot.querySelectorAll(".moving").length, 6, "symbols");
+  });
+  moving("other units", { "sensor.w": [10, { unit_of_measurement: "m/s" }], "sensor.g": [30, { unit_of_measurement: "mph" }], "sensor.r": [0.5, { unit_of_measurement: "in" }], "sensor.i": [68, { unit_of_measurement: "°F" }] }, {}, ({ moved, mill }) => {
+    equal([mill()[1], moved("gust", ".cloth"), moved("rain_24h", ".water"), moved("indoor_temperature", ".column")], [3.6, "rotate(0deg)", "scaleY(0.423)", "scaleY(0.55)"]);
+  });
+  moving("the windmill rests on other pages and without wind", {}, {}, async ({ card, $, mill }) => {
+    $(`[data-goto="air"]`).click(); await wait(20); equal(mill() && mill()[0], "paused", "on another page");
+    $(`[data-goto="main"]`).click(); await wait(20); equal(mill()[0], "running", "back again");
+    const calm = makeHass({ "sensor.w": [0, { unit_of_measurement: "km/h" }] }); card.hass = calm; await wait(20); equal(mill()[0], "paused", "no wind");
+  });
+  moving("without a value", { "sensor.w": "unavailable", "sensor.h": "unknown" }, {}, ({ $, mill }) => equal([mill(), $(`[data-moving="wind"]`).classList.contains("unknown"), $(`[data-moving="humidity"]`).classList.contains("unknown"), $(`[data-moving="gust"]`).classList.contains("unknown")], [null, true, true, false]));
+  moving("off", {}, { value_symbols: false }, ({ card, mill }) => equal([[...card.shadowRoot.querySelectorAll(".moving")].filter((el) => el.getClientRects().length).length, mill()], [0, null]));
   for (const [language, unit, want] of [["en", "Pakete/h", "packets/h"], ["de", "packets/h", "Pakete/h"], ["de", "Pakete/h", "Pakete/h"], ["en", "Fehler/h", "errors/h"], ["en", "pkt/h", "pkt/h"], ["en", "", ""]]) {
     test(`unit "${unit}" in ${language}`, () => { const key = want.startsWith("errors") ? "crc_errors" : "packets"; return withCard("firehd8-weather-card", { entities: { [key]: "sensor.x" }, language }, makeHass({ "sensor.x": [5, { unit_of_measurement: unit }] }), (card) => equal(card.shadowRoot.querySelector(`[data-u="${key}"]`).textContent, want)); });
   }
