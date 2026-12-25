@@ -519,6 +519,11 @@
   const ONE = { entities: { "sensor.batt": { device_id: "b" }, "sensor.esp": { device_id: "b" } } };
   site("one device is the receiver", {}, ONE, {}, ({ blocks }) => { check(!blocks[0].some((line) => line.startsWith("Modell")), "the receiver is shown as the model of the station"); equal(blocks[1][1], "ModellESP32"); });
   site("own model of the station", {}, ONE, { station_name: "<b>WS90</b>" }, ({ blocks }) => equal(blocks[0][1], "Modell<b>WS90</b>"));
+  site("own model of the receiver", {}, {}, { receiver_name: "ESP32 & CC1101" }, ({ blocks }) => equal(blocks[1][1], "ModellESP32 & CC1101"));
+  const FIRMWARE = { entities: { battery: "sensor.batt", receiver_battery: "sensor.esp", last_packet: "sensor.packet", station_firmware: "sensor.fw" } };
+  site("firmware of the station", { "sensor.fw": "1.40" }, ONE, FIRMWARE, ({ blocks }) => equal([blocks[0][1], blocks[1][2]], ["Firmware1.40", "Firmware2026.12.0"]));
+  site("firmware sensor without a value", { "sensor.fw": "unknown" }, {}, FIRMWARE, ({ blocks }) => equal(blocks[0].filter((line) => line.startsWith("Firmware")), []));
+  site("firmware of a separate station device", {}, { devices: { a: { model: "WS90", sw_version: "143" }, b: DEVICES.devices.b } }, {}, ({ blocks }) => equal(blocks[0][2], "Firmware143"));
   site("without devices in Home Assistant", {}, { entities: undefined, devices: undefined }, {}, ({ blocks }) => equal([blocks[0].length, blocks[1]], [2, ["EmpfängerOnline"]]));
   site("no data", { "sensor.packet": [1200, { unit_of_measurement: "s" }] }, {}, {}, ({ blocks, marks }) => equal([blocks[0][0], blocks[1][0], marks], ["StationKeine Daten", "EmpfängerOnline", ["lost"]]));
   site("receiver offline", Object.fromEntries(Object.keys(PARTS).map((id) => [id, "unavailable"])), {}, {}, ({ blocks, marks }) => equal([blocks[0], blocks[1][0], marks], [["Station", "ModellWS90"], "EmpfängerOffline", ["off"]]));

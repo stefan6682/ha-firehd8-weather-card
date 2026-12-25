@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.44.0 (2026-12-25)
+
+### Added
+- Station page: the firmware of the station (`station_firmware`), from a sensor or from its device in Home Assistant.
+- Station page: enter the model of the receiver yourself with `receiver_name`, in the editor under **Display → Station page: picture and models**.
+
 ## 1.43.0 (2026-12-25)
 
 ### Added

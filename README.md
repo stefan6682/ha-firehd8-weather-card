@@ -183,6 +183,7 @@ views:
           rain_total: sensor.rain_total
           battery: sensor.station_battery_voltage
           signal: sensor.station_signal_strength
+          station_firmware: sensor.station_firmware
 ```
 
 [dashboard.yaml](dashboard.yaml) is a complete setup with every option, for an Ecowitt WS90 received with ESPHome.
@@ -217,6 +218,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `field_names` | – | Short names for your own entities on the Weather page (YAML only) |
 | `station_image` | – | Your own picture for the [Station page](#station-page), e.g. `/local/station.jpg`; empty = the drawing of the card |
 | `station_name` | – | Model of the station on the Station page; empty = the model Home Assistant knows |
+| `receiver_name` | – | Model of the receiver on the Station page; empty = the model Home Assistant knows |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | Graphics | see below | Twelve switches, see [Graphics](#graphics) |
@@ -553,7 +555,7 @@ field_names:
 - Names you can use: `wind`, `gust`, `wind_direction`, `beaufort`, `rain`, `humidity`, `absolute_humidity`, `dew_point`,
   `indoor_temperature`, `indoor_humidity`, `uv_index`, `iaq` (these are the standard), and `indoor_absolute_humidity`, `co2`, `voc`,
   `pressure`, `illuminance`, `solar_radiation`, `rain_24h`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
-  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`.
+  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`, `station_firmware`.
 - For any other value enter the ID of its entity. Name, unit and icon come from Home Assistant; `field_names` gives it a shorter name.
 - Without `fields` the 12 standard fields are shown. If a sensor for `rain_24h` is selected, it takes the place of `rain`.
 
@@ -730,13 +732,13 @@ Tap a topic at the top left of the History page. **Overview** shows all charts t
 
 Above the values, the Station page shows the station and its receiver. There is nothing to set up; a line without information is left out.
 
-- **Station:** connected or no data (after the time in `data_timeout`; 10 minutes if that is `0`), model, and the time of the last data (needs `last_packet`).
+- **Station:** connected or no data (after the time in `data_timeout`; 10 minutes if that is `0`), model, firmware (`station_firmware`), and the time of the last data (needs `last_packet`).
 - **Receiver:** online, or offline if none of its sensors is available, with model and firmware.
-- Model and firmware come from the devices your sensors belong to in Home Assistant. If station and receiver are one device there, it counts as the receiver. Enter the model of the station yourself then (`station_name`).
+- Model and firmware come from the devices your sensors belong to in Home Assistant. If station and receiver are one device there, it counts as the receiver. Enter the model of the station yourself then (`station_name`). `receiver_name` does the same for the receiver.
 - In the drawing, the waves follow the signal strength (`signal`) and turn orange without data. A weak battery is marked in red.
 - To show a photo of your station, copy it to the `www` folder of Home Assistant and enter its address, e.g. `/local/station.jpg`. If it cannot be loaded, the drawing appears.
 
-Both options are in the editor under **Display → Station page: picture**.
+These options are in the editor under **Display → Station page: picture and models**, the sensor for the firmware under **Sensors → Station page**.
 
 ### Extra pages
 
@@ -815,6 +817,7 @@ has the matching names.
 | `packets` | Packets per hour |
 | `crc_errors` | Checksum errors per hour |
 | `receiver_battery` | Battery voltage of the receiver |
+| `station_firmware` | Firmware version of the station (optional; if missing, from the device of the station in Home Assistant) |
 
 ## Troubleshooting
 

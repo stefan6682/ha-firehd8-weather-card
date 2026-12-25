@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.43.0";
+const FHD8_VERSION = "1.44.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -202,7 +202,7 @@ const LABEL_ICONS = {
 };
 
 // Station page: sensors of the receiver and of the station, to find their devices in Home Assistant
-const RECEIVER_SENSORS = ["receiver_battery", "reception_rate", "packets", "crc_errors", "last_packet", "signal"], STATION_SENSORS = ["battery", "solar_storage"];
+const RECEIVER_SENSORS = ["receiver_battery", "reception_rate", "packets", "crc_errors", "last_packet", "signal"], STATION_SENSORS = ["battery", "solar_storage", "station_firmware"];
 // Drawn station and receiver, in place of an own picture; classes on ".site" change the waves and show an empty battery
 const STATION_PICTURE = (() => {
   const low = (cls, x, y) => `<g class="${cls}" transform="translate(${x} ${y})"><rect width="36" height="19" rx="4" fill="none" stroke="#dc3c3d" stroke-width="3"/><path d="M41 6v7" stroke="#dc3c3d" stroke-width="4" stroke-linecap="round"/><rect x="5" y="5" width="6" height="9" fill="#dc3c3d"/></g>`;
@@ -582,7 +582,7 @@ const FHD8_STYLE = `<style>
   .cell { min-width: 0; text-align: center; }
   .site { flex: 2.2; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2em; padding: 0 0 .8em; } .site.bare { grid-template-columns: 1fr; }
   .sitepic { min-height: 0; } .sitepic img, .sitepic .drawn { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .siteinfo { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.8em; }
+  .siteinfo { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.4em; }
   .siteinfo h3 { margin: 0 0 .35em; font-size: 2em; font-weight: 400; display: flex; justify-content: space-between; align-items: baseline; gap: .5em; } .siteinfo h3 small { font-size: .85em; color: var(--label); white-space: nowrap; } .siteinfo h3 .bad { color: var(--warn); }
   .siteinfo p { margin: 0; padding: .5em 0; border-top: 1px solid var(--line); font-size: 1.7em; line-height: 1.2; color: var(--label); display: flex; justify-content: space-between; gap: 1em; white-space: nowrap; }
   .siteinfo p b { font-weight: 400; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -677,7 +677,7 @@ const FHD8_STYLE = `<style>
   .narrow [data-page="main"] .row, .narrow [data-page="station"] .row { display: contents; }
   .narrow [data-page="main"] .cell, .narrow [data-page="station"] .cell { grid-column: span var(--span, 2); display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); }
   .narrow.daylight_on [data-page="main"] .cell.first { border-top-color: transparent; }
-  .narrow [data-page="station"] { grid-template-rows: 28em; } .narrow .site { grid-column: 1 / -1; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1em; padding-bottom: 1.2em; }
+  .narrow [data-page="station"] { grid-template-rows: 30em; } .narrow .site { grid-column: 1 / -1; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1em; padding-bottom: 1.2em; }
   .narrow .siteinfo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; } .narrow .siteinfo h3 { font-size: 1.7em; } .narrow .siteinfo p { font-size: 1.45em; gap: .6em; }
   .narrow .label { font-size: 1.55em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
   .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; }
@@ -1248,6 +1248,7 @@ const FORM_GROUPS = [
     packets: ["Packets per hour", "Pakete pro Stunde"],
     crc_errors: ["Checksum errors per hour", "Prüffehler pro Stunde"],
     receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
+    station_firmware: ["Station firmware", "Firmware der Station"],
   } },
   { title: ["Forecast page: weather entity", "Seite Vorhersage: Wetter-Entität"], icon: "mdi:calendar-week", keys: {
     weather: ["Weather entity (also for the animated background and in place of a missing barometer)", "Wetter-Entität (auch für den animierten Hintergrund und als Ersatz für ein fehlendes Barometer)"],
@@ -1266,6 +1267,7 @@ const FORM_LABELS = {
   image_source: ["Image on the Weather page from", "Bild auf der Wetterseite aus"],
   station_image: ["Own picture, e.g. /local/station.jpg (empty = drawing)", "Eigenes Bild, z. B. /local/station.jpg (leer = Zeichnung)"],
   station_name: ["Model of the station (empty = from Home Assistant)", "Modell der Station (leer = aus Home Assistant)"],
+  receiver_name: ["Model of the receiver (empty = from Home Assistant)", "Modell des Empfängers (leer = aus Home Assistant)"],
   image_fit: ["Image scaling", "Skalierung des Bildes"],
   battery_low: ["Battery warning below (0 = off)", "Batteriewarnung unter (0 = aus)"],
   data_timeout: ["Warning without data after (0 = off)", "Warnung ohne Daten nach (0 = aus)"],
@@ -1324,8 +1326,8 @@ function buildConfigForm() {
       { name: "", type: "expandable", title: l ? "Wetterseite: Felder" : "Weather page: fields", icon: "mdi:view-grid-outline", flatten: true,
         schema: [{ name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown",
           options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }] },
-      { name: "", type: "expandable", title: l ? "Stationsseite: Bild" : "Station page: picture", icon: "mdi:image-outline", flatten: true,
-        schema: ["station_image", "station_name"].map((name) => ({ name, selector: { text: {} } })) },
+      { name: "", type: "expandable", title: l ? "Stationsseite: Bild und Modelle" : "Station page: picture and models", icon: "mdi:image-outline", flatten: true,
+        schema: ["station_image", "station_name", "receiver_name"].map((name) => ({ name, selector: { text: {} } })) },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
         schema: ["theme_button", ...GRAPHICS.filter((name) => name !== "animated_background")].flatMap((name) => [{ name, selector: { boolean: {} } },
           // Shown while the switch is on; older versions of Home Assistant always show them
@@ -2920,10 +2922,11 @@ class FireHd8WeatherCard extends HTMLElement {
       const rows = lines.filter(([, value]) => value);
       return status || rows.length ? `<h3>${title}<small${bad ? ` class="bad"` : ""}>${status}</small></h3>${rows.map(([name, value]) => `<p><span>${name}</span><b>${esc(value)}</b></p>`).join("")}` : "";
     };
-    const firmware = receiver && String(receiver.sw_version || "").replace(/\s*\(.*$/, ""); // without the date it was compiled
+    const version = (device) => String((device && device.sw_version) || "").replace(/\s*\(.*$/, ""); // without the date it was compiled
+    const own = this._state("station_firmware"), firmware = own && !["unknown", "unavailable", ""].includes(own.state) ? own.state : version(station);
     const html = [
-      block(t.station, !packet || offline ? "" : silent ? t.no_data : t.connected, silent, [[t.model, c.station_name || (station && station.model)], [t.received, time]]),
-      block(t.receiver, !states.length ? "" : offline ? t.offline : t.online, offline, [[t.model, receiver && receiver.model], [t.firmware, firmware]]),
+      block(t.station, !packet || offline ? "" : silent ? t.no_data : t.connected, silent, [[t.model, c.station_name || (station && station.model)], [t.firmware, firmware], [t.received, time]]),
+      block(t.receiver, !states.length ? "" : offline ? t.offline : t.online, offline, [[t.model, c.receiver_name || (receiver && receiver.model)], [t.firmware, version(receiver)]]),
     ];
     if (html.join("|") === this._siteShown && box.dataset.shown) return;
     this._siteShown = html.join("|");

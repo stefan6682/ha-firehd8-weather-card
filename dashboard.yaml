@@ -94,6 +94,7 @@ views:
           packets: sensor.outdoor_ws90_wetterstation_empfang_pakete_pro_stunde
           crc_errors: sensor.outdoor_ws90_wetterstation_empfang_pruffehler_pro_stunde
           receiver_battery: sensor.outdoor_ws90_wetterstation_esp_batteriespannung
+          station_firmware: sensor.outdoor_ws90_wetterstation_station_firmware
           # Animated background
           raining: binary_sensor.outdoor_ws90_wetterstation_regen
           # weather: weather.home               # optional: your weather entity, for the Forecast page, thunderstorms and in place of a missing barometer
