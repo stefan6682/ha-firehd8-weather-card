@@ -472,6 +472,82 @@
     const sun = () => asked.filter((msg) => (msg.entity_ids || []).includes("sensor.sun")).length;
     equal(sun(), 0); await tap(`[data-goto="history"]`); equal(sun(), 1); await tap(`[data-topic="sun"]`); equal(sun(), 1, "requests for the sun");
   });
+  /* hours of sunshine */
+  const PLACE = { config: { latitude: 50, longitude: 10 } }, midnightOf = (days) => { const d = new Date(new Date().setHours(0, 0, 0, 0)); d.setDate(d.getDate() + days); return d.getTime(); };
+  const slots = (from, to, step, v) => { const list = []; for (let t = Math.ceil(from / step) * step; t + step <= to; t += step) list.push({ start: t, mean: typeof v === "function" ? v(t) : v }); return list; };
+  const sunshine = (name, { config = {}, states = {}, light = 5000, stats = {}, more = PLACE, since = 0 }, run) => test(`sunshine: ${name}`, () => {
+    const asked = [];
+    return withCard("firehd8-weather-card", { language: "de", entities: { solar_radiation: "sensor.sun", ...config.entities }, sunshine_hours: true, ...config.options }, makeHass({ "sensor.sun": [80, { unit_of_measurement: "W/m²" }], ...states }, { ...more, callWS: async (msg) => {
+      asked.push(msg);
+      if (!msg.type.startsWith("recorder")) return {};
+      const id = msg.statistic_ids[0], from = Math.max(Date.parse(msg.start_time), since); if (stats[id]) return { [id]: stats[id] };
+      return msg.period === "day" ? {} : { [id]: slots(msg.period === "5minute" ? Math.max(from, Date.now() - 3 * 24 * H) : from, Date.now(), msg.period === "5minute" ? H / 12 : H, light) };
+    } }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      await tap(`[data-goto="history"]`); await tap(`[data-topic="sun"]`);
+      await run({ card, $, tap, asked, hours: () => $(`[data-fact="sunshine"]`).textContent, visible: (sel) => $(sel).getClientRects().length > 0, bars: () => card._suns[card._range].bars.map((b) => b.v) });
+    });
+  });
+  sunshine("always, never and unknown", {}, ({ card, hours }) => { const v = card._suns.day.today; check(hours() === (v == null ? "–" : card._fmt(v, 1)) && v <= 17, hours()); });
+  sunshine("no light, no sunshine", { light: 0 }, ({ card, $ }) => { equal([card._suns.day.spans.length, card._suns.day.today || 0], [0, 0]); check(!!$(`[data-chart="sun"] .plot`), "chart"); });
+  sunshine("home without a place", { more: {} }, ({ hours }) => equal(hours(), "–"));
+  sunshine("bars open and close by a tap", {}, async ({ $, tap, visible, bars }) => {
+    await tap("[data-sunshine]"); equal([$("[data-range].active").dataset.range, visible(`[data-chart="sunshine"]`), visible(`[data-chart="sun"]`)], ["week", true, false]);
+    const list = bars(); equal(list.length, 7); check(list.slice(0, 6).every((v) => v > 5 && v < 17), `${list}`); check(/^Sonnenschein · 7 TageGesamt [\d,]+ h$/.test($(`[data-chart="sunshine"] .chead`).textContent), $(`[data-chart="sunshine"] .chead`).textContent);
+    equal($(`[data-chart="sunshine"] .plot`).querySelectorAll(".v").length >= 6, true, "values above the bars");
+    await tap("[data-sunshine]"); equal([visible(`[data-chart="sunshine"]`), visible(`[data-chart="sun"]`)], [false, true]);
+    await tap("[data-sunshine]"); await tap(`[data-range="day"]`); equal([visible(`[data-chart="sunshine"]`), visible(`[data-chart="sun"]`)], [false, true], "24 hours");
+    await tap(`[data-range="month"]`); equal(bars().length, 30); await tap(`[data-range="year"]`); equal(bars().length, 12);
+    await tap(`[data-topic="sun"]`); equal(visible(`[data-chart="sunshine"]`), false, "open again");
+  });
+  sunshine("days with and without 5-minute values count alike", { light: 5000 }, async ({ tap, bars }) => { await tap("[data-sunshine]"); const list = bars(); check(Math.abs(list[0] - list[5]) < 1.1, `${list}`); });
+  sunshine("no bar before the station existed", { since: midnightOf(-2) }, async ({ tap, bars }) => { await tap("[data-sunshine]"); equal(bars().map((v) => v != null).slice(0, 6), [false, false, false, false, true, true]); });
+  for (const [unit, v] of [["h", "4.5"], ["min", "270"]]) sunshine(`helper in ${unit} comes first`, { config: { entities: { sunshine: "sensor.hours" } }, states: { "sensor.hours": [v, { unit_of_measurement: unit }] }, stats: { "sensor.hours": [{ start: midnightOf(-1), max: unit === "h" ? 6 : 360 }] } }, async ({ $, tap, hours, bars }) => {
+    equal([hours(), $(`[data-fact="sunshine"]`).nextElementSibling.textContent.trim()], ["4,5", "h"]); await tap("[data-sunshine]"); equal(bars().slice(5), [6, 4.5]);
+  });
+  sunshine("brightness in klx", { config: { entities: { solar_radiation: undefined, illuminance: "sensor.klx" } }, states: { "sensor.klx": [20, { unit_of_measurement: "klx" }] }, light: 600 }, async ({ tap, bars }) => { await tap("[data-sunshine]"); check(bars()[4] > 5, `${bars()}`); });
+  sunshine("off by default", { config: { options: { sunshine_hours: false } } }, ({ $, asked }) => { equal([!!$("[data-sunshine]"), !!$(`[data-fact="sun_max"]`), asked.filter((msg) => msg.period === "5minute").length], [false, true, 0]); });
+  sunshine("the statistics fail", { more: { ...PLACE, connection: { subscribeMessage: async () => () => {} } }, stats: { get "sensor.sun"() { throw new Error("test"); } } }, async ({ $, tap, hours }) => { equal(hours(), "–"); await tap("[data-sunshine]"); equal($(`[data-chart="sunshine"] .plot`).textContent, "Keine Daten"); failed(); });
+
+  /* records */
+  const GOOD = { temperature: "sensor.t", gust: "sensor.g", rain: "sensor.r", rain_total: "sensor.rt", pressure: "sensor.p" }, dayRow = (days, row) => ({ start: midnightOf(days), ...row });
+  const LIVE = { "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.r": [2, { unit_of_measurement: "mm" }], "sensor.rt": 500, "sensor.p": [1010, { unit_of_measurement: "hPa" }] };
+  const records = (name, rows, run, { config = {}, states = {}, today = {} } = {}) => test(`records: ${name}`, () => {
+    const asked = [];
+    return withCard("firehd8-weather-card", { language: "de", records: true, entities: GOOD, ...config }, makeHass({ ...LIVE, ...states }, { callWS: async (msg) => {
+      if (msg.type.startsWith("recorder")) { if (msg.period === "day") asked.push(msg); if (rows === "fail") throw new Error("test"); return msg.period === "day" ? rows : {}; }
+      return Object.fromEntries(msg.entity_ids.map((id) => [id, id in today ? [{ s: String(today[id]), lu: Date.now() / 1000 - 86000 }] : []]));
+    } }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      await tap(`[data-goto="history"]`); if ($(`[data-topic="records"]`)) await tap(`[data-topic="records"]`);
+      await run({ card, $, tap, asked, lines: () => [...card.shadowRoot.querySelectorAll(".best > div")].map((el) => [...el.children].map((x) => x.textContent.trim())) });
+    });
+  });
+  const rainLine = (lines) => lines.find((l) => l[0] === "Regenreichster Tag"), failed = () => { const i = problems.findIndex((text) => /statistics fetch failed/.test(text)); check(i >= 0, "no message in the console"); problems.splice(i); }; // this message is wanted
+  const past = (v, key = "max") => Array.from({ length: 10 }, (_, i) => dayRow(-800 - i, { [key]: v })), DATE = (days) => new Date(midnightOf(days)).toLocaleDateString("de");
+  records("the best days with their date", { "sensor.t": [...past(20), dayRow(-790, { max: 36.8, min: 12 }), dayRow(-700, { max: 5, min: -14.2 })], "sensor.g": [dayRow(-600, { max: 94.3 }), dayRow(-599, { max: 94.3 })], "sensor.rt": [dayRow(-500, { change: 48.6 }), dayRow(-499, { change: 0 })] }, ({ $, lines }) => {
+    const all = Object.fromEntries(lines().map((l) => [l[0], l[1]]));
+    equal([all["Höchste Temperatur"], all["Tiefste Temperatur"], all["Stärkste Böe"], all["Regenreichster Tag"]], [`36,8 °C${DATE(-790)}`, `−14,2 °C${DATE(-700)}`, `94,3 km/h${DATE(-600)}`, `48,6 mm${DATE(-500)}`]);
+    equal([$(".charts").hidden, getComputedStyle($(".range")).visibility], [true, "hidden"]); check(lines()[0][1].startsWith("Seit ") && lines()[0][2] === "Dieses Jahr", `${lines()[0]}`);
+  });
+  records("a record of today is new", { "sensor.r": past(1), "sensor.rt": past(1.5, "change") }, ({ lines }) => { equal(rainLine(lines())[1], "2,0 mmHeuteneu"); });
+  records("in the first days nothing is marked as new", { "sensor.rt": [dayRow(-1, { change: 1 })] }, ({ lines }) => equal(rainLine(lines())[1], "2,0 mmHeute"));
+  records("a dry year has no wettest day", { "sensor.rt": past(0, "change") }, ({ lines }) => equal(rainLine(lines()), ["Regenreichster Tag", "–", "–"]), { states: { "sensor.r": [0, { unit_of_measurement: "mm" }] } });
+  records("no data, and a failed request", {}, ({ $ }) => equal($(".best").textContent, "Keine Daten"), { config: { entities: { pressure: "sensor.p" } } });
+  records("failed request", "fail", ({ $ }) => { equal($(".best").textContent, "Keine Daten"); failed(); });
+  records("only the sensors that exist, a tap opens the sensor", { "sensor.p": [dayRow(-400, { min: 978.5, max: 1043.1 })] }, async ({ card, lines, tap }) => {
+    equal(lines().slice(1).map((l) => l[0]), ["Höchster Luftdruck", "Tiefster Luftdruck"]); let opened = ""; card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; }); await tap(`.best [data-more="pressure"]`); equal(opened, "sensor.p");
+  }, { config: { entities: { pressure: "sensor.p" } } });
+  records("asked once, and the charts come back", { "sensor.t": past(20) }, async ({ $, tap, asked }) => { await tap(`[data-topic="temperature"]`); equal([$(".charts").hidden, $(".range").classList.contains("off"), $(".best").hidden], [false, false, true]); await tap(`[data-topic="records"]`); equal(asked.length, 1); });
+  records("off by default", {}, ({ $, asked }) => equal([!!$(`[data-topic="records"]`), asked.length], [false, 0]), { config: { records: false } });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&lang=en&theme=light&icons", "&case=extreme"]) view(`page=history&topic=records&records&scene=fair${more}`, size, (card) => {
+    const lines = [...card.shadowRoot.querySelectorAll(".best > div")]; equal(lines.length, 7); for (const el of card.shadowRoot.querySelectorAll(".topics, .best > div, .best span, .best strong")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`);
+  });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const [i, range] of ["day", "week", "month", "year"].entries()) for (const bars of ["", "=bars"]) view(`scene=fair&page=history&topic=sun&sunshine${bars}&range=${range}${i % 2 ? "&lang=en&theme=light" : "&icons&records"}`, size, (card) => {
+    const chart = card.shadowRoot.querySelector(".charts > .chart:not([hidden])"), head = chart.querySelector(".chead"); check(chart.querySelector("svg") && head.scrollWidth <= head.clientWidth + 1, `"${head.textContent}" is cut off, or no chart`);
+    equal(chart.dataset.chart, bars && range !== "day" ? "sunshine" : "sun");
+  });
+
   /* wind direction in degrees or as text, and the wind rose */
   for (const [state, lang, text, angle] of [["90", "de", "O", 90], ["90", "en", "E", 90], ["355.5", "de", "N", 355.5], ["0", "de", "N", 0], ["47.3", "en", "NE", 47.3], ["ONO", "de", "ONO", 67.5], ["ENE", "de", "ENE", 67.5], ["variabel", "de", "variabel", null], ["unavailable", "de", "–", null], ["unknown", "de", "–", null]]) {
     test(`wind direction ${state} in ${lang}`, () => withCard("firehd8-weather-card", { language: lang, entities: { wind: "sensor.w", wind_direction: "sensor.d" } }, makeHass({ "sensor.w": 5, "sensor.d": [state, { unit_of_measurement: "°" }] }), async (card) => {
@@ -716,9 +792,19 @@
   symbols("one light, by its device", NOW("light.a"), ["light"]);
   symbols("two lights and their group count twice, not three times", NOW("light.a", "light.b", "light.group"), ["light2"]);
   symbols("the group left out", NOW("light.a", "light.b", "light.group"), ["light2"], { hide: ["light.group"] });
-  test("area: the group in place of lamps that are not all in the area", async () => {
+  test("area: a lamp counts whatever its groups say", async () => {
+    const lights = async (states, more = {}, hide = []) => { let found; await withCard("firehd8-rooms-card", { rooms: [{ temperature: "sensor.b", area: "bad", hide }] }, makeHass(Object.fromEntries(Object.entries(states).map(([id, [s, members]]) => [id, [s, members ? { entity_id: members } : {}]])), { ...HOME, entities: Object.fromEntries(Object.keys(states).filter((id) => !id.includes("far")).map((id) => [id, { area_id: "bad" }])), ...more }), (card) => { found = card._active(0).light || []; }); return found; };
+    equal(await lights({ "light.a": ["on"], "light.zone": ["off", ["light.a", "light.far"]], "light.far": ["off"] }), ["light.a"], "group that is only on with all lamps");
+    equal(await lights({ "light.a": ["on"], "light.b": ["on"], "light.zone": ["unavailable", ["light.b", "light.far"]] }), ["light.a", "light.b"], "group without a value");
+    equal(await lights({ "light.a": ["off"], "light.zone": ["on", ["light.a", "light.far"]], "light.far": ["on"] }), ["light.zone"], "only the lamp elsewhere is on");
+    equal(await lights({ "light.a": ["on", ["light.a"]], "light.b": ["on", "light.b"] }), ["light.a", "light.b"], "lights that name themselves");
+    equal(await lights({ "light.a": ["on"], "light.in": ["on", ["light.a"]], "light.out": ["on", ["light.in"]] }), ["light.a"], "groups in groups");
+    equal(await lights({ "light.x": ["on", ["light.y"]], "light.y": ["on", ["light.x"]] }), ["light.x", "light.y"], "groups that name each other");
+    equal(await lights({ "light.a": ["on"], "light.in": ["on", ["light.a"]] }, {}, ["light.a"]), [], "the only lamp is left out");
+  });
+  test("area: the lamp in place of its group, also with lamps elsewhere", async () => {
     const { "light.b": _, ...entities } = HOME.entities, states = homeStates(NOW("light.a", "light.b", "light.group"));
-    for (const [hide, want] of [[[], ["light.group"]], [["light.group"], ["light.a"]]]) await withCard("firehd8-rooms-card", { rooms: [{ temperature: "sensor.b", area: "bad", hide }] }, makeHass(states, { ...HOME, entities }), (card) => equal(card._active(0).light, want));
+    for (const [hide, want] of [[[], ["light.a"]], [["light.group"], ["light.a"]], [["light.a"], []]]) await withCard("firehd8-rooms-card", { rooms: [{ temperature: "sensor.b", area: "bad", hide }] }, makeHass(states, { ...HOME, entities }), (card) => equal(card._active(0).light || [], want));
   });
   symbols("hidden, status and moved lights, other sensors and sockets", NOW("light.led", "light.secret", "light.moved", "binary_sensor.other", "switch.fridge"), []);
   symbols("left out", NOW("light.a", "light.b"), ["light"], { hide: ["light.a"] });

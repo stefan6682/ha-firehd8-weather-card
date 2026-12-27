@@ -113,7 +113,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Outdoor | Temperature, min, max, humidity, dew point, absolute humidity |
 | Rain | Today, last 24 hours, per hour, week, month, year and total, rain sensor for the animated background |
 | Wind | Speed, gusts, direction, wind force as number and text |
-| Sun and UV | UV index, brightness, solar radiation |
+| Sun and UV | UV index, brightness, solar radiation, hours of sunshine |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Station page | Batteries, solar storage, reception |
 
@@ -411,7 +411,8 @@ area_media: false                           # optional: no symbol for TV and mus
 - In the large view of a room you see the names; tap one to open it in Home Assistant. In the card for all rooms, tap a symbol; with several lights the first one opens.
 - The visual editor fills in what is still empty when you select an area: temperature and humidity, if they are set in the area, and the thermostat, if there is
   exactly one. You can change or clear them. Without a `name`, the room is called like the area.
-- Entities that are hidden or only for diagnostics or settings are left out, and a group of lights is not counted beside its lamps. Sockets are not shown,
+- Every lamp of the area that is on counts. A group of lights only counts while none of its lamps in the area is on.
+- Entities that are hidden or only for diagnostics or settings are left out. If a light is missing, open the room in the visual editor: **Leave out** lists everything the card found in the area. Sockets are not shown,
   because the card cannot know what is connected.
 - Do not rely on the card alone for alarms: it shows nothing while a sensor is unavailable.
 
@@ -707,6 +708,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `value_symbols` | `false` | Symbols beside wind, gusts, rain, humidity and indoor temperature on the Weather page that follow the value |
 | `wind_rose` | `false` | A [wind rose](#wind-rose) on the Wind subpage of the History page |
+| `sunshine_hours` | `false` | [Hours of sunshine](#hours-of-sunshine) on the Sun subpage of the History page |
+| `records` | `false` | A subpage with [records](#records) on the History page |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
@@ -819,6 +822,32 @@ The longer a wedge, the more often the wind came from that direction; the colour
 - The colours stand for up to 5, up to 10 and over 10 km/h. If more than a third of the period was windier, the limits are 10 and 20, or 20 and 40 km/h.
   Sensors in m/s, mph or kn have similar round limits.
 
+### Hours of sunshine
+
+| 24 hours | 7 days |
+|---|---|
+| ![Solar radiation with a strip that shows the sunshine](images/sunshine.jpg) | ![Hours of sunshine of the last 7 days](images/sunshine_week.jpg) |
+
+With `sunshine_hours: true` (in the editor under **Display → Graphics**), the **Sun** subpage shows the hours of sunshine today in place of the
+highest value, and a yellow strip below the 24-hour chart shows when the sun was shining. Tap **Sunshine today** for bars per day, or per month in the
+1-year view, and tap it again for the solar radiation.
+
+- It needs `solar_radiation` or `illuminance` with a `state_class`, and the location of your home in Home Assistant.
+- It counts as sunshine when the sensor measures clearly more light than under clouds at that height of the sun. The first and last minutes of the day, with the sun below 3°, do not count.
+- Home Assistant keeps the 5-minute values this needs for about 10 days. Older days are estimated from hourly means, which is less exact on days with quickly changing clouds.
+- If you have a helper that counts the hours of today, such as **History stats**, select it as `sunshine`. The card then shows its values, in hours or minutes, wherever it has some.
+
+### Records
+
+![Records since the station exists and of this year](images/records.jpg)
+
+With `records: true` (in the editor under **Display → Graphics**), the History page has a subpage with the highest and lowest temperature, the strongest gust,
+the wettest day, and the highest and lowest pressure, since the station exists and in this year. Each line needs its sensor.
+
+- The values come from the long-term statistics, which Home Assistant keeps permanently. They start with the day the sensor was added.
+- A record of today is marked as new, once there are values of at least 7 days before.
+- Tap a line to open the sensor.
+
 ### 7-day history
 
 ![History page with the last 7 days](images/history_week.jpg)
@@ -919,6 +948,7 @@ has the matching names.
 | `uv_index` | UV index |
 | `illuminance` | Brightness |
 | `solar_radiation` | Solar radiation |
+| `sunshine` | Hours of sunshine today, a helper; only needed if the card should not [calculate them](#hours-of-sunshine) |
 | `rain_rate` | Rain per hour |
 | `rain_total` | Rain counter that only rises. Also used for the rain totals, the 7-day history and the animated background |
 | `rain_week`, `rain_month`, `rain_year` | Rain this week, month and year (optional helpers; if missing, calculated from the statistics of `rain_total`) |
@@ -953,7 +983,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

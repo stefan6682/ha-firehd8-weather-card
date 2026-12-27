@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.0 (2026-12-27)
+
+### Added
+- History page, subpage **Records**, with `records: true`: highest and lowest temperature, strongest gust, wettest day, and highest and lowest pressure, each with its date, since the station exists and in this year. A record of today is marked as new.
+- History page, subpage **Sun**, with `sunshine_hours: true`: the hours of sunshine today, and a strip below the chart that shows when the sun was shining. Tap the value for bars per day or month. If you have a helper for this, select it as `sunshine`.
+
+### Fixed
+- Rooms with an area: a lamp was missing if a group of lights in the area had lamps in other rooms as well. Now every lamp that is on counts.
+
 ## 1.49.0 (2026-12-27)
 
 ### Added
