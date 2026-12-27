@@ -651,12 +651,19 @@
   for (const [change, degrees, image] of [[-2, 3.6, "rain"], [-2, 3.5, "freezing-rain"], [-2, 2.1, "freezing-rain"], [-2, 2, "sleet"], [-2, 1.1, "sleet"], [-2, 1, "snow"], [-2, -5, "snow"], [-4, 1.1, "windy"], [-4, 1, "snowstorm"], [-1, 1.1, "cloudy"], [-1, 1, "frost"], [-1, -5, "frost"], [2, -5, "partly-cloudy"], [4, -5, "sunny"]])
     method(`trend only, ${change} hPa at ${degrees} °C`, { use: "trend", change, ...cold(degrees) }, (x) => equal(x.image, image));
   method("trend only, frost in place of fog", { use: "trend", change: -1, states: { "sensor.t": [-5, { unit_of_measurement: "°C" }], "sensor.h": [97, { unit_of_measurement: "%" }] }, more: { entities: { pressure: "sensor.p", temperature: "sensor.t", humidity: "sensor.h" } } }, (x) => equal(x.image, "frost"));
-  method("Zambretti, no frost", { use: "zambretti", now: 992, change: 20, ...cold(-5) }, (x) => equal(x.image, "cloudy"));
+  for (const use of ["zambretti", "extended"]) for (const [degrees, image] of [[0.5, "cloudy"], [0, "frost"], [-5, "frost"]]) method(`${use}, clouds at ${degrees} °C`, { use, now: 992, change: 20, ...cold(degrees) }, (x) => equal(x.image, image));
+  method("extended, freezing rain", { now: 1000, ...cold(3) }, (x) => equal(x.image, "freezing-rain"));
   for (const [name, change, degrees] of [["freezing-rain", -2, 3], ["frost", -1, -5]]) method(`drawn image ${name}`, { use: "trend", change, ...cold(degrees) }, ({ card, image }) => equal([image, /url\(#drawn\d+ice\)/.test(card._icon.shadowRoot.innerHTML)], [name, true]));
   method("trend only, snow at 33 °F", { use: "trend", change: -2, ...cold(33, "°F") }, (x) => equal(x.image, "snow"));
+  for (const [state, degrees, humid, image] of [["rainy", 4, 50, "rain"], ["pouring", 3, 50, "freezing-rain"], ["rainy", 1.5, 50, "sleet"], ["rainy", 1, 50, "snow"], ["cloudy", 1.1, 50, "cloudy"], ["cloudy", 1, 97, "frost"], ["lightning", 1, 50, "snowstorm"], ["lightning-rainy", 1.1, 50, "thunderstorm"],
+    ["sunny", -5, 50, "sunny"], ["sunny", -5, 97, "fog"], ["exceptional", 9, 97, "fog"], ["snowy", 9, 97, "snow"], ["hail", -5, 97, "sleet"], ["windy-variant", -5, 97, "windy"]]) {
+    const all = { states: { "weather.home": state, "sensor.t": [degrees, { unit_of_measurement: "°C" }], "sensor.h": [humid, { unit_of_measurement: "%" }], "binary_sensor.r": /rain|pour/.test(state) ? "on" : "off" } }, entities = { pressure: "sensor.p", temperature: "sensor.t", humidity: "sensor.h", weather: "weather.home" };
+    method(`steady pressure, ${state} at ${degrees} °C and ${humid} %`, { use: "trend", ...all, more: { entities: { ...entities, ...(state === "lightning" ? { raining: "binary_sensor.r" } : {}) } } }, (x) => equal(x.image, image));
+    method(`weather entity as the source, ${state} at ${degrees} °C and ${humid} %`, { use: "trend", change: -4, ...all, more: { image_source: "weather", entities } }, (x) => equal(x.image, { rainy: "rain", pouring: "rain", cloudy: "cloudy", lightning: "thunderstorm", "lightning-rainy": "thunderstorm", sunny: "sunny", exceptional: "haze", snowy: "snow", hail: "sleet", "windy-variant": "windy" }[state]));
+  }
   method("trend only, windy now is no snowstorm", { use: "trend", ...cold(-5, "°C", { "weather.home": "windy", "binary_sensor.r": "off" }) }, (x) => equal(x.image, "windy"));
   method("trend only, snowstorm without lightning", { use: "trend", change: -4, ...cold(-5, "°C", { "binary_sensor.r": "on" }) }, ({ card, image }) => equal([image, card._weatherNow().thunder], ["snowstorm", false]));
-  for (const [degrees, image] of [[2.1, "rain"], [2, "sleet"], [0.5, "sleet"], [0, "snow"]]) method(`Zambretti, rain at ${degrees} °C`, { use: "zambretti", now: 1000, ...cold(degrees) }, (x) => equal(x.image, image));
+  for (const [degrees, image] of [[3.6, "rain"], [3.5, "freezing-rain"], [2.1, "freezing-rain"], [2, "sleet"], [0.5, "sleet"], [0, "snow"]]) method(`Zambretti, rain at ${degrees} °C`, { use: "zambretti", now: 1000, ...cold(degrees) }, (x) => equal(x.image, image));
   method("trend only, no change, weather entity", { use: "trend", states: { "weather.home": "fog" } }, ({ image }) => equal(image, "fog"));
   // Method "trend" remembers: steps of [hours, change in hPa per 3 hours], up to now
   const memory = (name, steps, [text, image], more = {}) => test(`forecast method: trend remembers, ${name}`, () => {

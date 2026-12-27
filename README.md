@@ -237,7 +237,7 @@ the pressure changed in the last 3 hours; [two other methods](#forecast-methods)
 one hour of pressure history in Home Assistant.
 
 - Set `altitude` if your sensor reports the pressure at your location and not at sea level.
-- With the outdoor temperature, rain becomes sleet at 2 °C or below and snow at 0 °C or below. `trend` has winter rules of its own: rain becomes freezing rain at 3.5 °C, sleet at 2 °C and snow at 1 °C or below; at 1 °C or below, clouds become frost and a storm becomes a snowstorm.
+- With the outdoor temperature, rain becomes freezing rain at 3.5 °C or below, sleet at 2 °C or below and snow at 0 °C or below. At 0 °C or below, clouds become frost and a storm becomes a snowstorm. With `trend`, 1 °C counts in place of 0 °C.
 - With the outdoor humidity, dry weather becomes fog from `fog_humidity` on.
 
 These settings go under `forecast`. The visual editor only offers `fog_humidity`:

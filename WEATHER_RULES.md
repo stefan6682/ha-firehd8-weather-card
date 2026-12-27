@@ -1,6 +1,6 @@
 # Weather rules
 
-How the cards find the forecast and the weather image, rule by rule. The tables are made from the code of version 1.50.5.
+How the cards find the forecast and the weather image, rule by rule. The tables are made from the code of version 1.50.6.
 How to set all this up is in the [readme](README.md#forecast-methods).
 
 - [Which source is used](#which-source-is-used)
@@ -67,7 +67,7 @@ If the pressure was steady during all 24 hours, the text is "Little change" ("We
 
 | Situation | Icon |
 |---|---|
-| It [rains](#rain) | <img src="images/icons/rain.svg" width="70" alt="rain"> |
+| It [rains](#rain), and the weather entity reports no snow, hail or thunderstorm | <img src="images/icons/rain.svg" width="70" alt="rain"> |
 | The weather entity reports something | As in the table [Weather entity](#weather-entity) |
 | [Clouds](#clouds): clear | <img src="images/icons/sunny.svg" width="70" alt="sunny"> <img src="images/icons/clear-night.svg" width="70" alt="clear-night"> |
 | Clouds: partly cloudy, or not known | <img src="images/icons/partly-cloudy.svg" width="70" alt="partly-cloudy"> <img src="images/icons/partly-cloudy-night.svg" width="70" alt="partly-cloudy-night"> |
@@ -229,7 +229,32 @@ The weather that the entity reports now, not a forecast.
 | `windy-variant` | Windy, cloudy | Windig, bewölkt | <img src="images/icons/windy.svg" width="70" alt="windy"> |
 | `exceptional` | Exceptional | Außergewöhnlich | <img src="images/icons/haze.svg" width="70" alt="haze"> |
 
-At night `sunny` appears as "Clear night", and by day `clear-night` as "Sunny". None of the rules in the next section apply here.
+### Icon changes with the weather entity
+
+**Where the [source](#which-source-is-used) is the weather entity**, only day and night change the icon:
+
+| Weather entity reports | By day | At night |
+|---|---|---|
+| `sunny`, `clear-night` | <img src="images/icons/sunny.svg" width="70" alt="sunny"> "Sunny" | <img src="images/icons/clear-night.svg" width="70" alt="clear-night"> "Clear night" |
+| `partlycloudy` | <img src="images/icons/partly-cloudy.svg" width="70" alt="partly-cloudy"> | <img src="images/icons/partly-cloudy-night.svg" width="70" alt="partly-cloudy-night"> |
+| `cloudy` | <img src="images/icons/cloudy.svg" width="70" alt="cloudy"> | `cloudy-night`; the drawn icon looks the same |
+| Anything else | As in the table above | The same as by day |
+
+Temperature and humidity change nothing here: `rainy` stays rain at −5 °C, because the entity reports snow and sleet on its own.
+
+**With the method `trend` while the pressure is [steady all the time](#steady-all-the-time)**, the icon also comes from the weather entity, but temperature and humidity change it:
+
+| Weather entity reports | Condition | Icon shown |
+|---|---|---|
+| `rainy`, `pouring` | Above 2 up to 3.5 °C | <img src="images/icons/freezing-rain.svg" width="70" alt="freezing-rain"> |
+| `rainy`, `pouring` | Above 1 up to 2 °C | <img src="images/icons/sleet.svg" width="70" alt="sleet"> |
+| `rainy`, `pouring` | 1 °C or colder | <img src="images/icons/snow.svg" width="70" alt="snow"> |
+| `cloudy` | 1 °C or colder | <img src="images/icons/frost.svg" width="70" alt="frost"> |
+| `lightning`, `lightning-rainy` | 1 °C or colder | <img src="images/icons/snowstorm.svg" width="70" alt="snowstorm"> |
+| `sunny`, `clear-night`, `partlycloudy`, `cloudy`, `exceptional` | Humidity 95 % or more (`fog_humidity`), and no frost | <img src="images/icons/fog.svg" width="70" alt="fog"> |
+| `fog`, `snowy`, `snowy-rainy`, `hail`, `windy`, `windy-variant` | | No change |
+
+If it [rains](#rain) while the pressure is steady, the rain icon comes first, unless the entity reports snow, sleet, hail or a thunderstorm.
 
 ## Snow and winter
 
@@ -237,22 +262,22 @@ The outdoor temperature decides, not the month. The text of the forecast stays t
 
 | Icon of the forecast | `trend` | `zambretti` and `extended` | Icon shown |
 |---|---|---|---|
-| <img src="images/icons/rain.svg" width="70" alt="rain"> | Above 3.5 °C | Above 2 °C | <img src="images/icons/rain.svg" width="70" alt="rain"> |
-| <img src="images/icons/rain.svg" width="70" alt="rain"> | Above 2 up to 3.5 °C | Does not occur | <img src="images/icons/freezing-rain.svg" width="70" alt="freezing-rain"> |
+| <img src="images/icons/rain.svg" width="70" alt="rain"> | Above 3.5 °C | Above 3.5 °C | <img src="images/icons/rain.svg" width="70" alt="rain"> |
+| <img src="images/icons/rain.svg" width="70" alt="rain"> | Above 2 up to 3.5 °C | Above 2 up to 3.5 °C | <img src="images/icons/freezing-rain.svg" width="70" alt="freezing-rain"> |
 | <img src="images/icons/rain.svg" width="70" alt="rain"> | Above 1 up to 2 °C | Above 0 up to 2 °C | <img src="images/icons/sleet.svg" width="70" alt="sleet"> |
 | <img src="images/icons/rain.svg" width="70" alt="rain"> | 1 °C or colder | 0 °C or colder | <img src="images/icons/snow.svg" width="70" alt="snow"> |
-| <img src="images/icons/cloudy.svg" width="70" alt="cloudy"> | 1 °C or colder | Does not occur | <img src="images/icons/frost.svg" width="70" alt="frost"> |
-| <img src="images/icons/windy.svg" width="70" alt="windy"> "Stormy" of `trend` | 1 °C or colder | Does not occur | <img src="images/icons/snowstorm.svg" width="70" alt="snowstorm"> |
+| <img src="images/icons/cloudy.svg" width="70" alt="cloudy"> | 1 °C or colder | 0 °C or colder | <img src="images/icons/frost.svg" width="70" alt="frost"> |
+| <img src="images/icons/windy.svg" width="70" alt="windy"> "Stormy" of `trend` | 1 °C or colder | No such forecast; their storms are in the next line | <img src="images/icons/snowstorm.svg" width="70" alt="snowstorm"> |
 | <img src="images/icons/thunderstorm.svg" width="70" alt="thunderstorm"> <img src="images/icons/thunderstorm-day.svg" width="70" alt="thunderstorm-day"> <img src="images/icons/thunderstorm-night.svg" width="70" alt="thunderstorm-night"> | 1 °C or colder, only from the weather entity while the pressure is steady | 0 °C or colder | <img src="images/icons/snowstorm.svg" width="70" alt="snowstorm"> |
 
 - Sun, and sun and clouds, have no winter icon; they stay the same in the cold.
-- Frost comes before fog: at 1 °C or colder, clouds become frost even in high humidity.
-- Where the [source](#which-source-is-used) is the weather entity, these rules do not apply: it reports snow and sleet on its own.
+- Frost comes before fog: in this cold, clouds become frost even in high humidity.
+- For icons from the weather entity, see [Icon changes with the weather entity](#icon-changes-with-the-weather-entity).
 - The season (summer or winter half of the year) changes only the letter of `zambretti` and `extended`, see [there](#method-zambretti).
 
 ## Rules for the icon, for all methods
 
-After the forecast from the pressure is found, the icon can change. The text stays the same; with fog, the humidity is added below it. The first line that applies counts:
+These rules are for forecasts from the pressure; for the weather entity see [there](#icon-changes-with-the-weather-entity). After the forecast is found, the icon can change. The text stays the same; with fog, the humidity is added below it. The first line that applies counts:
 
 | Icon of the forecast | Condition | Icon shown |
 |---|---|---|
@@ -278,8 +303,8 @@ The names are also the names of the image files (`.png`) in `weather_icons`.
 | <img src="images/icons/cloudy-night.svg" width="70" alt="cloudy-night"> | `cloudy-night` | The same at night |
 | <img src="images/icons/rain.svg" width="70" alt="rain"> | `rain` | `trend`: rain; letters I, K, N, O, P, R, S, T, U, V, W and X; weather entity |
 | <img src="images/icons/sleet.svg" width="70" alt="sleet"> | `sleet` | Rain a little above freezing; weather entity: sleet and hail |
-| <img src="images/icons/freezing-rain.svg" width="70" alt="freezing-rain"> | `freezing-rain` | `trend`: rain above 2 up to 3.5 °C |
-| <img src="images/icons/frost.svg" width="70" alt="frost"> | `frost` | `trend`: cloudy at 1 °C or colder |
+| <img src="images/icons/freezing-rain.svg" width="70" alt="freezing-rain"> | `freezing-rain` | Rain above 2 up to 3.5 °C |
+| <img src="images/icons/frost.svg" width="70" alt="frost"> | `frost` | Clouds in the cold |
 | <img src="images/icons/snow.svg" width="70" alt="snow"> | `snow` | Rain in the cold; weather entity |
 | <img src="images/icons/thunderstorm.svg" width="70" alt="thunderstorm"> | `thunderstorm` | Letter Z; weather entity |
 | <img src="images/icons/thunderstorm-day.svg" width="70" alt="thunderstorm-day"> | `thunderstorm-day` | Letter Y |

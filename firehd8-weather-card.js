@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.50.5";
+const FHD8_VERSION = "1.50.6";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1237,7 +1237,7 @@ class FireHd8PressureForecast extends HTMLElement {
     const c = this._config, now = this._more ? this._card._surroundings() : null;
     if (c.method === "trend") {
       const state = this._trendState(trend.delta), name = TREND_IMAGES[state], condition = this._hass.states[c.weather];
-      const images = name ? dayAndNight(name) : now.wet ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
+      const images = name ? dayAndNight(name) : now.wet && !(condition && /snowy|hail|lightning/.test(condition.state)) ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
       return { text: state ? t[`trend_${state}`] : t.same, source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "", storm: state === "storm", cold: true };
     }
     const input = [current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust];
@@ -1252,9 +1252,9 @@ class FireHd8PressureForecast extends HTMLElement {
     if (!outlook) return { name: "haze", fog: "" }; // dimmed, while the history is collected
     let name = outlook.images[this._night() ? 1 : 0];
     const t = this._value("temperature_entity"), humidity = this._value("humidity_entity"), storm = name.startsWith("thunderstorm");
-    const snow = outlook.cold ? 1 : 0; // °C; the method "trend" has winter rules of its own
-    if (t != null && name === "rain" && t <= (outlook.cold ? 3.5 : 2)) name = t <= snow ? "snow" : t <= 2 ? "sleet" : "freezing-rain";
-    else if (t != null && outlook.cold && name.startsWith("cloudy") && t <= snow) name = "frost";
+    const snow = outlook.cold ? 1 : 0; // °C; with the method "trend" winter begins a little earlier
+    if (t != null && name === "rain" && t <= 3.5) name = t <= snow ? "snow" : t <= 2 ? "sleet" : "freezing-rain";
+    else if (t != null && name.startsWith("cloudy") && t <= snow) name = "frost";
     else if (t != null && (storm || outlook.storm) && t <= snow) name = "snowstorm";
     else if (!["rain", "sleet", "snow", "windy"].includes(name) && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
       return { name: "fog", fog: ` · ${ZAMBRETTI_TEXT[this._card._lang].fog} (${this._card._fmt(humidity, 0)} %)` };

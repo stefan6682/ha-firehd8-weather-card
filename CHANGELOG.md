@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.6 (2026-12-28)
+
+### Changed
+- `forecast_method: zambretti` and `extended` also show freezing rain (rain above 2 up to 3.5 °C) and frost (clouds at 0 °C or below).
+- [Weather rules](WEATHER_RULES.md): the icon changes when the weather entity is used.
+
+### Fixed
+- `forecast_method: trend`, steady pressure, without a rain sensor: the image showed rain when the weather entity reported snow, hail or a thunderstorm with rain.
+
 ## 1.50.5 (2026-12-28)
 
 ### Added
