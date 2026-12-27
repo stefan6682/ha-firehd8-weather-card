@@ -11,7 +11,7 @@ station display. Black or light background, large values, up to five pages, no s
 
 *Screenshots with sample data.*
 
-Also included for your other dashboards: a [small weather card](#small-card) and three [indoor cards](#indoor-cards): one for a room, one for all rooms, and one for the air quality.
+Also included for your other dashboards: a [small weather card](#small-card) a [barometer with forecast](#pressure-card), and three [indoor cards](#indoor-cards): one for a room, one for all rooms, and one for the air quality.
 
 ## Pages
 
@@ -249,7 +249,7 @@ These settings go under `forecast`. The visual editor only offers `fog_humidity`
 | `trend_hours` | `3` | Period for the trend |
 | `trend_threshold` | `1.6` | Change in hPa over this period from which the pressure counts as rising or falling |
 | `history_hours` | `24` | Period of the pressure curve |
-| `show_graph` | `true` | Show the pressure curve |
+| `show_graph` | `true` | Show the pressure curve on the History page |
 | `season_adjust` | `true` | Take summer and winter into account |
 | `hemisphere` | `north` | `north` or `south` |
 | `image_version` | `1` | Raise it after replacing image files, so that browsers load the new ones |
@@ -382,6 +382,39 @@ rooms:
   the schedule. During holidays, the summer break or while the thermostat is locked it shows no buttons, because Home Assistant cannot change it then.
 - Home Assistant does not know whether a FRITZ! radiator is heating right now, so the card does not show it.
 
+### Symbols from the area
+
+![Rooms with symbols for lights, TV, presence and an open window](images/rooms_area.jpg)
+
+Select the Home Assistant **area** of a room, and the Rooms page and the [card for all rooms](#indoor-cards) find its lights, windows and other devices themselves.
+Temperature and humidity stay your choice. In YAML:
+
+```yaml
+rooms:
+  - climate: climate.living_room
+    temperature: sensor.living_room_temperature
+    area: living_room                       # ID of the area
+    hide:                                   # optional: leave these out
+      - light.living_room_status
+area_media: false                           # optional: no symbol for TV and music in any room
+```
+
+| Symbol | Appears when | Switch off with |
+|---|---|---|
+| Light | A light is on. The number shows how many | `area_lights: false` |
+| Window or door | A binary sensor for a window, door or opening is on | `area_openings: false` |
+| Person | A sensor for presence, occupancy or motion is on | `area_presence: false` |
+| TV or music | A TV is on, or another media player is playing | `area_media: false` |
+| Drop or triangle | An alarm for water, or for smoke, gas or carbon monoxide. Always first and in orange | `area_alarms: false` |
+
+- Nothing appears while everything is off and closed. New devices are added as soon as they belong to the area.
+- In the large view of a room you see the names; tap one to open it in Home Assistant. In the card for all rooms, tap a symbol; with several lights the first one opens.
+- The visual editor fills in what is still empty when you select an area: temperature and humidity, if they are set in the area, and the thermostat, if there is
+  exactly one. You can change or clear them. Without a `name`, the room is called like the area.
+- Entities that are hidden or only for diagnostics or settings are left out, and a group of lights is not counted beside its lamps. Sockets are not shown,
+  because the card cannot know what is connected.
+- Do not rely on the card alone for alarms: it shows nothing while a sensor is unavailable.
+
 ### Weather warnings
 
 ![Weather warnings on the large and the small card](images/warning.jpg)
@@ -460,6 +493,31 @@ entities:
 - YAML only: `language`, `rain_bars`, `moon_phase`, `idle_return`, `field_names`, as for the [large card](#options).
 - Tap a value or the image to open its details in Home Assistant.
 
+### Pressure card
+
+![Pressure card as a barometer and as a large forecast](images/pressure.jpg)
+
+The [forecast from the air pressure](#forecast-from-the-air-pressure) in a card of its own, in one of two looks. Add **Fire HD 8 Pressure Card** from the card picker, or in YAML:
+
+```yaml
+type: custom:firehd8-pressure-card
+entities:
+  pressure: sensor.pressure_sea_level
+design: barometer                           # or forecast
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | `pressure`, or without a sensor `weather`: a weather entity that reports the air pressure |
+| `design` | `barometer` | `barometer`: round scale from 950 to 1050 hPa, the blue part is the range of the last 24 hours. `forecast`: large forecast in front of the pressure curve |
+| `forecast_method` | `zambretti` | `zambretti`, `extended` or `trend`, see [Forecast methods](#forecast-methods). With `extended` the editor also offers the sensors for it |
+| `altitude` | `0` | Altitude of the sensor in m; `0` if it already reports sea-level pressure |
+| `weather_icons` | `/local/weather_icons/` | Folder of the [weather images](#weather-images). Images that are missing are drawn |
+| `theme` | `ha` | `ha`, `dark`, `light` or `auto` |
+
+- Only in YAML: the settings under `forecast`, as for the large card, and `temperature` and `humidity` under `entities`, for snow and fog.
+- Tap the card to open the sensor.
+
 ### Indoor cards
 
 ![Room card, card for all rooms and air card](images/indoor.jpg)
@@ -518,7 +576,8 @@ rooms:
 
 | Option | Default | Description |
 |---|---|---|
-| `rooms` | – | The rooms in their order. Each needs `temperature`; `humidity`, `window`, `battery`, `presence` and `name` are optional |
+| `rooms` | – | The rooms in their order. Each needs `temperature`; `humidity`, `window`, `battery`, `presence`, `name`, `area` and `hide` are optional |
+| `area_lights`, `area_openings`, `area_presence`, `area_media`, `area_alarms` | `true` | [Symbols from the area](#symbols-from-the-area), for rooms with an `area` |
 | `name` | – | Title of the card |
 | `temperature_from`, `temperature_to`, `humidity_from`, `humidity_to` | as above | Comfortable range for all rooms. In YAML a room can have its own |
 | `room_chart` | `false` | Tap a room to show its last 24 hours below its line |

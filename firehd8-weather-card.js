@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.47.0";
+const FHD8_VERSION = "1.48.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -132,6 +132,9 @@ function minuteOfDay(time) {
 }
 
 const BLUE = "var(--blue)", ORANGE = "var(--orange)"; // different in the dark and the light design
+// Symbols of lights, TV and music in a room, on the Rooms page and in the card for all rooms
+const SIGN_STYLE = `.root svg.sign_light.sign_light { color: var(--sun); fill: currentColor; fill-opacity: .25; } .root svg.sign_tv.sign_tv, .root svg.sign_music.sign_music { color: ${BLUE}; }
+  .signs svg.many { overflow: visible; margin-right: .65em; } .signs text { font-size: 14px; stroke: none; fill: currentColor; fill-opacity: 1; }`;
 const CHARTS = [
   // "long": highest and lowest value of each day, for 30 days and 1 year
   { id: "temp", series: [{ key: "temperature", color: BLUE }], digits: 1, minSpan: 4, long: [
@@ -141,6 +144,8 @@ const CHARTS = [
   { id: "rain", series: [{ key: "rain", color: BLUE, agg: "last" }], digits: 1, zero: true, minSpan: 2, bars: true },
   // Not in the 24-hour view, which shows the forecast in this place
   { id: "pressure", series: [{ key: "pressure", color: BLUE }], digits: 1, minSpan: 8, week: true },
+  // Below the forecast in the 24-hour view: the pressure at sea level that the forecast uses, see _dataOf()
+  { id: "barometer", series: [{ key: "sealevel", color: BLUE }], digits: 1, minSpan: 8, inside: true },
   // Only on its own subpage. The sensor is chosen in _seriesOf()
   { id: "sun", series: [], digits: 0, zero: true, minSpan: 100, area: true, own: true },
 ];
@@ -439,8 +444,8 @@ ${BACKGROUND}
     <div class="hhead"><div class="topics"></div><div class="range">${Object.entries(RANGES).map(([range, text]) => `<b data-range="${range}" data-t="${text}"></b>`).join("")}</div></div>
     <div class="charts">
       <div class="chart rose" id="rose" role="button" hidden></div>
-      ${CHARTS.map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
-      <div class="chart forecast" id="forecast"></div>
+      ${CHARTS.filter((c) => !c.inside).map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
+      <div class="chart forecast" id="forecast"><div class="outlook"></div><div class="chart" data-chart="barometer" hidden><div class="chead"></div><div class="plot"></div></div></div>
     </div>
   </section>
 
@@ -678,7 +683,7 @@ const FHD8_STYLE = `<style>
   .plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .plot .msg { font-size: 1.8em; color: var(--label); padding-top: 2em; text-align: center; }
   .plot text { fill: var(--label); }
-  .chart.forecast > firehd8-pressure-forecast { font-size: 1.7em; flex: 1; min-height: 0; }
+  .forecast .outlook { flex: none; font-size: 1.7em; padding-bottom: .55em; } .forecast .chart { flex: 1; border-top: 1px solid var(--line); padding-top: .5em; } .chead .s svg { width: .95em; height: .95em; vertical-align: -.12em; margin-right: .15em; }
 
   .days { flex: 1.15; min-height: 0; display: flex; align-items: center; }
   .day { flex: 1; min-width: 0; text-align: center; white-space: nowrap; } .day + .day { border-left: 1px solid var(--line); }
@@ -776,6 +781,11 @@ const ROOMS_PAGE_STYLE = `<style>
   [data-page="rooms"] .signs { display: flex; gap: .5em; flex: none; } .rm .signs { width: 8.2em; justify-content: flex-end; }
   [data-page="rooms"] .signs svg, .heating { flex: none; width: 2.4em; height: 2.4em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; color: var(--label); }
   [data-page="rooms"] .signs .sign_presence { color: ${BLUE}; fill: currentColor; } [data-page="rooms"] .signs .low { color: var(--warn); }
+  .rlist.areas .rm .signs { width: 12.4em; flex-wrap: wrap; gap: .3em .45em; } .rlist.areas .mini { width: 9.8em; } /* room for more symbols, if need be in two rows */
+  ${SIGN_STYLE}
+  .chips { flex: none; display: flex; flex-wrap: wrap; gap: .9em; padding: 1.1em 0; border-bottom: 1px solid var(--line); } .chips > b { display: flex; align-items: center; gap: .8em; font-weight: normal; border: 1px solid var(--dim); border-radius: 3em; padding: .75em 1.4em; min-width: 0; max-width: 34em; cursor: pointer; } .chips > .rest { cursor: default; }
+  .chips svg { flex: none; width: 2.2em; height: 2.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; color: var(--label); } .chips .sign_presence { color: ${BLUE}; fill: currentColor; } .chips .low { color: var(--warn); }
+  .chips span { font-size: 1.7em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mini { flex: none; width: 14em; height: 5.4em; } .mini svg, .past svg { display: block; width: 100%; height: 100%; }
   .mini .area, .past .area { fill: ${ORANGE}; opacity: .16; } .mini .line, .past .line { fill: none; stroke: ${ORANGE}; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .rm .hu { flex: none; width: 6.5em; text-align: right; white-space: nowrap; color: var(--label); } .rm .hu span { font-size: 2em; } .rm .hu .unit { font-size: 1.7em; }
@@ -808,11 +818,12 @@ const ROOMS_PAGE_STYLE = `<style>
   .narrow .mini { display: none; } .narrow .led { grid-area: led; } .narrow .rm .who { grid-area: who; } .narrow .rm .signs { grid-area: signs; width: auto; } .narrow .rm .hu { grid-area: hu; width: auto; } .narrow .rm .no { grid-area: no; width: auto; } .narrow .rm .tg { grid-area: tg; width: auto; padding-left: 1em; gap: .8em; }
   .narrow .rm .who span { font-size: 2.1em; } .narrow .rm .no > * { font-size: 3.2em; } .narrow .rm .hu span { font-size: 1.6em; } .narrow .rm .hu .unit { font-size: 1.4em; } .narrow .rm .tg span { font-size: 2.2em; } .narrow .rm .tg .heating { display: none; } .narrow .rm .tg small { white-space: normal; line-height: 1.25; font-size: 1.35em; }
   .narrow .rone .two { height: auto; flex-direction: column; } .narrow .rone .lf { flex: none; padding: 1.6em 0; } .narrow .rone .rt { flex: none; border-left: 0; border-top: 1px solid var(--line); padding: 1.8em 0; }
-  .narrow .rm .signs { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: .2em; } .narrow .rm .signs svg { width: 2.1em; height: 2.1em; } /* one above the other, to leave room for the name */
+  .narrow .rm .signs { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: .2em; } .narrow .rm .signs svg { width: 2.1em; height: 2.1em; } .narrow .rlist.areas .rm .signs { width: auto; gap: .2em; } .narrow .rlist.areas .rm { column-gap: .8em; } .narrow .rlist.areas .who span { font-size: 1.95em; } .narrow .chips { flex-wrap: nowrap; gap: .6em; padding: .9em 0; } .narrow .chips > b { padding: .6em 1.1em; gap: .5em; } .narrow .chips > .rest { flex: none; } /* one above the other, to leave room for the name */
   .narrow .past { margin: 0 -1.2em; } .narrow .rone .close { margin-right: -1.2em; } .narrow .rone .hd small.open { display: none; }
 </style>`;
-const roomSign = (path, key, i, more = "") => `<svg viewBox="0 0 24 24" class="sign_${key}"${more} role="img" hidden><title></title><path d="${path}"/></svg>`;
-const roomSigns = (i, more = () => "") => `<div class="signs">${[[PERSON, "presence"], [WINDOW, "window"], [BATTERY, "battery"]].map(([path, key]) => roomSign(path, key, i, more(key))).join("")}</div>`;
+/** The symbols of a room, hidden until something is on or open. With an area there are more of them. */
+const roomSigns = (keys, more = () => "") => `<div class="signs">${keys.map((key) => `<svg viewBox="0 0 24 24" class="sign_${key}" data-sign="${key}"${more(key)} role="img" hidden><title></title><path d="${SIGN_PATHS[key]}"/><text x="21" y="24"></text></svg>`).join("")}</div>`;
+const signsOf = (room) => [...(room.area ? ["smoke", "water", "light", "tv", "music"] : []), "presence", "window", "battery"];
 const CURVE = `<svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/><path class="cursor"/><path class="knob"/></svg>`;
 const RADIATOR = () => `<svg viewBox="0 0 24 24" class="heating" aria-hidden="true"><path d="${HEATING}"/></svg>`;
 
@@ -930,7 +941,7 @@ const ZAMBRETTI_TEXT = {
     collecting: "Collecting pressure history…", noweather: "Weather entity unavailable", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
     better_fast: "Quick improvement, often not for long", better: "Weather is improving", same: "Little change", worse: "Weather is getting worse", worse_fast: "Quickly getting worse, windy",
     extended: "Extended", trend: "pressure trend over", wind: "wind", clouds: "clouds", rain_now: "rain now",
-    next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now",
+    next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now", last: "Last",
   },
   de: {
     A: "Beständig schön", B: "Schönes Wetter", C: "Wird schön",
@@ -949,14 +960,11 @@ const ZAMBRETTI_TEXT = {
     collecting: "Sammle Luftdruckverlauf…", noweather: "Wetter-Entität nicht verfügbar", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
     better_fast: "Rasche Besserung, oft nicht von Dauer", better: "Wetter wird besser", same: "Wenig Änderung", worse: "Wetter wird schlechter", worse_fast: "Rasche Verschlechterung, windig",
     extended: "Erweitert", trend: "Tendenz der letzten", wind: "Wind", clouds: "Wolken", rain_now: "Regen",
-    next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt",
+    next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt", last: "Letzte",
   },
 };
 // Forecast letters from high to low pressure
 const ZAMBRETTI = { falling: "ABDHORUXZ", steady: "ABEKNPSWXZ", rising: "ABCFGIJLMQTYZ" };
-const MOODS = { // letters -> colour
-  ABC: "--pfc-fine, #f4b400", DEFGHI: "--pfc-fair, #8ab4f8", JKLMNO: "--pfc-change, #9aa0a6", PQRSTUVWX: "--pfc-rain, #4285f4", YZ: "--pfc-storm, #a142f4",
-};
 // Letters -> image by day and by night
 const LETTER_IMAGES = {
   AB: ["sunny", "clear-night"], C: ["fair", "fair-night"], DEFGH: ["partly-cloudy", "partly-cloudy-night"], JLMQ: ["cloudy", "cloudy-night"],
@@ -986,9 +994,9 @@ function extended(p, trend, month, south, seasonAdjust, { angle, turn, clouds, w
   const least = { rising: "I", steady: "P", falling: "U" }[trend]; // while it rains, the forecast has to know about it
   return { letter: wet && letter < least ? least : letter, wind, sky };
 }
-// Forecast method "trend": text, image by day and by night, and a letter for the colour. No image: the present weather
+// Forecast method "trend": text and image. No image: the present weather
 const TREND_FORECASTS = {
-  rising_fast: ["better_fast", "partly-cloudy", "D"], rising: ["better", "fair", "A"], steady: ["same", null, "J"], falling: ["worse", "rain", "P"], falling_fast: ["worse_fast", "windy", "Z"],
+  rising_fast: ["better_fast", "partly-cloudy"], rising: ["better", "fair"], steady: ["same", null], falling: ["worse", "rain"], falling_fast: ["worse_fast", "windy"],
 };
 const CLOUD_IMAGES = ["sunny", "partly-cloudy", "cloudy", "cloudy"];
 const dayAndNight = (name) => [name, { sunny: "clear-night", fair: "fair-night", "partly-cloudy": "partly-cloudy-night", cloudy: "cloudy-night" }[name] || name];
@@ -1036,7 +1044,10 @@ function slopePerHour(points) {
   return den ? (n * sxy - sx * sy) / den : null;
 }
 
-/** View "icon": only the weather image (Weather page); "text": forecast, pressure and curve (History page). */
+const trendArrow = (label) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7" transform="rotate(${{ rising_fast: -90, rising: -45, steady: 0, falling: 45, falling_fast: 90 }[label]} 12 12)" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const DIAL = [950, 1050]; // hPa: the scale of the barometer
+
+/** View "icon": only the weather image (Weather page); "text": the forecast (History page, which draws the chart); "dial" and "wide": the pressure card. */
 class FireHd8PressureForecast extends HTMLElement {
   constructor() {
     super();
@@ -1049,7 +1060,7 @@ class FireHd8PressureForecast extends HTMLElement {
     this._card = card;
     this._config = { altitude: 0, hemisphere: "north", trend_hours: 3, trend_threshold: 1.6, history_hours: 24, show_graph: true, season_adjust: true, fog_humidity: 95, image_version: 1, ...config };
     this._history = null;
-    if (this._config.view === "text") {
+    if (this._config.view !== "icon") {
       this.addEventListener("click", () => {
         const e = new Event("hass-more-info", { bubbles: true, composed: true });
         const s = this._pressure;
@@ -1125,6 +1136,19 @@ class FireHd8PressureForecast extends HTMLElement {
     return trend ? trend.delta : null;
   }
 
+  /** The present pressure at sea level: { v, trend, hours: period of the trend }; null without one. */
+  get now() {
+    const s = this._hass && this._pressure, v = s ? this._reading(s.state, s.attributes.unit_of_measurement, s.entity_id) : null;
+    return v == null ? null : { v, trend: this._history && this._trend(v), hours: this._hours("trend_hours", 3) };
+  }
+
+  /** The curve for a chart; null while it is loading. */
+  series() {
+    if (!this._history) return null;
+    const end = Date.now(), start = end - this._hours("history_hours", 24) * HOUR;
+    return { start, end, n: BUCKETS, sealevel: this._card._bucket(this._history.map((p) => ({ s: String(p.v), lu: p.t / 1000 })), start, end) };
+  }
+
   /** { trend, label, delta: hPa in the window }; null as long as there is not enough history. */
   _trend(current) {
     const hours = this._hours("trend_hours", 3), from = Date.now() - hours * HOUR;
@@ -1163,20 +1187,20 @@ class FireHd8PressureForecast extends HTMLElement {
   /** Does the method need more than the pressure? */
   get _more() { return ["extended", "trend"].includes(this._config.method); }
 
-  /** Forecast by the chosen method: { text, source, images: [day, night], color, why }; null without a trend. */
+  /** Forecast by the chosen method: { text, source, images: [day, night], why }; null without a trend. */
   _outlook(current, trend, t, fmt) {
     if (!trend) return null;
     const c = this._config, now = this._more ? this._card._surroundings() : null;
     if (c.method === "trend") {
-      const [text, name, mood] = TREND_FORECASTS[trend.label], condition = this._hass.states[c.weather];
+      const [text, name] = TREND_FORECASTS[trend.label], condition = this._hass.states[c.weather];
       const images = name ? dayAndNight(name) : now.wet ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
-      return { text: t[text], source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, color: byLetter(MOODS, mood), why: "" };
+      return { text: t[text], source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "" };
     }
     const input = [current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust];
     const x = c.method === "extended" ? extended(...input, now) : null, letter = x ? x.letter : zambretti(...input), signed = (v) => (v > 0 ? "+" : "") + fmt(v, 0);
     const parts = !x ? [] : [["wind", now.angle, x.wind], ["clouds", now.clouds, x.sky]].filter(([, known]) => known != null).map(([key, , v]) => `${t[key]} ${signed(v)}`);
     const why = [parts.length ? `${parts.join(" · ")} hPa` : "", x && now.wet ? t.rain_now : ""].filter(Boolean).join(" · ");
-    return { text: t[letter], source: `${t.next} · ${x ? t.extended : "Zambretti"} ${letter}`, images: byLetter(LETTER_IMAGES, letter), color: byLetter(MOODS, letter), why };
+    return { text: t[letter], source: `${t.next} · ${x ? t.extended : "Zambretti"} ${letter}`, images: byLetter(LETTER_IMAGES, letter), why };
   }
 
   /** Image for a forecast: by day or night, snow or sleet when it is cold, fog when it is humid. */
@@ -1233,45 +1257,52 @@ class FireHd8PressureForecast extends HTMLElement {
       this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${outlook.why ? ` · ${outlook.why}` : ""}${fog}` : text;
       return;
     }
-    const arrow = { rising_fast: "arrow-up-bold", rising: "arrow-top-right", steady: "arrow-right", falling: "arrow-bottom-right", falling_fast: "arrow-down-bold" };
-    this.style.setProperty("--accent", `var(${outlook ? outlook.color : "--pfc-change, #9aa0a6"})`);
+    const from = current != null && !barometer ? ` · ${esc(this._hass.states[c.weather].attributes.friendly_name || c.weather)}` : ""; // not measured here
+    this.title = current != null && barometer && Number(c.altitude) ? `${fmt(current, 1)} hPa (${t.sealevel})` : "";
     const main = `${style}
       <div class="main">
         ${image("weather-img")}
         <div>
           <div class="forecast">${text}</div>
-          <div class="sub">${reported ? `${t.now} · ${esc(condition.source)}` : outlook ? `${outlook.source}${fog}` : ""}</div>${!reported && outlook && outlook.why ? `
+          <div class="sub">${reported ? `${t.now} · ${esc(condition.source)}` : outlook ? `${outlook.source}${fog}${from}` : from.slice(3)}</div>${!reported && outlook && outlook.why ? `
           <div class="sub">${outlook.why}</div>` : ""}
         </div>
       </div>`;
-    this.shadowRoot.innerHTML = current == null ? main : `${main}
-      <div class="stats">
-        <div class="pressure"><span class="value">${fmt(current, 1)}</span><span class="unit">hPa</span>${
-          !barometer ? `<span class="note">${esc(this._hass.states[c.weather].attributes.friendly_name || c.weather)}</span>` : Number(c.altitude) ? `<span class="note">${t.sealevel}</span>` : ""}</div>
-        <div class="trend"><ha-icon icon="mdi:${trend ? arrow[trend.label] : "minus"}"></ha-icon><span>${
-          trend ? `${t[trend.label]} · ${trend.delta > 0 ? "+" : ""}${fmt(trend.delta, 1)} hPa in ${this._hours("trend_hours", 3)} h` : "—"}</span></div>
-      </div>
-      ${c.show_graph ? this._graph(t, fmt) : ""}`;
+    const view = current == null ? null : { dial: "_dial", wide: "_wide" }[c.view];
+    this.shadowRoot.innerHTML = view ? this[view](main, current, trend, t, fmt) : main;
+    if (c.view === "text") this._card._drawBarometer();
   }
 
-  _graph(t, fmt) {
-    const points = this._history || [], W = 300, H = 70, PAD = 2, hours = this._hours("history_hours", 24);
-    if (points.length < 2) return `<div class="graph"></div>`;
-    const end = Date.now(), start = end - hours * HOUR, values = points.map((p) => p.v);
-    let lo = Math.min(...values), hi = Math.max(...values);
-    if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; } // do not exaggerate noise
-    const x = (ms) => ((Math.min(end, Math.max(start, ms)) - start) / (end - start)) * W;
-    const y = (v) => PAD + (1 - (v - lo) / (hi - lo)) * (H - 2 * PAD);
-    // Steps, because the recorder stores changes
-    const first = x(points[0].t).toFixed(1), from = x(end - this._hours("trend_hours", 3) * HOUR);
-    const line = `M${first},${y(points[0].v).toFixed(1)}${points.slice(1).map((p) => `H${x(p.t).toFixed(1)}V${y(p.v).toFixed(1)}`).join("")}H${W}`;
-    return `<div class="graph">
-        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-          <rect x="${from.toFixed(1)}" y="0" width="${(W - from).toFixed(1)}" height="${H}" class="window"/>
-          <path d="${line}V${H}H${first}Z" class="area"/><path d="${line}" class="line" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <div class="axis"><span>-${hours} h</span><span>${fmt(lo, 0)}–${fmt(hi, 0)} hPa</span><span>${t.now}</span></div>
-      </div>`;
+  /** A round barometer with the range of the last hours, beside it the forecast and the changes. */
+  _dial(main, current, trend, t, fmt) {
+    const [min, max] = DIAL, hours = this._hours("history_hours", 24), start = Date.now() - hours * HOUR, history = this._history || [];
+    const at = (v, r) => { const a = ((-210 + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 240) * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(1)} ${(100 + r * Math.sin(a)).toFixed(1)}`; };
+    const arc = (a, b, cls) => `<path d="M${at(a, 90)}A90 90 0 ${((b - a) / (max - min)) * 240 > 180 ? 1 : 0} 1 ${at(b, 90)}" class="${cls}"/>`;
+    const values = [...history.filter((p) => p.t >= start).map((p) => p.v), current], low = Math.min(...values), high = Math.max(...values);
+    let scale = "";
+    for (let v = min; v <= max; v += 10) scale += `<path d="M${at(v, 82)}L${at(v, v % 20 ? 79 : 76)}" class="tick"/>${v % 20 ? "" : `<text x="${at(v, 62).split(" ")[0]}" y="${Number(at(v, 62).split(" ")[1]) + 4}" class="small">${fmt(v, 0)}</text>`}`;
+    // The recorder also sends the value at the start; a sensor that is newer has none
+    const first = history.length && history[0].t <= start + HOUR ? current - history[0].v : null, limit = this._hours("trend_threshold", 1.6);
+    const row = (h, delta, label) => `<div class="row"><span>${t.last} ${h} h</span><b>${delta == null ? "–" : `${trendArrow(label)}${delta > 0 ? "+" : ""}${fmt(delta, 1)} hPa`}</b></div>`;
+    return `${main.replace(`<div class="main">`, `<div class="side"><svg class="dial" viewBox="0 0 200 172" role="img" aria-label="${fmt(current, 1)} hPa">${arc(min, max, "track")}${arc(low, Math.max(high, low + 0.8), "span")}${scale}
+        <path d="M${at(current, 80)}L${at(current, 98)}" class="needle"/><text x="100" y="134" class="big">${fmt(current, 1)}</text><text x="100" y="149" class="small">hPa</text><text x="100" y="168" class="small">${fmt(low, 0)} – ${fmt(high, 0)}</text></svg>
+      <div class="info"><div class="main">`).replace(/ ([A-Z])<\/div>/, "&nbsp;$1</div>")}
+      ${row(this._hours("trend_hours", 3), trend ? trend.delta : null, trend && trend.label)}${row(hours, first, first >= limit ? "rising" : first <= -limit ? "falling" : "steady")}</div></div>`;
+  }
+
+  /** The forecast large, the pressure below it in front of its curve. */
+  _wide(main, current, trend, t, fmt) {
+    const data = this.series(), list = data ? [...data.sealevel] : [], known = list.filter((v) => v != null);
+    let curve = { line: "", area: "" };
+    if (known.length) {
+      list[list.length - 1] = current;
+      const low = Math.min(...known, current), high = Math.max(...known, current), pad = Math.max(0, 8 - (high - low)) / 2; // as in the charts: noise must not look like a change
+      curve = smoothCurve(list, (v) => (94 - ((v - low + pad) / (high - low + 2 * pad)) * 88).toFixed(1), 4);
+    }
+    return `${main}
+      <div class="field"><svg viewBox="0 0 ${BUCKETS - 1} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${curve.area}" class="area"/><path d="${curve.line}" class="line"/></svg>
+        <div class="right"><span class="value">${fmt(current, 1)}</span><span class="unit">hPa</span><div class="sub">${trend ? `${trendArrow(trend.label)}${t[trend.label]} · ${trend.delta > 0 ? "+" : ""}${fmt(trend.delta, 1)} hPa in ${this._hours("trend_hours", 3)} h` : ""}</div></div>
+        <div class="axis"><span>−${this._hours("history_hours", 24)} h</span><span>${t.now}</span></div></div>`;
   }
 }
 
@@ -1283,24 +1314,27 @@ const PRESSURE_ICON_STYLE = `
   .warn { font-size: 1.6em; line-height: 1.3; color: var(--warn); overflow-wrap: anywhere; }
 `;
 const PRESSURE_STYLE = `
-  :host { display: flex; flex-direction: column; overflow: hidden; line-height: 1.2; cursor: pointer; }
-  .main { flex: none; display: flex; align-items: center; gap: .8em; }
-  .weather-img { flex: none; width: 8.2em; height: 5.6em; object-fit: contain; filter: var(--edge, none); }
+  :host { display: block; line-height: 1.2; cursor: pointer; }
+  .main { display: flex; align-items: center; gap: .8em; } .main > div { min-width: 0; }
+  .weather-img { flex: none; width: 6em; height: 4.1em; object-fit: contain; filter: var(--edge, none); }
   .nodata { opacity: .35; }
-  .forecast { font-size: 1.45em; }
-  .sub { font-size: .9em; color: var(--label); margin-top: .35em; }
-  .stats { flex: none; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 .8em; margin-top: .3em; color: var(--label); }
-  .value { font-size: 1.9em; color: var(--fg); font-variant-numeric: tabular-nums; }
-  .unit { margin-left: 3px; } .note { margin-left: 6px; font-size: .8em; }
-  .trend { display: flex; align-items: center; gap: 4px; }
-  .trend ha-icon { --mdc-icon-size: 1.3em; color: var(--accent); }
-  .graph { flex: 1; min-height: 0; margin-top: .4em; display: flex; flex-direction: column; }
-  .graph svg { flex: 1; width: 100%; height: 0; min-height: 0; display: block; }
-  .line { fill: none; stroke: var(--accent); stroke-width: 2; }
-  .area { fill: var(--accent); opacity: .12; }
-  .window { fill: var(--label); opacity: .07; }
-  .axis { flex: none; display: flex; justify-content: space-between; font-size: .82em; color: var(--label); margin-top: .3em; padding-bottom: .2em; }
+  .forecast { font-size: 1.35em; }
+  .sub { font-size: .9em; color: var(--label); margin-top: .3em; }
   .warn { color: var(--warn); padding: 1em 0; overflow-wrap: anywhere; }
+  svg:not(.dial):not(.drawn) { width: .95em; height: .95em; vertical-align: -.12em; margin-right: .3em; }
+  /* the pressure card */
+  :host([card]) .weather-img { width: 8.6em; height: 5.9em; } :host([card]) .forecast { font-size: 2em; } :host([card]) .sub { font-size: 1.4em; } :host([card]) .warn { font-size: 1.6em; }
+  .side { display: flex; align-items: center; gap: 2.4em; } .info { flex: 1; min-width: 0; } .dial { flex: none; width: 19em; display: block; }
+  .dial path { fill: none; } .dial .track { stroke: var(--line2); stroke-width: 8; } .dial .span { stroke: ${BLUE}; stroke-width: 8; } .dial .tick { stroke: var(--label); stroke-width: 1; opacity: .6; } .dial .needle { stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+  .dial text { text-anchor: middle; fill: var(--fg); } .dial .small { font-size: 11px; fill: var(--label); } .dial .big { font-size: 27px; font-weight: bold; }
+  .side .weather-img { width: 5.6em !important; height: 3.9em !important; } .side .main { margin-bottom: 1em; border-bottom: 1px solid var(--line); padding-bottom: 1em; } .side .forecast { font-size: 1.8em !important; } .side .sub { font-size: 1.3em !important; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .35em 0; white-space: nowrap; } .row span { font-size: 1.4em; color: var(--label); } .row b { font-size: 1.6em; font-weight: normal; }
+  .field { position: relative; margin: .6em -1.5em -1.2em; padding: 0 1.5em .9em; height: 13em; display: flex; flex-direction: column; justify-content: space-between; } .field > svg:not(.dial):not(.drawn) { position: absolute; left: 0; bottom: 0; width: 100%; height: 58%; margin: 0; }
+  .field .area { fill: ${BLUE}; opacity: .16; } .field .line { fill: none; stroke: ${BLUE}; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+  .right { position: relative; text-align: right; } .right .sub { margin-top: .15em; } .value { font-size: 3em; font-weight: bold; } .unit { font-size: 1.5em; color: var(--label); margin-left: .3em; }
+  .axis { position: relative; display: flex; justify-content: space-between; font-size: 1.3em; color: var(--label); }
+  :host([tight]) .side { flex-direction: column; align-items: stretch; gap: 1em; } :host([tight]) .dial { align-self: center; } :host([tight]) .info { flex: none; }
+  :host([tight]) .forecast { font-size: 1.7em !important; } :host([tight]) .weather-img { width: 6.4em; height: 4.4em; } :host([tight]) .sub { font-size: 1.25em !important; }
 `;
 
 /* ---------- visual editor ---------- */
@@ -2254,11 +2288,13 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /** An open window: { text, cold }, cold when the room is below its comfortable temperature. Null if it is closed or unknown. */
   _window(at = "") {
-    const s = this._state(`window${at}`), x = this._text, t = this._num(`temperature${at}`), f = this._unit(`temperature${at}`).includes("F");
-    if (!s || s.state !== "on") return null;
-    const cold = t != null && t < this._limit("temperature_from", f ? 66 : 19, at), since = Date.parse(s.last_changed);
+    const own = this._state(`window${at}`), found = at ? this._active(at.slice(1)) : {}, h = this._hass.states;
+    const windows = [...new Set([...(own && own.state === "on" ? [this._config.entities[`window${at}`]] : []), ...(found.window || [])])], ids = [...new Set([...windows, ...(found.door || [])])];
+    const s = h[ids[0]], x = this._text, t = this._num(`temperature${at}`), f = this._unit(`temperature${at}`).includes("F");
+    if (!s) return null;
+    const cold = windows.length > 0 && t != null && t < this._limit("temperature_from", f ? 66 : 19, at), since = Date.parse(s.last_changed);
     const today = since >= new Date().setHours(0, 0, 0, 0);
-    return { cold, text: cold ? x.close_window : `${x.window_open}${since ? ` ${x.since} ${today ? this._time(since) : this._date(since)}` : ""}` };
+    return { cold, ids, text: cold ? x.close_window : `${windows.length ? x.window_open : x.door_open}${since ? ` ${x.since} ${today ? this._time(since) : this._date(since)}` : ""}` };
   }
 
   /* ----- reading a chart of 24 hours, also in the indoor cards ----- */
@@ -2318,8 +2354,8 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _buildRooms() {
     const { rooms } = this._config;
-    this._$(`[data-page="rooms"]`).innerHTML = `<div class="rlist${rooms.length > 6 ? " more" : ""}${rooms.some((r) => r.climate) ? "" : " cold"}">${rooms.map((room, i) => `
-      <div class="rm" data-room="${i}"><b class="led"></b><div class="who"><span></span><small></small></div>${roomSigns(i)}<div class="mini">${CURVE}</div>
+    this._$(`[data-page="rooms"]`).innerHTML = `<div class="rlist${rooms.length > 6 ? " more" : ""}${rooms.some((r) => r.area) ? " areas" : ""}${rooms.some((r) => r.climate) ? "" : " cold"}">${rooms.map((room, i) => `
+      <div class="rm" data-room="${i}"><b class="led"></b><div class="who"><span></span><small></small></div>${roomSigns(signsOf(room))}<div class="mini">${CURVE}</div>
         <div class="hu">${room.humidity ? `<span data-v="humidity:${i}" data-d="0"></span><span class="unit" data-u="humidity:${i}"></span>` : ""}</div>
         <div class="no"><span data-v="temperature:${i}" data-d="1"></span><i>°</i></div>
         <div class="tg">${room.climate ? `${RADIATOR()}<div><span></span><small></small></div>` : ""}</div></div>`).join("")}</div><div class="rone" hidden></div>`;
@@ -2333,14 +2369,16 @@ class FireHd8WeatherCard extends HTMLElement {
     one.hidden = !room;
     one.classList.toggle("cold", !!room && !room.climate);
     one.innerHTML = !room ? "" : `
-      <div class="hd"><b class="led"></b><span class="nm"></span><small class="comfort"></small>${roomSigns(i, (key) => ` data-more="${key}:${i}"`)}<small class="open"></small>
+      <div class="hd"><b class="led"></b><span class="nm"></span><small class="comfort"></small>${roomSigns(room.area ? ["battery"] : signsOf(room), (key) => ` data-more="${key}:${i}"`)}<small class="open"></small>
         <svg class="close" data-room="" role="button" viewBox="0 0 24 24" aria-label="${x.close}"><path d="M3 3l18 18M21 3L3 21"/></svg></div>
       <div class="two"><div class="lf"><div class="now"><span data-more="temperature:${i}"><span data-v="temperature:${i}" data-d="1"></span><span class="unit" data-u="temperature:${i}"></span></span></div>
           ${room.humidity ? `<p><span data-more="humidity:${i}">${x.indoor_humidity} <span data-v="humidity:${i}" data-d="0"></span><span class="unit" data-u="humidity:${i}"></span></span></p>` : ""}</div>
         ${room.climate ? `<div class="rt"><div class="set"><b data-heat="-1" role="button" aria-label="${x.colder}"><svg viewBox="0 0 24 24"><path d="M3 12h18"/></svg></b><div data-more="climate:${i}">${RADIATOR()}<span></span></div>
           <b data-heat="1" role="button" aria-label="${x.warmer}"><svg viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></b></div><div class="modes"></div><p class="next"></p></div>` : ""}</div>
+      ${room.area ? `<div class="chips" hidden></div>` : ""}
       <div class="past" data-more="temperature:${i}"><p><span>${x.day}</span><span class="span"></span></p>${CURVE}<p><span>−24 h</span><span>−12 h</span><span>${x.now}</span></p></div>`;
     this._modesShown = "";
+    this._chipsShown = "";
     this._stopReading();
     if (room) this._bindReading(one.querySelector(".past"));
     if (this._hass) this._updateValues();
@@ -2424,21 +2462,70 @@ class FireHd8WeatherCard extends HTMLElement {
     }
   }
 
+  /** What is on or open in the area of a room: { light: [entities], window: [...], ... }. Without an area nothing. */
+  _active(i) {
+    const room = this._config.rooms[i], h = this._hass, found = {};
+    if (!room || !room.area) return found;
+    // The devices of the areas are remembered: this is asked at every update, and there can be thousands of entities
+    if (!this._inAreas || this._inAreas.entities !== h.entities || this._inAreas.devices !== h.devices || this._inAreas.areas !== h.areas) this._inAreas = { entities: h.entities, devices: h.devices, areas: h.areas, lists: {} };
+    const lists = this._inAreas.lists, hide = [].concat(room.hide || []);
+    if (!lists[room.area]) lists[room.area] = areaEntities(h, room.area);
+    for (const id of withoutGroups(h, lists[room.area], hide)) {
+      const sign = areaSign(id, h.states[id]);
+      if (sign && this._config[AREA_SWITCHES[sign]] !== false) (found[sign] = found[sign] || []).push(id);
+    }
+    return found;
+  }
+
+  /** Who is in the room: the sensor that was selected, then those of the area. */
+  _present(i) {
+    const own = this._state(`presence:${i}`);
+    return [...new Set([...(own && own.state === "on" ? [this._config.entities[`presence:${i}`]] : []), ...(this._active(i).presence || [])])];
+  }
+
+  /** Name of an entity without the name of its room in front. */
+  _nameIn(id, i) {
+    const name = String((this._hass.states[id] || { attributes: {} }).attributes.friendly_name || id), room = roomTitle(this._hass, this._config.rooms[i]);
+    const rest = name.toLowerCase().startsWith(`${room} `.toLowerCase()) ? name.slice(room.length + 1).replace(/^[\s\-–:]+/, "") : "";
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name;
+  }
+
+  /** The symbols of a room: only what matters now. Returns the open window. */
+  _updateSigns(box, i) {
+    const x = this._text, at = `:${i}`, open = this._window(at), low = this._battery(at).low;
+    const now = { ...this._active(i), presence: this._present(i), window: open ? open.ids : [], battery: low ? [this._config.entities[`battery${at}`]] : [] };
+    for (const el of box.querySelectorAll(".signs svg")) {
+      const key = el.dataset.sign, ids = now[key] || [], many = ids.length > 1 && ["light", "window"].includes(key);
+      el.toggleAttribute("hidden", !ids.length);
+      el.classList.toggle("low", ["battery", "smoke", "water"].includes(key) || (key === "window" && !!open && open.cold));
+      el.classList.toggle("many", many);
+      el.lastElementChild.textContent = many ? ids.length : "";
+      el.firstElementChild.textContent = !ids.length ? "" : key === "presence" ? x.occupied : key === "window" ? open.text : key === "battery" ? TEXT[this._lang].warn_battery : `${x.signs[key]}: ${ids.map((id) => this._nameIn(id, i)).join(", ")}`;
+      if (el.dataset.more) el.dataset.more = ids.length && ids[0] !== this._config.entities[key + at] ? ids[0] : key + at; // a tap opens it
+    }
+    return open;
+  }
+
+  /** One room large: what is on or open, by name. A tap opens it in Home Assistant. */
+  _updateChips(i) {
+    const found = this._active(i), open = this._window(`:${i}`), here = this._present(i), max = this._narrow ? 3 : 7, el = this._$(".chips");
+    const list = [...["smoke", "water", "light", "tv", "music"].flatMap((key) => (found[key] || []).map((id) => [key, id, this._nameIn(id, i)])),
+      ...(open ? open.ids : []).map((id) => ["window", id, this._nameIn(id, i)]), ...here.slice(0, 1).map((id) => ["presence", id, this._text.occupied])];
+    const rest = list.length > max ? list.length - max + 1 : 0, low = (key) => ["smoke", "water"].includes(key) || (key === "window" && open.cold);
+    const html = (rest ? list.slice(0, max - 1) : list).map(([key, id, name]) => `<b data-more="${esc(id)}" role="button"><svg viewBox="0 0 24 24" class="sign_${key}${low(key) ? " low" : ""}" aria-hidden="true"><path d="${SIGN_PATHS[key]}"/></svg><span>${esc(name)}</span></b>`).join("") +
+      (rest ? `<b class="rest"><span>+${rest}</span></b>` : "");
+    if (html === this._chipsShown) return; // not anew during a tap
+    this._chipsShown = html;
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+
   _updateRooms() {
     const { rooms } = this._config, x = this._text;
     const common = (box, i, $ = (sel) => box.querySelector(sel)) => {
-      const at = `:${i}`, comfort = this._comfort(at), open = this._window(at), presence = this._state(`presence${at}`);
+      const comfort = this._comfort(`:${i}`), open = this._updateSigns(box, i);
       $(".led").style.background = comfort ? comfort.color : "#777";
-      const sign = (key, shown, text, low) => {
-        const el = $(`.sign_${key}`);
-        el.toggleAttribute("hidden", !shown);
-        el.classList.toggle("low", low);
-        el.firstElementChild.textContent = text;
-      };
-      sign("presence", !!presence && presence.state === "on", x.occupied, false);
-      sign("window", !!open, open ? open.text : "", !!open && open.cold);
-      sign("battery", this._battery(at).low, TEXT[this._lang].warn_battery, true);
-      return { name: roomName(this._hass, rooms[i].name, rooms[i].temperature || rooms[i].climate), comfort: comfort ? comfort.text : TEXT[this._lang].nodata, open };
+      return { name: roomTitle(this._hass, rooms[i]), comfort: comfort ? comfort.text : TEXT[this._lang].nodata, open };
     };
     if (this._room == null) {
       this._$$(".rm").forEach((row, i) => {
@@ -2458,6 +2545,7 @@ class FireHd8WeatherCard extends HTMLElement {
     $(".nm").textContent = name;
     $(".comfort").textContent = comfort;
     $("small.open").textContent = open ? open.text : "";
+    if (rooms[this._room].area) this._updateChips(this._room);
     if (heat) {
       $(".set").classList.toggle("off", heat.off);
       $(".set").classList.toggle("fixed", !heat.can);
@@ -2623,32 +2711,34 @@ class FireHd8WeatherCard extends HTMLElement {
   /* ----- weather image and forecast from the air pressure ----- */
 
   _embedForecast() {
-    const weather = this._$("#weather"), forecast = this._$("#forecast"), c = this._config, e = c.entities;
+    const weather = this._$("#weather"), forecast = this._$("#forecast .outlook"), e = this._config.entities;
     if (!e.pressure && !e.weather) {
       for (const box of [weather, forecast]) box.innerHTML = `<div class="msg">${TEXT[this._lang].nopressure}</div>`;
       return;
     }
-    const add = (box, view) => {
-      const el = document.createElement("firehd8-pressure-forecast");
-      el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: c.forecast_method, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
-        ...(c.forecast || {}), image_fit: c.image_fit, view });
-      box.replaceChildren(el);
-      el.hass = this._hass;
-      this._embedded.push(el);
-      if (c.moon_phase === true) {
-        // The image is written anew with each update
-        const sheet = new CSSStyleSheet(), update = () => this._updateMoon(el, sheet);
-        el.shadowRoot.adoptedStyleSheets = [sheet];
-        new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
-        update();
-      }
-      return el;
-    };
-    this._icon = add(weather, "icon");
+    this._icon = this._addForecast(weather, "icon");
     if (!forecast) return; // small card
-    add(forecast, "text");
+    this._addForecast(forecast, "text");
     // Tap on the weather image: go to the page with the forecast text
     weather.addEventListener("click", (ev) => { ev.stopPropagation(); this._show("history"); }, true);
+  }
+
+  /** The weather image or the forecast from the air pressure in one of its views. */
+  _addForecast(box, view) {
+    const c = this._config, e = c.entities, el = document.createElement("firehd8-pressure-forecast");
+    el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: c.forecast_method, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
+      ...(c.forecast || {}), image_fit: c.image_fit, view });
+    box.replaceChildren(el);
+    el.hass = this._hass;
+    this._embedded.push(el);
+    if (c.moon_phase === true) {
+      // The image is written anew with each update
+      const sheet = new CSSStyleSheet(), update = () => this._updateMoon(el, sheet);
+      el.shadowRoot.adoptedStyleSheets = [sheet];
+      new MutationObserver(update).observe(el.shadowRoot, { childList: true, subtree: true, attributeFilter: ["src"] });
+      update();
+    }
+    return el;
   }
 
   /** Replace the full moon in a night image by the present phase. */
@@ -3333,7 +3423,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$("#updated").textContent = `${TEXT[this._lang].updated} ${when}`;
     if (this._page === "history") {
       this._updateFacts();
-      this._$$(".chart[data-chart]:not([hidden])").forEach((el) => this._chartHead(el));
+      this._$$(".charts > .chart[data-chart]:not([hidden])").forEach((el) => this._chartHead(el)); // that of the barometer: when its value changes
     }
     if (this._page === "rooms") this._updateRooms();
   }
@@ -3399,6 +3489,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$(".chart[data-chart]").forEach((el) => {
       const c = CHARTS.find((x) => x.id === el.dataset.chart);
       el._pick = null;
+      if (c.inside) return; // shown and hidden with the forecast
       el.hidden = topic ? c.id !== topic.chart || large : !!c.own || (!!c.week && day);
     });
     this._$("#forecast").hidden = !!topic || !day;
@@ -3511,7 +3602,7 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     const today = (data[this._sunKey] || []).filter((v, i) => v != null && data.start + ((i + 1) / BUCKETS) * DAY > midnight), live = this._num(this._sunKey);
     if (live != null && today.length) today.push(live);
-    const forecast = this._$("#forecast > firehd8-pressure-forecast"), shown = forecast ? forecast.change(3) : null;
+    const forecast = this._barometer, shown = forecast ? forecast.change(3) : null;
     const facts = { sun_max: today.length ? Math.max(...today) : null, change3: shown != null ? shown : change(18), change24: change(BUCKETS) };
     this._$$("[data-fact]").forEach((el) => {
       const key = el.dataset.fact, v = facts[key];
@@ -3708,7 +3799,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._data && Date.now() - this._data.end < 60000 && (this._data.full || !full)) return;
     this._fetching = true;
     const end = Date.now(), start = end - HOURS * 3600000;
-    const series = CHARTS.filter((c) => full || !(c.week || c.own)).flatMap((c) => (c.own ? this._seriesOf(c) : c.series));
+    const series = CHARTS.filter((c) => !c.inside && (full || !(c.week || c.own))).flatMap((c) => (c.own ? this._seriesOf(c) : c.series));
     if (full && this._hasRose) series.push({ key: "wind_direction", agg: "angle" });
     const ids = series.map((s) => this._config.entities[s.key]).filter(Boolean);
     try {
@@ -3752,7 +3843,21 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   /** Time at the middle of a point of the chart. */
-  _timeAt(i) { const s = this._shown; return s.start + ((i + 0.5) / s.n) * (s.end - s.start); }
+  /** What a chart shows. */
+  _dataOf(el) { return el.dataset.chart === "barometer" ? this._barometer.series() : this._shown; }
+  get _barometer() { return this._$("#forecast firehd8-pressure-forecast"); }
+
+  /** The chart below the forecast. Without a pressure it is not there. */
+  _drawBarometer() {
+    const el = this._$(`[data-chart="barometer"]`), source = this._barometer;
+    if (!el || this._page !== "history") return;
+    el.hidden = !source || !source.now;
+    if (el.hidden) return;
+    this._chartHead(el);
+    if (source._config.show_graph) this._drawPlot(el);
+  }
+
+  _timeAt(i, s = this._shown) { return s.start + ((i + 0.5) / s.n) * (s.end - s.start); }
 
   /** The bar at a point of the chart. */
   _rainAt(i) {
@@ -3788,8 +3893,9 @@ class FireHd8WeatherCard extends HTMLElement {
   _chartHead(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const i = el._pick;
-    const range = this._range, bars = this._barsOf(c), week = range === "week", data = this._shown;
+    const range = this._range, bars = this._barsOf(c), week = range === "week", data = this._dataOf(el), source = c.inside ? this._barometer : null;
     const name = t[c.id !== "sun" ? c.id : this._isLong ? "per_day_max" : this._sunKey === "illuminance" ? "lux" : "solar"];
+    if (source) return this._barometerHead(el, source, data);
     let title = `${bars ? { day: t.rate, year: t.per_month }[range] || t.per_day : name} · ${t[RANGES[range]]}`;
     const day = (ms) => this._date(ms, { weekday: true });
     if (i != null && data && this._isLong) {
@@ -3817,6 +3923,14 @@ class FireHd8WeatherCard extends HTMLElement {
     }).join(""));
   }
 
+  /** Title, trend and value; while the chart is read, time and value. */
+  _barometerHead(el, source, data) {
+    const t = TEXT[this._lang], i = data ? el._pick : null, now = source.now, v = i == null ? now.v : data.sealevel[i], hours = source._hours("history_hours", 24), long = hours > 24; // data: null while it is loading
+    const title = i == null ? `${t.pressure} · ${hours} h` : `${long ? `${this._date(this._timeAt(i, data), { weekday: true })} ` : ""}${this._time(new Date(this._timeAt(i, data)))}`;
+    const trend = i == null && now.trend ? `<span class="s"><small>${trendArrow(now.trend.label)}${now.trend.delta > 0 ? "+" : ""}${this._fmt(now.trend.delta, 1)} in ${now.hours} h</small></span>` : "";
+    el.querySelector(".chead").innerHTML = `<span class="t">${title}</span>${trend}<span class="s">${v == null ? "–" : this._fmt(v, 1)} <small>hPa</small></span>`;
+  }
+
   /** Names of the lines on a subpage, where the summary takes the place of the values. */
   _legend(c) {
     return this._isLong && c.long ? "" : this._seriesOf(c).filter((s) => s.label).map((s) => `<span class="s"><b style="background:${s.color}"></b><small>${TEXT[this._lang][s.label]}</small></span>`).join("");
@@ -3835,22 +3949,23 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     this._updateFacts();
     this._drawRose();
-    this._$$(".chart[data-chart]:not([hidden])").forEach((el) => {
+    this._$$(".charts > .chart[data-chart]:not([hidden])").forEach((el) => {
       this._chartHead(el);
       this._drawPlot(el);
     });
+    this._drawBarometer();
   }
 
   _drawPlot(el) {
     const c = CHARTS.find((x) => x.id === el.dataset.chart), t = TEXT[this._lang];
     const plot = el.querySelector(".plot");
-    const data = this._shown, week = this._range === "week", series = this._seriesOf(c);
+    const data = this._dataOf(el), week = this._range === "week", series = this._seriesOf(c);
     if (!data) { plot.innerHTML = `<div class="msg">${t.loading}</div>`; return; }
     const all = series.flatMap((s) => data[s.key] || []).filter((v) => v != null);
     if (!all.length) { plot.innerHTML = `<div class="msg">${t.nodata}</div>`; return; }
 
     const em = this._size || 10;
-    const W = plot.clientWidth, H = plot.clientHeight, L = (c.id === "pressure" ? 4.5 : c.id === "sun" ? (this._sunKey === "illuminance" ? 6.4 : 4.5) : 3.6) * em, B = 2.2 * em, T = 0.8 * em, R = 0.6 * em;
+    const W = plot.clientWidth, H = plot.clientHeight, L = (["pressure", "barometer"].includes(c.id) ? 4.5 : c.id === "sun" ? (this._sunKey === "illuminance" ? 6.4 : 4.5) : 3.6) * em, B = 2.2 * em, T = 0.8 * em, R = 0.6 * em;
     if (!W || !H) return;
     const bars = this._barsOf(c) ? data.bars : null;
     const minSpan = bars ? 1 : c.minSpan;
@@ -3893,7 +4008,7 @@ class FireHd8WeatherCard extends HTMLElement {
         if (k && !bars) svg += `<line x1="${left}" x2="${left}" y1="${T}" y2="${H - B}" style="stroke:var(--line2)"/>`;
         svg += `<text x="${middle}" y="${H - 0.5 * em}" text-anchor="middle">${name}</text>`;
       }
-    } else for (tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); tick.getTime() < end; tick.setHours(tick.getHours() + 6)) {
+    } else for (const hours = 6 * Math.ceil((end - start) / (30 * HOUR)), first = tick.setHours(Math.ceil((tick.getHours() + 1) / 6) * 6); first <= end && tick.getTime() < end; tick.setHours(tick.getHours() + hours)) {
       const tx = L + ((tick.getTime() - start) / (end - start)) * (W - L - R);
       if (tx < L + 1.5 * em || tx > W - R - 1.5 * em) continue;
       svg += `<text x="${tx}" y="${H - 0.5 * em}" text-anchor="middle">${this._time(tick)}</text>`;
@@ -3954,7 +4069,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const plot = el.querySelector(".plot");
     const pick = (i) => { el._pick = i; this._chartHead(el); this._drawPlot(el); };
     const move = (e) => {
-      if (el._toIndex && this._shown) pick(el._toIndex(e.clientX - plot.getBoundingClientRect().left));
+      if (el._toIndex && this._dataOf(el)) pick(el._toIndex(e.clientX - plot.getBoundingClientRect().left));
     };
     plot.addEventListener("pointerdown", move);
     plot.addEventListener("pointermove", move);
@@ -4088,7 +4203,7 @@ class FireHd8WeatherCardEditor extends HTMLElement {
 
   /** A list of thermostats and sensors, and a section for each room. */
   _updateRoomsForm() {
-    const form = this._roomsForm, rooms = roomList(this._config, true), names = rooms.map((room) => roomName(this._hass, room.name, room.temperature || room.climate));
+    const form = this._roomsForm, rooms = roomList(this._config, true), names = formRooms(this._hass, rooms);
     if (JSON.stringify(names) !== this._roomNames) {
       this._roomNames = JSON.stringify(names);
       const { schema, computeLabel } = buildIndoorForm(false, names, true);
@@ -4096,17 +4211,18 @@ class FireHd8WeatherCardEditor extends HTMLElement {
       form.schema = schema.slice(0, -1); // without the version
     }
     form.hass = this._hass;
-    form.data = { sensors: rooms.map(roomId), ...Object.fromEntries(rooms.map((room, i) => [`room_${i}`, room])), ...Object.fromEntries(ROOM_LIMITS.filter((key) => this._config[key] != null).map((key) => [key, this._config[key]])) };
+    form.data = { sensors: rooms.map(roomId), ...Object.fromEntries(rooms.map((room, i) => [`room_${i}`, room])), ...Object.fromEntries(ROOM_LIMITS.filter((key) => this._config[key] != null).map((key) => [key, this._config[key]])), ...Object.fromEntries(Object.keys(AREA_OPTIONS).map((key) => [key, this._config[key] !== false])) };
   }
 
   _roomsChanged(value) {
     const before = roomList(this._config, true), chosen = [...new Set(value.sensors || [])], { rooms: _, ...config } = this._config;
-    const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
+    const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)));
     const rooms = chosen.join() === before.map(roomId).join()
-      ? before.map((room, i) => { const r = filled(value[`room_${i}`] || room); return r.climate || r.temperature ? r : room; })
+      ? before.map((room, i) => { const r = fillFromArea(this._hass, room, filled(value[`room_${i}`] || room), true); return r.climate || r.temperature ? r : room; })
       : chosen.map((id) => before.find((room) => roomId(room) === id) || newRoom(this._hass, id));
     if (rooms.length) config.rooms = rooms;
     for (const key of ROOM_LIMITS) if (value[key] == null || value[key] === "") delete config[key]; else config[key] = value[key];
+    for (const key of Object.keys(AREA_OPTIONS)) if (value[key] === false) config[key] = false; else delete config[key];
     this._save(config);
   }
 
@@ -4599,7 +4715,7 @@ const INDOOR_TEXT = {
     drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
     classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
     indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
-    select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
+    select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
     close: "Zurück zur Liste", colder: "Kälter", warmer: "Wärmer", heat_on: "An", heat_off: "Aus", manual: "Manuell", from: "Ab", locked: "Am Thermostat ist die Tastensperre aktiv",
     presets: { comfort: "Komfort", eco: "Eco", boost: "Boost", away: "Abwesend", home: "Zuhause", sleep: "Schlafen", holiday: "Urlaub", summer: "Sommerpause" }, fixed: "Beim Thermostat aktiv, hier nicht änderbar",
   },
@@ -4609,18 +4725,23 @@ const INDOOR_TEXT = {
     drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
     classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
     indoor_temperature: "Temperature", indoor_humidity: "Humidity",
-    select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
+    select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
     close: "Back to the list", colder: "Colder", warmer: "Warmer", heat_on: "On", heat_off: "Off", manual: "Manual", from: "From", locked: "The thermostat is locked",
     presets: { comfort: "Comfort", eco: "Eco", boost: "Boost", away: "Away", home: "Home", sleep: "Sleep", holiday: "Holiday", summer: "Summer break" }, fixed: "Active on the thermostat, cannot be changed here",
   },
 };
-const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false };
+const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false }, PRESSURE_OPTIONS = { theme: "ha", design: "barometer" };
 const AIR_TILES = { co2: 0, voc: 2, indoor_temperature: 1, indoor_humidity: 0 }; // with their decimals
 const BATTERY_WARNING = 20; // %
 const AIRING = 1; // g/m³: a smaller difference between inside and outside is hardly noticed
 const PERSON = "M12 3.800a3.700 3.700 0 1 1 0 7.400a3.700 3.700 0 0 1 0-7.400zM4.800 20.200c0-4.400 3-7 7.200-7s7.200 2.600 7.200 7z";
 const ROOM_SENSORS = ["temperature", "humidity", "window", "battery", "presence"]; // of each room in the card for all rooms and on the Rooms page
 const ROOM_LIMITS = ["temperature_from", "temperature_to", "humidity_from", "humidity_to"];
+// Symbols of the rooms. Those of an area and the option that switches them; the first ones are the most important.
+const SIGN_PATHS = { presence: PERSON, window: WINDOW, battery: BATTERY, door: WINDOW, light: "M9 17.500h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.500.500-.500 1.500-.500 3h-6c0-1.500 0-2.500-.500-3z", tv: "M3.500 7.500h17v12h-17zM8.500 3l3.500 4.500L15.500 3",
+  music: "M9 17.500V5l10.500-2v12.500M9 17.500a2.800 2.500 0 1 1-5.600 0a2.800 2.500 0 0 1 5.600 0zM19.500 15.500a2.800 2.500 0 1 1-5.600 0a2.800 2.500 0 0 1 5.600 0z", water: "M12 3c3.500 4.300 6 7.300 6 11a6 6 0 0 1-12 0c0-3.700 2.500-6.700 6-11z", smoke: "M12 3.500L22 20.500H2zM12 10v5M12 17.800v.200" };
+const AREA_SWITCHES = { light: "area_lights", window: "area_openings", door: "area_openings", presence: "area_presence", tv: "area_media", music: "area_media", water: "area_alarms", smoke: "area_alarms" };
+const AREA_OPTIONS = Object.fromEntries(Object.values(AREA_SWITCHES).map((key) => [key, true]));
 const HEATING = "M4 6.500v11M8 6.500v11M12 6.500v11M16 6.500v11M20 6.500v11M4 9h16M4 15h16";
 
 const INDOOR_STYLE = `<style>
@@ -4637,6 +4758,7 @@ const INDOOR_STYLE = `<style>
   .line .dot { flex: none; width: 1.05em; height: 1.05em; margin-right: 1.1em; } .who { flex: 1; min-width: 0; display: flex; align-items: baseline; }
   .who span, .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; } .who span { flex: 0 1 auto; font-size: 1.9em; } .who small { flex: 1 1 0; font-size: 1.4em; color: var(--label); margin-left: 1em; }
   .signs { flex: none; display: flex; gap: .5em; color: var(--label); margin-left: .6em; } .signs [hidden] { display: none; } .signs .sign_presence { color: ${BLUE}; fill: currentColor; }
+  ${SIGN_STYLE}
   .line .humidity { flex: none; width: 6em; text-align: right; color: var(--label); white-space: nowrap; } .line .humidity span { font-size: 1.6em; } .line .humidity .unit { margin-left: .2em; color: inherit; }
   .line .degrees { flex: none; width: 7.8em; text-align: right; white-space: nowrap; } .line .degrees span { font-size: 2.3em; font-weight: bold; }
   .tight .who { display: block; } .tight .who span, .tight .who small { display: block; margin: 0; } .tight .who span { font-size: 1.6em; } .tight .who small { font-size: 1.25em; }
@@ -4727,6 +4849,53 @@ function mateOf(hass, id, key) {
   return device ? Object.keys(all).find((e) => all[e].device_id === device && all[e].translation_key === key && all[e].platform === all[id].platform) : undefined;
 }
 
+/** Lights, media players and binary sensors of an area. Not those that are hidden or only for diagnostics and settings. */
+function areaEntities(hass, area) {
+  const h = hass || {}, all = h.entities || {}, devices = h.devices || {};
+  return Object.keys(all).filter((id) => {
+    const e = all[id];
+    return /^(light|media_player|binary_sensor)\./.test(id) && (e.area_id || (devices[e.device_id] || {}).area_id) === area && !e.hidden && !e.entity_category;
+  }).sort();
+}
+
+/** The entities that are not left out (hide). A group of lights is not counted beside its lamps: the lamps if all of them are in the area, else the group. */
+function withoutGroups(hass, ids, hide) {
+  const members = (id) => (id.startsWith("light.") && ((hass.states[id] || { attributes: {} }).attributes.entity_id)) || [], drop = new Set();
+  for (const id of ids.filter((e) => !hide.includes(e))) {
+    const lamps = [].concat(members(id));
+    if (lamps.length) (lamps.every((e) => ids.includes(e)) ? [id] : lamps).forEach((e) => drop.add(e));
+  }
+  return ids.filter((id) => !drop.has(id) && !hide.includes(id));
+}
+
+/** The symbol for an entity of an area that is on, open or playing. Else undefined. */
+function areaSign(id, s) {
+  const kind = s && s.attributes.device_class, domain = id.split(".")[0];
+  if (!s) return undefined;
+  if (domain === "media_player") return kind === "tv" ? (["playing", "paused", "idle", "on"].includes(s.state) ? "tv" : undefined) : s.state === "playing" ? "music" : undefined;
+  if (s.state !== "on") return undefined;
+  return domain === "light" ? "light" : { window: "window", opening: "window", door: "door", garage_door: "door", occupancy: "presence", presence: "presence", motion: "presence", moving: "presence", moisture: "water", smoke: "smoke", gas: "smoke", carbon_monoxide: "smoke" }[kind];
+}
+
+/** Name of a room: the one that was set, that of its area, else that of the sensor. */
+const roomTitle = (hass, room) => roomName(hass, room.name || (((hass && hass.areas) || {})[room.area] || {}).name, room.temperature || room.climate);
+
+/** An area that was just selected in the editor fills in what is still empty: the sensors that Home Assistant knows for the area and, if there is exactly one, the thermostat. */
+function fillFromArea(hass, before, room, heated) {
+  const area = ((hass && hass.areas) || {})[room.area];
+  if (!room.area) delete room.hide;
+  if (!area || room.area === (before || {}).area) return room;
+  if (!room.humidity && area.humidity_entity_id) room.humidity = area.humidity_entity_id;
+  if (!heated) return room;
+  if (!room.temperature && area.temperature_entity_id) room.temperature = area.temperature_entity_id;
+  const all = hass.entities || {}, found = Object.keys(all).filter((id) => isClimate(id) && !all[id].hidden && (all[id].area_id || ((hass.devices || {})[all[id].device_id] || {}).area_id) === room.area);
+  if (!room.climate && found.length === 1) room.climate = found[0];
+  return room;
+}
+
+/** What the form has to know about the rooms: their names, and what could be left out. */
+const formRooms = (hass, rooms) => rooms.map((room) => ({ title: roomTitle(hass, room), found: room.area ? areaEntities(hass, room.area) : null }));
+
 /** The name that was set, else the area of the sensor, else its own name. */
 function roomName(hass, name, id) {
   const h = hass || {}, entry = (h.entities || {})[id] || {}, device = (h.devices || {})[entry.device_id] || {};
@@ -4746,7 +4915,7 @@ function newRoom(hass, id) {
   return room;
 }
 
-/** Form of the room card, the air card (air), the card for all rooms (rooms: their names) or the Rooms page of the large card (heated). */
+/** Form of the room card, the air card (air), the card for all rooms (rooms: as from formRooms) or the Rooms page of the large card (heated). */
 function buildIndoorForm(air, rooms, heated) {
   const all = buildConfigForm(), l = all.german ? 1 : 0;
   const theme = all.tabs[0].schema[0].schema.find((s) => s.name === "theme");
@@ -4761,6 +4930,8 @@ function buildIndoorForm(air, rooms, heated) {
     sensors: heated ? ["Thermostats or temperature sensors, one for each room", "Thermostate oder Temperatursensoren, je einer pro Raum"] : ["Temperature sensors of the rooms", "Temperatursensoren der Räume"], room_name: ["Name (empty = area or name of the sensor)", "Name (leer = Bereich oder Name des Sensors)"],
     chart: ["Chart of the last 24 hours", "Verlauf der letzten 24 Stunden"], chart_values: ["Read values by dragging", "Werte durch Ziehen ablesen"],
     chart_comfort: ["Show the limits of the comfortable range", "Grenzen des angenehmen Bereichs anzeigen"], chart_humidity: ["Tap to switch to humidity", "Antippen wechselt zur Luftfeuchte"],
+    area: ["Area (optional, for symbols of lights, windows, TV …)", "Bereich (optional, für Symbole von Licht, Fenster, TV …)"], hide: ["Leave out these devices of the area", "Diese Geräte des Bereichs weglassen"],
+    area_lights: ["Lights", "Licht"], area_openings: ["Windows and doors", "Fenster und Türen"], area_presence: ["Presence and motion", "Anwesenheit und Bewegung"], area_media: ["TV and music", "Fernseher und Musik"], area_alarms: ["Water, smoke and gas", "Wasser, Rauch und Gas"],
     room_chart: ["Tap a room to show its last 24 hours", "Antippen zeigt die letzten 24 Stunden des Raums"],
     temperature_from: ["Comfortable from (empty = 19 °C)", "Angenehm ab (leer = 19 °C)"], temperature_to: ["Comfortable up to (empty = 24 °C)", "Angenehm bis (leer = 24 °C)"],
     humidity_from: ["Humidity from (empty = 40 %)", "Luftfeuchte ab (leer = 40 %)"], humidity_to: ["Humidity up to (empty = 60 %)", "Luftfeuchte bis (leer = 60 %)"],
@@ -4781,10 +4952,13 @@ function buildIndoorForm(air, rooms, heated) {
     schema: [
       ...(rooms ? [
         { name: "sensors", selector: { entity: { multiple: true, reorder: true, filter: [...(heated ? [{ domain: "climate" }] : []), { domain: "sensor", device_class: "temperature" }] } } },
-        ...rooms.map((title, i) => ({ name: `room_${i}`, type: "expandable", title, icon: "mdi:home-thermometer-outline",
-          schema: [{ name: "name", label: labels.room_name[l], selector: { text: {} } },
+        ...rooms.map(({ title, found }, i) => ({ name: `room_${i}`, type: "expandable", title, icon: "mdi:home-thermometer-outline",
+          schema: [{ name: "name", label: labels.room_name[l], selector: { text: {} } }, { name: "area", selector: { area: {} } },
             ...(heated ? [{ name: "climate", selector: { entity: { filter: [{ domain: "climate" }] } } }, { name: "temperature", selector: { entity: { filter: [{ domain: "sensor", device_class: "temperature" }] } } }] : []), { name: "humidity", selector: { entity: { filter: [{ domain: "sensor", device_class: "humidity" }] } } }, ...extras,
-            { name: "presence", selector: { entity: { filter: [{ domain: "binary_sensor", device_class: ["occupancy", "presence", "motion", "moving"] }] } } }] })),
+            { name: "presence", selector: { entity: { filter: [{ domain: "binary_sensor", device_class: ["occupancy", "presence", "motion", "moving"] }] } } },
+            ...(found && found.length ? [{ name: "hide", selector: { entity: { multiple: true, include_entities: found } } }] : [])] })),
+        ...(rooms.some((room) => room.found) ? [{ name: "", type: "expandable", title: l ? "Symbole aus den Bereichen" : "Symbols from the areas", icon: "mdi:lightbulb-on-outline", flatten: true,
+          schema: Object.keys(AREA_OPTIONS).map((key) => ({ name: key, selector: { boolean: {} } })) }] : []),
         ...(heated ? [] : [{ name: "", type: "grid", schema: [name, theme] }, { name: "room_chart", selector: { boolean: {} } }]),
         range,
       ] : air ? [
@@ -5085,10 +5259,9 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
   }
 
   get _template() {
-    const sign = (path, key, i, more = "") => `<svg viewBox="0 0 24 24" class="sign_${key}" data-more="${key}:${i}" role="img" hidden><title></title><path d="${path}"/>${more}</svg>`;
     return `<div class="root rooms"><section data-page="main"><div class="title" id="name"></div><div class="lines">${this._config.rooms.map((room, i) => `
       <div class="line" data-more="temperature:${i}"><b class="dot"></b><div class="who"><span></span><small></small></div>
-        <div class="signs">${sign(PERSON, "presence", i)}${sign(WINDOW, "window", i)}${sign(BATTERY, "battery", i)}</div>
+        ${roomSigns(signsOf(room), (key) => ` data-more="${key}:${i}"`)}
         <div class="humidity"${room.humidity ? ` data-more="humidity:${i}"><span data-v="humidity:${i}" data-d="0"></span><span class="unit" data-u="humidity:${i}"></span>` : ">"}</div>
         <div class="degrees"><span data-v="temperature:${i}" data-d="1"></span></div></div>`).join("")}</div></section>${THEME_HOLDER}</div>`;
   }
@@ -5099,7 +5272,7 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
     this._$("#name").textContent = this._config.name || "";
     this._$("#name").hidden = !this._config.name;
     this._$(".root").classList.toggle("charts_on", this._config.room_chart === true);
-    this._$(".root").classList.toggle("people", this._config.rooms.some((room) => room.presence));
+    this._$(".root").classList.toggle("people", this._config.rooms.some((room) => room.presence || room.area));
     this._past = {};
     this._open(null);
   }
@@ -5191,19 +5364,9 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
       const at = `:${i}`, $ = (sel) => line.querySelector(sel), room = this._config.rooms[i], comfort = this._comfort(at), degrees = $(".degrees span");
       if (comfort) degrees.textContent += "°";
       $(".dot").style.background = comfort ? comfort.color : "#777";
-      $(".who span").textContent = roomName(this._hass, room.name, room.temperature);
+      $(".who span").textContent = roomTitle(this._hass, room);
       $(".who small").textContent = comfort ? comfort.text : TEXT[this._lang].nodata;
-      // Only what matters now: somebody in the room, an open window and a low battery
-      const open = this._window(at), sign = (sel, shown, text, low) => {
-        const el = $(sel);
-        el.toggleAttribute("hidden", !shown);
-        el.classList.toggle("low", low);
-        el.firstElementChild.textContent = text;
-      };
-      const presence = this._state(`presence${at}`);
-      sign(".sign_presence", !!presence && presence.state === "on", this._text.occupied, false);
-      sign(".sign_window", !!open, open ? open.text : "", !!open && open.cold);
-      sign(".sign_battery", this._battery(at).low, TEXT[this._lang].warn_battery, true);
+      this._updateSigns(line, i);
     });
     this._drawRoom();
   }
@@ -5285,13 +5448,13 @@ class FireHd8RoomCardEditor extends FireHd8SmallCardEditor {
 
 class FireHd8RoomsCardEditor extends FireHd8SmallCardEditor {
   _makeForm() { return buildIndoorForm(false, this._names()); }
-  _names() { return roomList(this._config).map((room) => roomName(this._hass, room.name, room.temperature)); }
+  _names() { return formRooms(this._hass, roomList(this._config)); }
 
   /** The form knows a list of sensors, and a section for each room. */
   _setData(config) {
     const { rooms: _, ...rest } = config, rooms = roomList(config);
     this._config = config;
-    this._data = { ...ROOMS_OPTIONS, ...rest, sensors: rooms.map((r) => r.temperature), ...Object.fromEntries(rooms.map((r, i) => [`room_${i}`, r])) };
+    this._data = { ...ROOMS_OPTIONS, ...AREA_OPTIONS, ...rest, sensors: rooms.map((r) => r.temperature), ...Object.fromEntries(rooms.map((r, i) => [`room_${i}`, r])) };
   }
 
   _update() {
@@ -5305,16 +5468,77 @@ class FireHd8RoomsCardEditor extends FireHd8SmallCardEditor {
 
   _formChanged(value) {
     const before = roomList(this._config), sensors = [...new Set(value.sensors || [])], config = { ...this._config };
-    const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
+    const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)));
     for (const [key, v] of Object.entries(value)) {
       if (key === "sensors" || /^room_\d+$/.test(key)) continue;
       if (v === "" || v == null) delete config[key];
       else if (key in config || v !== this._data[key]) config[key] = v;
     }
     config.rooms = sensors.join() === before.map((r) => r.temperature).join()
-      ? before.map((r, i) => ({ ...filled(value[`room_${i}`] || r), temperature: r.temperature }))
+      ? before.map((r, i) => fillFromArea(this._hass, r, { ...filled(value[`room_${i}`] || r), temperature: r.temperature }))
       : sensors.map((id) => before.find((r) => r.temperature === id) || newRoom(this._hass, id));
     this._save(config);
+  }
+}
+
+/** The forecast from the air pressure on its own: as a round barometer, or large in front of the curve of the pressure. */
+class FireHd8PressureCard extends FireHd8IndoorCard {
+  static getConfigElement() { return newEditor("firehd8-pressure-card-editor"); }
+  static getConfigForm() { return buildPressureForm(true); }
+  static getStubConfig() { return { entities: {}, ...PRESSURE_OPTIONS }; }
+
+  get _template() { return `<div class="root"><section data-page="main"><div id="outlook"></div></section>${THEME_HOLDER}</div>`; }
+  get _ready() { return !!(this._config.entities.pressure || this._config.entities.weather); }
+  get _missing() { return "select_pressure"; }
+
+  _prepare() {
+    this._embedded = [];
+    this._addForecast(this._$("#outlook"), this._config.design === "forecast" ? "wide" : "dial").toggleAttribute("card", true);
+  }
+
+  _updateValues() { for (const el of this._embedded) el.hass = this._hass; }
+
+  _fit() {
+    super._fit();
+    for (const el of this._embedded) el.toggleAttribute("tight", this._$(".root").classList.contains("tight"));
+  }
+}
+
+/** Form of the pressure card: only what it needs. extended: with the sensors for that method. */
+function buildPressureForm(extended) {
+  const all = buildConfigForm(), l = all.german ? 1 : 0;
+  const find = (list, ok) => list.reduce((found, s) => found || (ok(s) ? s : s.schema && find(s.schema, ok)), undefined), named = (name) => find(all.schema, (s) => s.name === name);
+  const labels = { design: ["Look", "Aussehen"], pressure: ["Pressure sensor", "Luftdrucksensor"], weather: extended ? ["Weather entity (without a pressure sensor, and for clouds at night)", "Wetter-Entität (ohne Luftdrucksensor, und für die Wolken bei Nacht)"] : ["Weather entity (only without a pressure sensor)", "Wetter-Entität (nur ohne Luftdrucksensor)"],
+    raining: ["Rain sensor (on while it rains)", "Regensensor (an, solange es regnet)"] };
+  return {
+    schema: [
+      { name: "entities", type: "expandable", expanded: true, title: l ? "Luftdruck" : "Air pressure", icon: "mdi:gauge", schema: [named("pressure"), { name: "weather", selector: { entity: { filter: [{ domain: "weather" }] } } }] },
+      { name: "", type: "grid", schema: [
+        { name: "design", selector: { select: { mode: "dropdown", options: [{ value: "barometer", label: l ? "Rundes Barometer" : "Round barometer" }, { value: "forecast", label: l ? "Große Vorhersage mit Verlauf" : "Large forecast with curve" }] } } },
+        named("theme")] },
+      named("forecast_method"),
+      ...(extended ? [{ name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren für „Erweitert“ (alle optional)" : "Sensors for \"Extended\" (all optional)", icon: "mdi:weather-windy",
+        schema: ["wind", "wind_direction", "solar_radiation", "illuminance", "raining", "rain_total"].map(named) }] : []),
+      named("altitude"), named("weather_icons"),
+      all.schema[all.schema.length - 1], // version
+    ],
+    computeLabel: (s) => (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),
+  };
+}
+
+class FireHd8PressureCardEditor extends FireHd8SmallCardEditor {
+  get _extended() { return this._config.forecast_method === "extended"; }
+  _makeForm() { this._shown = this._extended; return buildPressureForm(this._extended); }
+  _setData(config) { this._config = config; this._data = { ...DEFAULT_OPTIONS, ...PRESSURE_OPTIONS, ...config }; }
+
+  /** The sensors for "extended" only appear with this method. */
+  _update() {
+    if (this._shown !== this._extended) {
+      const { schema, computeLabel } = this._makeForm();
+      this._panels[0].computeLabel = computeLabel;
+      this._panels[0].schema = schema.slice(0, -1); // without the version
+    }
+    super._update();
   }
 }
 
@@ -5349,6 +5573,8 @@ customElements.define("firehd8-room-card-editor", FireHd8RoomCardEditor);
 customElements.define("firehd8-room-card", FireHd8RoomCard);
 customElements.define("firehd8-rooms-card-editor", FireHd8RoomsCardEditor);
 customElements.define("firehd8-rooms-card", FireHd8RoomsCard);
+customElements.define("firehd8-pressure-card-editor", FireHd8PressureCardEditor);
+customElements.define("firehd8-pressure-card", FireHd8PressureCard);
 customElements.define("firehd8-air-card-editor", FireHd8AirCardEditor);
 customElements.define("firehd8-air-card", FireHd8AirCard);
 
@@ -5377,6 +5603,11 @@ window.customCards.push({
   type: "firehd8-air-card",
   name: "Fire HD 8 Air Card",
   description: "Indoor air quality, CO₂, VOC and whether airing makes the air drier",
+  preview: false,
+}, {
+  type: "firehd8-pressure-card",
+  name: "Fire HD 8 Pressure Card",
+  description: "Forecast from the air pressure, as a round barometer or large with the curve of the last 24 hours",
   preview: false,
 });
 

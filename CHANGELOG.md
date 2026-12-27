@@ -5,6 +5,17 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.48.0 (2026-12-27)
+
+### Added
+- Rooms page and card for all rooms: symbols from the Home Assistant area of a room. Select an `area` for the room, and the card shows lights that are on, open windows and doors, presence, TV and music, and alarms for water, smoke and gas. New devices of the area appear by themselves.
+- One room large: what is on or open is listed by name. Tap a name to open it.
+- New card **Fire HD 8 Pressure Card**: the forecast from the air pressure on its own, as a round barometer (`design: barometer`) or as a large forecast in front of the pressure curve (`design: forecast`). It has a short editor.
+- `hide` leaves out devices of a room, and `area_lights`, `area_openings`, `area_presence`, `area_media` and `area_alarms` switch off a kind of symbol. Rooms without an `area` look as before.
+
+### Changed
+- History page: the pressure below the forecast is now a chart like the others, in blue, with a scale and hours, and you can read its values by touch. The colour that changed with the forecast and the shaded last 3 hours are gone.
+
 ## 1.47.0 (2026-12-27)
 
 ### Added

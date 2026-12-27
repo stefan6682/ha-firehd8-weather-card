@@ -330,10 +330,20 @@
     add("temperature", room.temperature, t, "°C");
     if (h != null) { add("humidity", `${id}_humidity`, h, "%"); add("battery", `${id}_battery`, battery, "%"); add("window", `binary_sensor.raum_${i}_window`, open); }
     if (q.has("presence")) { put(`binary_sensor.raum_${i}_presence`, q.get("presence") || (i % 2 ? "off" : "on")); room.presence = `binary_sensor.raum_${i}_presence`; } if (heated && heat !== "none") addHeat(id, i, t, room); // ?card=rooms&presence : in every second room ; =on|off : all
+    if (q.has("area")) { // &area : symbols from the area ; &area=many : everything at once ; &area=quiet : nothing is on
+      const many = q.get("area") === "many", quiet = q.get("area") === "quiet", en2 = q.get("lang") === "en";
+      const dev = (entity, name, on, kind) => { put(entity, quiet ? "off" : on); Object.assign(states[entity], { last_changed: new Date(now - 25 * 60000).toISOString() }); states[entity].attributes = { friendly_name: `${en2 ? en : de} ${name}`, ...(kind ? { device_class: kind } : {}) }; registry[entity] = { area_id: id }; };
+      room.area = id;
+      dev(`light.raum_${i}_a`, en2 ? "Ceiling light" : "Deckenlampe", many || i < 2 || i === 3 ? "on" : "off"); dev(`light.raum_${i}_b`, en2 ? "Floor lamp" : "Stehlampe", many || !i ? "on" : "off");
+      dev(`media_player.raum_${i}_tv`, en2 ? "TV" : "Fernseher", many || !i ? "on" : "off", "tv"); dev(`binary_sensor.raum_${i}_motion`, en2 ? "Motion" : "Bewegung", many || !i ? "on" : "off", "motion");
+      if (many) { dev(`media_player.raum_${i}`, "Radio", "playing"); dev(`binary_sensor.raum_${i}_leak`, en2 ? "Leak" : "Wassermelder", "on", "moisture"); dev(`binary_sensor.raum_${i}_smoke`, en2 ? "Smoke" : "Rauchmelder", "on", "smoke"); dev(`binary_sensor.raum_${i}_door`, en2 ? "Door" : "Tür", "on", "door"); }
+    }
     return room;
   });
   // ?card=room, ?card=air : the indoor cards; &window=on|off ; &nochart ; &only=iaq,co2 : only these sensors ; &title=... ; &set={"iaq":130} : other values
   if (q.get("card") === "rooms") card.setConfig({ rooms, ...(q.has("open") ? { room_chart: true } : {}), ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
+  // ?card=pressure : barometer ; &design=forecast : large forecast ; &only=weather : without a sensor ; &method=extended|trend
+  else if (q.get("card") === "pressure") card.setConfig({ entities: Object.fromEntries((q.get("only") || "pressure,temperature,humidity,wind,wind_direction,solar_radiation,illuminance").split(",").filter((key) => e[key]).map((key) => [key, e[key]])), ...(q.has("design") ? { design: q.get("design") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/" });
   else if (q.has("card")) {
     const pick = (keys) => Object.fromEntries((q.has("only") ? q.get("only").split(",").filter(Boolean) : keys).map((key) => [key, e[key]]));
     const room = q.get("card") === "room", chosen = pick(room ? ["temperature", "humidity"] : ["iaq", "air_quality", "co2", "voc", "indoor_humidity", "indoor_absolute_humidity", "absolute_humidity"]);
