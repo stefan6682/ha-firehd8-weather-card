@@ -192,6 +192,7 @@
     return [id, rows.filter((r) => r.lu * 1000 >= Date.parse(start_time))];
   }));
   // ?small : the small card, with the sensors of the weather entity; ?small=own : with sensors for temperature and humidity; ?small=none : new card
+  // ?small&pressure : with a pressure sensor for the forecast, also with &method, &source and &baro
   const small = q.get("small"), card = document.createElement(q.has("card") ? `firehd8-${q.get("card")}-card` : `firehd8-weather-card${q.has("small") ? "-small" : ""}`);
   // Normal case has no min/max helpers (calculated); extreme has them
   // Demo card for the extra page; its content is larger than the page on purpose
@@ -355,7 +356,8 @@
     if (q.has("window")) { put("binary_sensor.fenster", q.get("window")); states["binary_sensor.fenster"].last_changed = new Date(now - 25 * 60000).toISOString(); chosen.window = "binary_sensor.fenster"; }
     for (const [key, v] of Object.entries(JSON.parse(q.get("set") || "{}"))) states[chosen[key]].state = String(v);
     card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
-  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
+  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}),
+      ...(q.has("pressure") ? { pressure: entities.pressure, wind: e.wind, wind_direction: e.wind_direction, solar_radiation: e.solar_radiation } : {}) } }), ...(q.has("source") ? { image_source: q.get("source") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
   else card.setConfig({ ...own, ...(q.has("picture") ? { station_image: q.get("picture") } : {}), ...(heated ? { rooms } : {}), ...(q.has("source") ? { image_source: q.get("source") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme

@@ -201,7 +201,7 @@
     for (const width of [490, 240]) view(`small&grid&w=${width}&${warn}`, ROW, (card) => check(!card.shadowRoot.querySelector(".alert").hidden, "the warning is missing"));
   }
   for (const width of [490, 350, 240]) {
-    for (const more of ["", "&view=hours", "&days=0", "&soon&h48&values=wind,pressure", "&small=own&fx=rain&lang=en&hatheme=light"]) view(`small&grid&w=${width}${more}`, ROW);
+    for (const more of ["", "&view=hours", "&days=0", "&soon&h48&values=wind,pressure", "&small=own&fx=rain&lang=en&hatheme=light", "&pressure", "&pressure&method=extended&days=0", "&pressure&method=trend&lang=en", "&pressure&source=weather", "&pressure&baro=off", "&pressure&baro=new"]) view(`small&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&nochart", "&battery=87&window=on&chart=values,comfort,humidity", "&battery=12&window=off&title=Office&lang=en"]) view(`card=room&grid&w=${width}${more}`, HALF[0] > width ? HALF : ROW);
     for (const more of ["", "&rooms=2&title=Haus", "&lang=en&hatheme=light", "&rooms=4&open=temperature:1", "&rooms=3&open=humidity:2&lang=en", "&open=temperature:5", "&presence=on"]) view(`card=rooms&grid&w=${width}${more}`, ROW);
     for (const more of ["", "&design=forecast", "&method=extended&lang=en&hatheme=light", "&design=forecast&method=extended&case=extreme", "&only=weather&forecast", "&design=forecast&method=trend&lang=en"]) view(`card=pressure&grid&w=${width}${more}`, ROW);
@@ -629,6 +629,43 @@
       change({ forecast_method: "trend" }); check(!NAMES(form.schema).includes("wind"), "the sensors stay"); equal(saved.entities.wind, "sensor.w", "the selected sensor is kept");
       editor.setConfig(start);
       form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, design: "forecast" } } })); equal(saved, { ...start, design: "forecast" });
+    } finally { editor.remove(); }
+  });
+
+  /* the forecast from the pressure in the small card */
+  const SKY = (state = "cloudy", more = {}) => ({ "weather.home": [state, { temperature: 12, temperature_unit: "°C", humidity: 60, friendly_name: "Zuhause", ...more }] });
+  const smallCard = (name, config, states, run, more = {}) => test(`small card, forecast: ${name}`, () => withCard("firehd8-weather-card-small", { ...config, entities: { weather: "weather.home", ...config.entities } }, makeHass(states, { callWS: falling(), ...more }), async (card) => {
+    await wait(60); const $ = (sel) => card.shadowRoot.querySelector(sel);
+    let opened = ""; card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; });
+    await run({ card, text: () => $("#condition").textContent, title: () => $("#condition").title, picture: () => card._icon.picture, tap: (sel) => { $(sel).click(); return opened; } });
+  }));
+  const BARO = { entities: { pressure: "sensor.p" } };
+  smallCard("without a pressure sensor as before", {}, SKY("rainy", { pressure: 1009, pressure_unit: "hPa" }), ({ text, title, picture, tap }) => equal([text(), title(), picture(), tap("#condition"), tap("#weather")], ["Regnerisch", "", "rain", "weather.home", "weather.home"]));
+  smallCard("image and text from the barometer", BARO, { ...P(), ...SKY("rainy") }, ({ card, text, title, tap }) => {
+    check(text() && text() !== "Regen", text()); equal([text(), card._icon.outlook.text], [card._icon.outlook.text, text()]); check(title().startsWith("nächste ~12 h · Zambretti"), title()); equal([tap("#condition"), tap("#weather")], ["sensor.p", "sensor.p"]);
+  });
+  smallCard("weather entity chosen", { ...BARO, image_source: "weather" }, { ...P(), ...SKY("rainy") }, ({ text, tap }) => equal([text(), tap("#weather")], ["Regnerisch", "weather.home"]));
+  smallCard("trend only", { ...BARO, forecast_method: "trend" }, { ...P(), ...SKY() }, ({ text }) => equal(text(), "Wenig Änderung"));
+  smallCard("extended", { ...BARO, forecast_method: "extended", entities: { pressure: "sensor.p", wind: "sensor.w", wind_direction: "sensor.d" } }, { ...P(), ...SKY(), "sensor.w": [10, { unit_of_measurement: "km/h" }], "sensor.d": "200" }, ({ title }) => check(/Erweitert [A-Z] · Wind −8/.test(title()), title()));
+  smallCard("sensor without a value", BARO, { "sensor.p": "unavailable", ...SKY("rainy") }, ({ text, tap }) => equal([text(), tap("#weather")], ["Regnerisch", "weather.home"]));
+  smallCard("no history yet", BARO, { ...P(), ...SKY("rainy") }, ({ text }) => equal(text(), "Regnerisch"), { callWS: () => new Promise(() => {}) });
+  smallCard("cold: snow in place of rain", BARO, { ...P(985), ...SKY("cloudy", { temperature: -5 }) }, ({ picture }) => check(/snow/.test(picture()), picture()), { callWS: falling(-8, 985) });
+  test("small card: editor with tabs", async () => {
+    const editor = await customElements.get("firehd8-weather-card-small").getConfigElement(), start = { type: "custom:firehd8-weather-card-small", entities: { weather: "weather.home" } };
+    editor.hass = makeHass({ ...P(), ...SKY() }); editor.setConfig(start); document.querySelector("#stage").append(editor);
+    try {
+      let saved = null; editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+      const tabs = [...editor.shadowRoot.querySelectorAll(`[role="tab"]`)]; equal(tabs.length, 2); equal(editor._panels.length, 1);
+      check(["weather", "days", "weather_icons", "animated_background"].every((name) => NAMES(editor._panels[0].schema).includes(name)), "a field of the first tab is missing");
+      tabs[1].click(); const form = editor._panels[1], names = () => NAMES(form.schema).filter((n) => n && n !== "entities");
+      equal([editor._panels[0].hidden, form.hidden, names()], [true, false, ["pressure", "forecast_method", "image_source", "altitude"]]);
+      const change = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, ...value } } }));
+      change({ entities: { ...start.entities, pressure: "sensor.p" } }); equal(saved, { ...start, entities: { weather: "weather.home", pressure: "sensor.p" } });
+      change({ forecast_method: "extended" }); equal(saved.forecast_method, "extended"); check(names().includes("wind_direction") && !form.hidden, "the sensors are missing");
+      for (const name of names()) check((form.computeLabel({ name }) || name) !== name, `the field "${name}" has no text`);
+      change({ forecast_method: "trend" }); check(!names().includes("wind_direction"), "the sensors stay");
+      tabs[0].click(); equal([editor._panels[0].hidden, form.hidden], [false, true]);
+      const all = NAMES(customElements.get("firehd8-weather-card-small").getConfigForm().schema); check(["weather", "pressure", "forecast_method", "wind_direction"].every((name) => all.includes(name)), "the form without tabs is not complete");
     } finally { editor.remove(); }
   });
 

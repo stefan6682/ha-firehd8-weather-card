@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.48.0";
+const FHD8_VERSION = "1.49.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1170,8 +1170,9 @@ class FireHd8PressureForecast extends HTMLElement {
     return sun ? sun.state === "below_horizon" : h < 6 || h >= 20;
   }
 
+  /** The chosen sensor; the small card also has the value of the weather entity. */
   _value(key) {
-    const s = this._hass.states[this._config[key]], v = s ? parseFloat(s.state) : NaN;
+    const s = this._hass.states[this._config[key]] || this._card._state({ temperature_entity: "temperature", humidity_entity: "humidity" }[key]), v = s ? parseFloat(s.state) : NaN;
     if (!isFinite(v)) return null;
     return key === "temperature_entity" && (s.attributes.unit_of_measurement || "").includes("F") ? (v - 32) * 5 / 9 : v;
   }
@@ -1237,6 +1238,7 @@ class FireHd8PressureForecast extends HTMLElement {
     if (current == null && !condition) {
       const id = c.entity || c.weather;
       this.title = "";
+      this.outlook = null;
       this.shadowRoot.innerHTML = `${style}<div class="warn">${!this._hass.states[id] ? `${t.unknown} ${esc(id)}` : c.entity ? t.unavailable : t.noweather}</div>`;
       return;
     }
@@ -1252,9 +1254,11 @@ class FireHd8PressureForecast extends HTMLElement {
       // Browsers keep files from /local/ for weeks: with another version they load replaced images
       return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${drawPicture(name, cls)}`;
     };
+    this.outlook = !reported && outlook ? { text, title: `${outlook.source}${outlook.why ? ` · ${outlook.why}` : ""}${fog}` } : null; // the forecast in use
     if (icon) {
       this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
       this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${outlook.why ? ` · ${outlook.why}` : ""}${fog}` : text;
+      this._card._iconShown();
       return;
     }
     const from = current != null && !barometer ? ` · ${esc(this._hass.states[c.weather].attributes.friendly_name || c.weather)}` : ""; // not measured here
@@ -2724,6 +2728,9 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   /** The weather image or the forecast from the air pressure in one of its views. */
+  /** The weather image was drawn anew. */
+  _iconShown() {}
+
   _addForecast(box, view) {
     const c = this._config, e = c.entities, el = document.createElement("firehd8-pressure-forecast");
     el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: c.forecast_method, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
@@ -4125,8 +4132,11 @@ class FireHd8WeatherCardEditor extends HTMLElement {
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 
+  _makeForm() { return buildConfigForm(); }
+  get _titles() { return [...this._form.tabs.map((tab) => tab.title), this._form.text.rooms, this._form.text.pages]; }
+
   _build() {
-    this._form = buildConfigForm();
+    this._form = this._makeForm();
     this._panels = []; // made when a tab is opened, and kept with the sections opened in it
     const version = this._form.schema.find((s) => s.name === "version");
     this.attachShadow({ mode: "open" }).innerHTML = `<style>
@@ -4148,7 +4158,7 @@ class FireHd8WeatherCardEditor extends HTMLElement {
     </style><div class="tabs" role="tablist"></div><div class="panels"></div>
     <div class="version">${this._form.computeLabel(version)}: ${version.value}</div>`;
     const bar = this.shadowRoot.querySelector(".tabs");
-    this._buttons = [...this._form.tabs.map((tab) => tab.title), this._form.text.rooms, this._form.text.pages].map((title, i) => {
+    this._buttons = this._titles.map((title, i) => {
       const button = this._button(title, () => this._open(i));
       button.setAttribute("role", "tab");
       bar.append(button);
@@ -4399,7 +4409,8 @@ ${BACKGROUND}
 </div>`;
 const KMH = { "km/h": 1, "m/s": 3.6, mph: 1.609, kn: 1.852, "ft/s": 1.097 };
 
-function buildSmallForm() {
+/** extended: with the sensors for that forecast method. */
+function buildSmallForm(extended) {
   const all = buildConfigForm(), l = all.german ? 1 : 0;
   const find = (list, ok) => list.reduce((found, s) => found || (ok(s) ? s : s.schema && find(s.schema, ok)), undefined);
   const entity = (name, domain) => ({ name, selector: { entity: { filter: [{ domain }] } } });
@@ -4413,15 +4424,17 @@ function buildSmallForm() {
     rain_total: ["Rain counter, total rain (tells raindrops, rain and heavy rain apart)", "Regenzähler, Regen gesamt (unterscheidet Tropfen, Regen und Starkregen)"],
     days: ["Days in the forecast (0 = no forecast, one row only)", "Tage in der Vorhersage (0 = ohne Vorhersage, nur eine Zeile)"],
     forecast_view: ["Forecast shows first (tap to switch)", "Vorhersage zeigt zuerst (Antippen wechselt)"],
+    pressure: ["Pressure sensor (empty = image and text from the weather entity)", "Luftdrucksensor (leer = Bild und Text aus der Wetter-Entität)"],
+    image_source: ["Image and text from", "Bild und Text aus"],
     fields: [`Extra values, at most ${MAX_SMALL_FIELDS}`, `Weitere Werte, höchstens ${MAX_SMALL_FIELDS}`],
   };
   // Values of the weather entity, then all sensors of Home Assistant
   const ha = document.querySelector("home-assistant"), states = (ha && ha.hass && ha.hass.states) || {}, text = TEXT[l ? "de" : "en"];
   const values = [...SMALL_FIELDS.map((value) => ({ value, label: text[FIELDS[value][0]] })),
     ...Object.keys(states).filter((id) => /^(binary_)?sensor\./.test(id)).sort().map((value) => ({ value, label: `${states[value].attributes.friendly_name || value} (${value})` }))];
-  const background = find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "animated_background"));
-  return {
-    schema: [
+  const background = find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "animated_background")), named = (name) => find(all.schema, (s) => s.name === name);
+  const tabs = [
+    { title: l ? "Anzeige" : "Display", schema: [
       { name: "entities", type: "expandable", expanded: true, title: l ? "Wetter und Sensoren" : "Weather and sensors", icon: "mdi:weather-partly-cloudy",
         schema: [entity("weather", "weather"), entity("temperature", "sensor"), entity("humidity", "sensor"), entity("temperature_max", "sensor"), entity("temperature_min", "sensor")] },
       { name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown", options: values } } },
@@ -4434,16 +4447,29 @@ function buildSmallForm() {
       { name: "entities", type: "expandable", title: l ? "Regensensoren für den Hintergrund" : "Rain sensors for the background", icon: "mdi:weather-rainy",
         schema: [entity("raining", "binary_sensor"), entity("rain_total", "sensor")] },
       background,
-      all.schema[all.schema.length - 1], // version
-    ],
+    ] },
+    { title: l ? "Vorhersage aus dem Luftdruck" : "Forecast from the pressure", schema: [
+      { name: "entities", type: "expandable", expanded: true, title: l ? "Luftdruck" : "Air pressure", icon: "mdi:gauge", schema: [named("pressure")] },
+      named("forecast_method"),
+      ...(extended ? [extendedSensors(named, l)] : []),
+      named("image_source"), named("altitude"),
+    ] },
+  ];
+  return {
+    tabs,
+    schema: [...tabs.flatMap((tab) => tab.schema), all.schema[all.schema.length - 1]], // the last one is the version
     computeLabel: (s) => (labels[s.name] ? labels[s.name][l] : all.computeLabel(s)),
   };
 }
 
+/** Section with the sensors that only the method "extended" needs. */
+const extendedSensors = (named, l) => ({ name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren für „Erweitert“ (alle optional)" : "Sensors for \"Extended\" (all optional)", icon: "mdi:weather-windy",
+  schema: ["wind", "wind_direction", "solar_radiation", "illuminance", "raining", "rain_total"].map(named) });
+
 /** Weather, temperature, humidity and the next days. Values without a sensor of their own come from the weather entity. */
 class FireHd8SmallCard extends FireHd8WeatherCard {
   static getConfigElement() { return newEditor("firehd8-weather-card-small-editor"); }
-  static getConfigForm() { return buildSmallForm(); }
+  static getConfigForm() { return buildSmallForm(true); }
   static getStubConfig() { return { entities: {}, ...SMALL_OPTIONS }; }
 
   setConfig(config) {
@@ -4620,8 +4646,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
       el.classList.toggle("na", v == null);
     });
     this._$("[data-u]").textContent = this._num("temperature") == null ? "" : ` ${this._unit("temperature")}`;
-    const condition = this._icon._condition();
-    this._$("#condition").textContent = condition ? condition.text : "";
+    this._iconShown();
     this._updateAlert();
     this._$$("[data-extra]").forEach((el) => this._updateExtra(el));
     if (this._extra.some((key) => RAIN_SUMS.includes(key))) this._fetchRainSums();
@@ -4629,6 +4654,16 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     this._updateHighLow();
     this._updateBackground();
     this._updateSun();
+  }
+
+  /** The text belongs to the image: the forecast from the barometer, or the weather entity. */
+  _iconShown() {
+    const el = this._$("#condition"), icon = this._icon;
+    if (!el || !icon) return;
+    const outlook = icon.outlook, condition = outlook ? null : icon._condition();
+    el.textContent = outlook ? outlook.text : condition ? condition.text : "";
+    el.title = outlook ? outlook.title : "";
+    el.dataset.more = this._$("#weather").dataset.more = outlook ? "pressure" : "weather"; // opened by a tap
   }
 
   /** One column for each hour. */
@@ -4689,12 +4724,27 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
 }
 
 class FireHd8SmallCardEditor extends FireHd8WeatherCardEditor {
-  _makeForm() { return buildSmallForm(); }
+  get _extended() { return this._config.forecast_method === "extended"; }
+  get _titles() { return this._form.tabs.map((tab) => tab.title); }
+  _makeForm() { this._shown = this._extended; return buildSmallForm(this._extended); }
 
   _setData(config) {
     this._config = config;
     this._data = { ...DEFAULT_OPTIONS, ...SMALL_OPTIONS, ...config };
   }
+
+  /** The sensors for "extended" only appear with this method. */
+  _update() {
+    if (this._shown !== this._extended) {
+      this._form = this._makeForm();
+      if (this._panels[1]) this._panels[1].schema = this._form.tabs[1].schema;
+    }
+    super._update();
+  }
+}
+
+/** Editor of one form without tabs. */
+class FireHd8FormEditor extends FireHd8WeatherCardEditor {
 
   _build() {
     this._form = this._makeForm();
@@ -5441,12 +5491,12 @@ class FireHd8AirCard extends FireHd8IndoorCard {
   }
 }
 
-class FireHd8RoomCardEditor extends FireHd8SmallCardEditor {
+class FireHd8RoomCardEditor extends FireHd8FormEditor {
   _makeForm() { return buildIndoorForm(false); }
   _setData(config) { this._config = config; this._data = { ...ROOM_OPTIONS, ...config }; }
 }
 
-class FireHd8RoomsCardEditor extends FireHd8SmallCardEditor {
+class FireHd8RoomsCardEditor extends FireHd8FormEditor {
   _makeForm() { return buildIndoorForm(false, this._names()); }
   _names() { return formRooms(this._hass, roomList(this._config)); }
 
@@ -5517,8 +5567,7 @@ function buildPressureForm(extended) {
         { name: "design", selector: { select: { mode: "dropdown", options: [{ value: "barometer", label: l ? "Rundes Barometer" : "Round barometer" }, { value: "forecast", label: l ? "Große Vorhersage mit Verlauf" : "Large forecast with curve" }] } } },
         named("theme")] },
       named("forecast_method"),
-      ...(extended ? [{ name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren für „Erweitert“ (alle optional)" : "Sensors for \"Extended\" (all optional)", icon: "mdi:weather-windy",
-        schema: ["wind", "wind_direction", "solar_radiation", "illuminance", "raining", "rain_total"].map(named) }] : []),
+      ...(extended ? [extendedSensors(named, l)] : []),
       named("altitude"), named("weather_icons"),
       all.schema[all.schema.length - 1], // version
     ],
@@ -5526,7 +5575,7 @@ function buildPressureForm(extended) {
   };
 }
 
-class FireHd8PressureCardEditor extends FireHd8SmallCardEditor {
+class FireHd8PressureCardEditor extends FireHd8FormEditor {
   get _extended() { return this._config.forecast_method === "extended"; }
   _makeForm() { this._shown = this._extended; return buildPressureForm(this._extended); }
   _setData(config) { this._config = config; this._data = { ...DEFAULT_OPTIONS, ...PRESSURE_OPTIONS, ...config }; }
@@ -5542,7 +5591,7 @@ class FireHd8PressureCardEditor extends FireHd8SmallCardEditor {
   }
 }
 
-class FireHd8AirCardEditor extends FireHd8SmallCardEditor {
+class FireHd8AirCardEditor extends FireHd8FormEditor {
   _makeForm() { return buildIndoorForm(true); }
   _setData(config) { this._config = config; this._data = { ...AIR_OPTIONS, ...config }; }
 }

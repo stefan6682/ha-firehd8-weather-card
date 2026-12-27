@@ -5,6 +5,18 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.49.0 (2026-12-27)
+
+### Added
+- Small card: image and text can show the forecast from the air pressure, with the same settings as the large card: `pressure`, `forecast_method`, `image_source` and `altitude`. Without a pressure sensor it stays as it was.
+- Small card: the editor has two tabs, **Display** and **Forecast from the pressure**.
+
+### Changed
+- Small card with `pressure` in YAML: the text now matches the image, which already came from the barometer. `image_source: weather` shows the present weather for both.
+
+### Fixed
+- Small card: in the cold, the image of the pressure forecast shows snow, also without a temperature sensor of its own.
+
 ## 1.48.0 (2026-12-27)
 
 ### Added
