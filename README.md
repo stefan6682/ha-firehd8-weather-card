@@ -209,7 +209,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
 | `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
-| `forecast_method` | `zambretti` | Forecast from the air pressure: `zambretti`, `extended` or `trend`, see [Forecast methods](#forecast-methods) |
+| `forecast_method` | `trend` | Forecast from the air pressure: `trend`, `zambretti` or `extended`, see [Forecast methods](#forecast-methods) |
 | `image_source` | `pressure` | Image on the Weather page: `pressure` (forecast from the barometer) or `weather` (present weather of the weather entity), see [below](#weather-entity-in-place-of-the-barometer) |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
@@ -233,8 +233,8 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 ### Forecast from the air pressure
 
 The weather image on the Weather page and the forecast text on the History page come from your own pressure sensor
-(`pressure`), without any online service. A [weather entity](#weather-entity-in-place-of-the-barometer) can take its place. The card uses the Zambretti forecaster of 1915: air pressure at sea level, its trend over
-3 hours and the season give one of 26 forecasts for about the next 12 hours. After the first start it needs at least
+(`pressure`), without any online service. A [weather entity](#weather-entity-in-place-of-the-barometer) can take its place. By default the card only looks at how
+the pressure changed in the last 3 hours; [two other methods](#forecast-methods) also use the pressure itself, the season and more sensors. After the first start it needs at least
 one hour of pressure history in Home Assistant.
 
 - Set `altitude` if your sensor reports the pressure at your location and not at sea level.
@@ -247,7 +247,7 @@ These settings go under `forecast`. The visual editor only offers `fog_humidity`
 |---|---|---|
 | `fog_humidity` | `95` | Humidity in % from which fog is shown |
 | `trend_hours` | `3` | Period for the trend |
-| `trend_threshold` | `1.6` | Change in hPa over this period from which the pressure counts as rising or falling |
+| `trend_threshold` | `0.8`, with `zambretti` and `extended` `1.6` | Change in hPa over this period from which the pressure counts as rising or falling. With `trend`, rain starts at 1.5 times and sun or storm at 3.75 times this value |
 | `history_hours` | `24` | Period of the pressure curve |
 | `show_graph` | `true` | Show the pressure curve on the History page |
 | `season_adjust` | `true` | Take summer and winter into account |
@@ -266,9 +266,24 @@ Choose the method with `forecast_method`, or in the visual editor under **Foreca
 
 | Method | Uses | Result |
 |---|---|---|
-| `zambretti` (default) | Pressure, trend, season | One of 26 forecasts |
+| `trend` (default) | Only the change of the pressure | Sun, sun and clouds, clouds, rain or storm. Works even if `altitude` is wrong |
+| `zambretti` | Pressure at sea level, trend, season | One of 26 forecasts for about the next 12 hours, by the Zambretti forecaster of 1915 |
 | `extended` | Also wind direction, wind change, clouds and rain | The same 26 forecasts, with corrections |
-| `trend` | Only the change of the pressure | Better, little change or worse. Works even if `altitude` is wrong |
+
+`trend` works like many simple weather stations:
+
+| Change in 3 hours | Forecast |
+|---|---|
+| +3 hPa or more | Sun |
+| +0.8 to +3 hPa | Sun and clouds. After sun: still sun |
+| Less than 0.8 hPa | The forecast stays as it was |
+| −0.8 to −1.2 hPa | Clouds. After a storm: still storm |
+| −1.2 to −3 hPa | Rain. After a storm: still storm |
+| −3 hPa or less | Storm |
+
+The card finds the forecast before from the pressure of the last 24 hours, so every device shows the same. When a fall slows down, rain turns
+into clouds first. If the pressure was steady all the time, the text is "Little change" and the
+image shows the present weather.
 
 `extended` corrects the pressure before it looks up the forecast, by 12 hPa at most. Below the forecast text you see by how much. These rules are my own estimates and not an established method:
 
@@ -282,7 +297,6 @@ Choose the method with `forecast_method`, or in the visual editor under **Foreca
 - A sensor that is missing is left out. South of the equator the wind counts the other way round, with `hemisphere: south`.
 - For the clouds, the card compares the mean brightness of the last hour with a clear sky at the height of the sun, from 10° on. When the sun is lower, it uses the
   [weather entity](#weather-entity-in-place-of-the-barometer), or without one the last hour with enough light. Shade on the sensor looks like clouds.
-- With `trend` and little change, the image shows the present weather.
 
 ### Weather entity in place of the barometer
 
@@ -478,7 +492,7 @@ entities:
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
 | `rain_soon` | `false` | One line that says when the next rain comes and how much, as on the [Forecast page](#forecast-page) |
 | `forecast_48h` | `false` | 48 hours instead of 24, if the weather entity has them |
-| `forecast_method` | `zambretti` | With a sensor for `pressure` under `entities`, image and text show the forecast for the next 12 hours: `zambretti`, `extended` or `trend`, see [Forecast methods](#forecast-methods) |
+| `forecast_method` | `zambretti` | With a sensor for `pressure` under `entities`, image and text show the forecast for the next 12 hours: `trend`, `zambretti` or `extended`, see [Forecast methods](#forecast-methods) |
 | `image_source` | `pressure` | Image and text from the pressure sensor (`pressure`), or the present weather from the weather entity (`weather`). Without a pressure sensor it is always the weather entity |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `theme` | `ha` | `ha` (colours of the Home Assistant theme), `dark`, `light` or `auto` (light while the sun is up) |
@@ -515,7 +529,7 @@ design: barometer                           # or forecast
 |---|---|---|
 | `entities` | – | `pressure`, or without a sensor `weather`: a weather entity that reports the air pressure |
 | `design` | `barometer` | `barometer`: round scale from 950 to 1050 hPa, the blue part is the range of the last 24 hours. `forecast`: large forecast in front of the pressure curve |
-| `forecast_method` | `zambretti` | `zambretti`, `extended` or `trend`, see [Forecast methods](#forecast-methods). With `extended` the editor also offers the sensors for it |
+| `forecast_method` | `trend` | `trend`, `zambretti` or `extended`, see [Forecast methods](#forecast-methods). With `extended` the editor also offers the sensors for it |
 | `altitude` | `0` | Altitude of the sensor in m; `0` if it already reports sea-level pressure |
 | `weather_icons` | `/local/weather_icons/` | Folder of the [weather images](#weather-images). Images that are missing are drawn |
 | `theme` | `ha` | `ha`, `dark`, `light` or `auto` |

@@ -5,15 +5,15 @@
  * and optional extra pages with any other Home Assistant card.
  * Designed on a 960 x 600 grid (Fire HD 8 landscape) and scaled to fit any screen.
  * A second, small card shows weather, temperature, humidity and the next days (firehd8-weather-card-small).
- * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
+ * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.50.1";
+const FHD8_VERSION = "1.50.2";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
   image_source: "pressure", // image on the Weather page: forecast from the barometer, or "weather": present condition of the weather entity
-  forecast_method: "zambretti", // or "extended": with wind, clouds and rain, or "trend": only the change of the pressure
+  forecast_method: "trend", // only the change of the pressure, or "zambretti": also the pressure and the season, or "extended": also wind, clouds and rain
   battery_low: 2.4, // V; the WS90 runs on two AA cells
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   navigation: "text", // or "icons_text", "icons"
@@ -955,7 +955,7 @@ const ZAMBRETTI_TEXT = {
     X: "Rain, very unsettled", Y: "Stormy, may improve", Z: "Stormy, much rain",
     rising_fast: "Rising rapidly", rising: "Rising", steady: "Steady", falling: "Falling", falling_fast: "Falling rapidly",
     collecting: "Collecting pressure history…", noweather: "Weather entity unavailable", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
-    better_fast: "Quick improvement, often not for long", better: "Weather is improving", same: "Little change", worse: "Weather is getting worse", worse_fast: "Quickly getting worse, windy",
+    same: "Little change", trend_sun: "Sunny", trend_fair: "Sun and clouds", trend_clouds: "Cloudy", trend_rain: "Rain", trend_storm: "Stormy",
     extended: "Extended", trend: "pressure trend over", wind: "wind", clouds: "clouds", rain_now: "rain now",
     next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now", last: "Last",
   },
@@ -974,7 +974,7 @@ const ZAMBRETTI_TEXT = {
     X: "Regen, sehr unbeständig", Y: "Stürmisch, evtl. Besserung", Z: "Stürmisch, viel Regen",
     rising_fast: "Stark steigend", rising: "Steigend", steady: "Gleichbleibend", falling: "Fallend", falling_fast: "Stark fallend",
     collecting: "Sammle Luftdruckverlauf…", noweather: "Wetter-Entität nicht verfügbar", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
-    better_fast: "Rasche Besserung, oft nicht von Dauer", better: "Wetter wird besser", same: "Wenig Änderung", worse: "Wetter wird schlechter", worse_fast: "Rasche Verschlechterung, windig",
+    same: "Wenig Änderung", trend_sun: "Sonnig", trend_fair: "Sonne und Wolken", trend_clouds: "Bewölkt", trend_rain: "Regen", trend_storm: "Stürmisch",
     extended: "Erweitert", trend: "Tendenz der letzten", wind: "Wind", clouds: "Wolken", rain_now: "Regen",
     next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt", last: "Letzte",
   },
@@ -1010,10 +1010,16 @@ function extended(p, trend, month, south, seasonAdjust, { angle, turn, clouds, w
   const least = { rising: "I", steady: "P", falling: "U" }[trend]; // while it rains, the forecast has to know about it
   return { letter: wet && letter < least ? least : letter, wind, sky };
 }
-// Forecast method "trend": text and image. No image: the present weather
-const TREND_FORECASTS = {
-  rising_fast: ["better_fast", "partly-cloudy"], rising: ["better", "fair"], steady: ["same", null], falling: ["worse", "rain"], falling_fast: ["worse_fast", "windy"],
-};
+// Forecast method "trend": the images
+const TREND_IMAGES = { sun: "sunny", fair: "partly-cloudy", clouds: "cloudy", rain: "rain", storm: "windy" };
+/** Forecast from the change of the pressure (delta) and the forecast before (last). Sun stays until the pressure falls, storm until it rises, and any other until the next change. */
+function trendForecast(delta, last, { slow, rain, fast }) {
+  if (delta <= -fast) return "storm";
+  if (delta >= fast) return "sun";
+  if (delta >= slow) return last === "sun" ? last : "fair";
+  if (delta <= -slow) return last === "storm" ? last : delta <= -rain ? "rain" : "clouds";
+  return last;
+}
 const CLOUD_IMAGES = ["sunny", "partly-cloudy", "cloudy", "cloudy"];
 const dayAndNight = (name) => [name, { sunny: "clear-night", fair: "fair-night", "partly-cloudy": "partly-cloudy-night", cloudy: "cloudy-night" }[name] || name];
 // Clouds from the condition of a weather entity
@@ -1074,7 +1080,7 @@ class FireHd8PressureForecast extends HTMLElement {
   /** card: the weather card, for its language and number format. */
   setup(card, config) {
     this._card = card;
-    this._config = { altitude: 0, hemisphere: "north", trend_hours: 3, trend_threshold: 1.6, history_hours: 24, show_graph: true, season_adjust: true, fog_humidity: 95, image_version: 1, ...config };
+    this._config = { altitude: 0, hemisphere: "north", trend_hours: 3, history_hours: 24, show_graph: true, season_adjust: true, fog_humidity: 95, image_version: 1, ...config };
     this._history = null;
     if (this._config.view !== "icon") {
       this.addEventListener("click", () => {
@@ -1165,20 +1171,38 @@ class FireHd8PressureForecast extends HTMLElement {
     return { start, end, n: BUCKETS, sealevel: this._card._bucket(this._history.map((p) => ({ s: String(p.v), lu: p.t / 1000 })), start, end) };
   }
 
+  /** From which change in hPa the pressure rises or falls (slow), and does so rapidly (fast; WMO: 3.6 hPa in 3 h). The method "trend" reacts earlier. */
+  get _limits() {
+    const only = this._config.method === "trend", slow = this._hours("trend_threshold", only ? 0.8 * this._hours("trend_hours", 3) / 3 : 1.6);
+    return { slow, rain: slow * 1.5, fast: slow * (only ? 3.75 : 3.6 / 1.6) };
+  }
+
+  /** Method "trend": the forecast now. The one before is found anew from the history, so that it is the same on every device. null: steady all the time. */
+  _trendState(delta) {
+    const log = this._history, step = HOUR / 12, limits = this._limits; // short steps: no forecast in between may be missed, or the next look back would change it
+    if (!this._past || this._past.log !== log) this._past = { log, last: null, at: Math.ceil((log.length ? log[0].t + this._hours("trend_hours", 3) * HOUR : Date.now()) / step) * step };
+    const past = this._past; // up to where it is known already
+    for (; past.at < Date.now(); past.at += step) {
+      const known = log.filter((p) => p.t <= past.at), trend = known.length ? this._trend(known[known.length - 1].v, past.at, known) : null;
+      if (trend) past.last = trendForecast(trend.delta, past.last, limits);
+    }
+    return trendForecast(delta, past.last, limits);
+  }
+
   /** { trend, label, delta: hPa in the window }; null as long as there is not enough history. */
-  _trend(current) {
-    const hours = this._hours("trend_hours", 3), from = Date.now() - hours * HOUR;
-    const points = this._history.filter((p) => p.t >= from);
+  _trend(current, at = Date.now(), log = this._history) {
+    const hours = this._hours("trend_hours", 3), from = at - hours * HOUR;
+    const points = log.filter((p) => p.t >= from);
     // The recorder only stores changes: take the last value before the window into it
-    const before = this._history.filter((p) => p.t < from).pop();
+    const before = log.filter((p) => p.t < from).pop();
     if (before) points.unshift({ t: from, v: before.v });
-    if (!points.length || points[points.length - 1].v !== current) points.push({ t: Date.now(), v: current });
+    if (!points.length || points[points.length - 1].v !== current) points.push({ t: at, v: current });
     if ((points[points.length - 1].t - points[0].t) / HOUR < Math.min(1, hours / 2)) return null;
     const slope = slopePerHour(points);
     if (slope == null) return null;
-    const delta = slope * hours, limit = this._hours("trend_threshold", 1.6);
-    const trend = delta >= limit ? "rising" : delta <= -limit ? "falling" : "steady";
-    return { trend, delta, label: trend !== "steady" && Math.abs(delta) >= limit * (3.6 / 1.6) ? `${trend}_fast` : trend }; // WMO: rapidly from 3.6 hPa in 3 h
+    const delta = slope * hours, { slow, fast } = this._limits;
+    const trend = delta >= slow ? "rising" : delta <= -slow ? "falling" : "steady";
+    return { trend, delta, label: trend !== "steady" && Math.abs(delta) >= fast ? `${trend}_fast` : trend };
   }
 
   _night() {
@@ -1209,9 +1233,9 @@ class FireHd8PressureForecast extends HTMLElement {
     if (!trend) return null;
     const c = this._config, now = this._more ? this._card._surroundings() : null;
     if (c.method === "trend") {
-      const [text, name] = TREND_FORECASTS[trend.label], condition = this._hass.states[c.weather];
+      const state = this._trendState(trend.delta), name = TREND_IMAGES[state], condition = this._hass.states[c.weather];
       const images = name ? dayAndNight(name) : now.wet ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
-      return { text: t[text], source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "" };
+      return { text: state ? t[`trend_${state}`] : t.same, source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "" };
     }
     const input = [current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust];
     const x = c.method === "extended" ? extended(...input, now) : null, letter = x ? x.letter : zambretti(...input), signed = (v) => (v > 0 ? "+" : "") + fmt(v, 0);
@@ -1302,7 +1326,7 @@ class FireHd8PressureForecast extends HTMLElement {
     let scale = "";
     for (let v = min; v <= max; v += 10) scale += `<path d="M${at(v, 82)}L${at(v, v % 20 ? 79 : 76)}" class="tick"/>${v % 20 ? "" : `<text x="${at(v, 62).split(" ")[0]}" y="${Number(at(v, 62).split(" ")[1]) + 4}" class="small">${fmt(v, 0)}</text>`}`;
     // The recorder also sends the value at the start; a sensor that is newer has none
-    const first = history.length && history[0].t <= start + HOUR ? current - history[0].v : null, limit = this._hours("trend_threshold", 1.6);
+    const first = history.length && history[0].t <= start + HOUR ? current - history[0].v : null, limit = this._limits.slow;
     const row = (h, delta, label) => `<div class="row"><span>${t.last} ${h} h</span><b>${delta == null ? "–" : `${trendArrow(label)}${delta > 0 ? "+" : ""}${fmt(delta, 1)} hPa`}</b></div>`;
     return `${main.replace(`<div class="main">`, `<div class="side"><svg class="dial" viewBox="0 0 200 172" role="img" aria-label="${fmt(current, 1)} hPa">${arc(min, max, "track")}${arc(low, Math.max(high, low + 0.8), "span")}${scale}
         <path d="M${at(current, 80)}L${at(current, 98)}" class="needle"/><text x="100" y="134" class="big">${fmt(current, 1)}</text><text x="100" y="149" class="small">hPa</text><text x="100" y="168" class="small">${fmt(low, 0)} – ${fmt(high, 0)}</text></svg>
@@ -1520,8 +1544,8 @@ function buildConfigForm() {
         schema: [sensor("pressure")] },
       { name: "", type: "expandable", title: l ? "Vorhersageart, Wetterbilder und Höhe" : "Forecast method, weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
-          { name: "forecast_method", selector: options([["zambretti", "Zambretti: pressure, trend and season", "Zambretti: Luftdruck, Tendenz und Jahreszeit"], ["extended", "Extended: also wind, clouds and rain", "Erweitert: auch Wind, Wolken und Regen"], ["trend", "Trend only: better or worse", "Nur Tendenz: besser oder schlechter"]]) },
           { name: "image_source", selector: options([["pressure", "Barometer: forecast for the next 12 hours", "Barometer: Vorhersage für die nächsten 12 Stunden"], ["weather", "Weather entity: weather now", "Wetter-Entität: Wetter jetzt"]]) },
+          { name: "forecast_method", selector: options([["trend", "Trend only: from sun to storm", "Nur Tendenz: von Sonne bis Sturm"], ["zambretti", "Zambretti: pressure, trend and season", "Zambretti: Luftdruck, Tendenz und Jahreszeit"], ["extended", "Extended: also wind, clouds and rain", "Erweitert: auch Wind, Wolken und Regen"]]) },
           { name: "weather_icons", selector: { text: {} } },
           { name: "altitude", selector: number(0, 5000, "m") },
           { name: "image_fit", selector: options([["contain", "Whole image", "Ganzes Bild"], ["width", "Fill width (may crop)", "Volle Breite (evtl. beschnitten)"]]) },
@@ -2755,7 +2779,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _addForecast(box, view) {
     const c = this._config, e = c.entities, el = document.createElement("firehd8-pressure-forecast");
-    el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: c.forecast_method, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
+    el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: ["zambretti", "extended"].includes(c.forecast_method) ? c.forecast_method : "trend", altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
       ...(c.forecast || {}), image_fit: c.image_fit, view });
     box.replaceChildren(el);
     el.hass = this._hass;
@@ -4603,7 +4627,7 @@ ${BACKGROUND}
 const KMH = { "km/h": 1, "m/s": 3.6, mph: 1.609, kn: 1.852, "ft/s": 1.097 };
 
 /** extended: with the sensors for that forecast method. */
-function buildSmallForm(extended) {
+function buildSmallForm(extended, barometer = true) {
   const all = buildConfigForm(), l = all.german ? 1 : 0;
   const find = (list, ok) => list.reduce((found, s) => found || (ok(s) ? s : s.schema && find(s.schema, ok)), undefined);
   const entity = (name, domain) => ({ name, selector: { entity: { filter: [{ domain }] } } });
@@ -4642,10 +4666,9 @@ function buildSmallForm(extended) {
       background,
     ] },
     { title: l ? "Vorhersage aus dem Luftdruck" : "Forecast from the pressure", schema: [
-      { name: "entities", type: "expandable", expanded: true, title: l ? "Luftdruck" : "Air pressure", icon: "mdi:gauge", schema: [named("pressure")] },
-      named("forecast_method"),
-      ...(extended ? [extendedSensors(named, l)] : []),
-      named("image_source"), named("altitude"),
+      named("image_source"),
+      ...(barometer ? [{ name: "entities", type: "expandable", expanded: true, title: l ? "Luftdruck" : "Air pressure", icon: "mdi:gauge", schema: [named("pressure")] },
+        named("forecast_method"), ...(extended ? [extendedSensors(named, l)] : []), named("altitude")] : []),
     ] },
   ];
   return {
@@ -4917,18 +4940,19 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
 }
 
 class FireHd8SmallCardEditor extends FireHd8WeatherCardEditor {
-  get _extended() { return this._config.forecast_method === "extended"; }
+  /** What decides which fields appear. */
+  get _kind() { return this._config.image_source === "weather" ? "weather" : this._config.forecast_method === "extended" ? "extended" : "barometer"; }
   get _titles() { return this._form.tabs.map((tab) => tab.title); }
-  _makeForm() { this._shown = this._extended; return buildSmallForm(this._extended); }
+  _makeForm() { this._shown = this._kind; return buildSmallForm(this._kind === "extended", this._kind !== "weather"); }
 
   _setData(config) {
     this._config = config;
     this._data = { ...DEFAULT_OPTIONS, ...SMALL_OPTIONS, ...config };
   }
 
-  /** The sensors for "extended" only appear with this method. */
+  /** The settings for the pressure only appear with the barometer, and the sensors for "extended" only with this method. */
   _update() {
-    if (this._shown !== this._extended) {
+    if (this._shown !== this._kind) {
       this._form = this._makeForm();
       if (this._panels[1]) this._panels[1].schema = this._form.tabs[1].schema;
     }

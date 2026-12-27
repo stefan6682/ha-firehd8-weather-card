@@ -22,7 +22,7 @@ views:
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
         weather_icons: /local/weather_icons/    # weather images; without them: the drawn images of the card
         image_source: pressure                  # image on the Weather page: pressure (barometer) or weather (weather entity)
-        forecast_method: zambretti              # forecast from the pressure: zambretti, extended (also wind, clouds and rain) or trend (better or worse)
+        forecast_method: trend                  # forecast from the pressure: trend (only its change), zambretti (also the season) or extended (also wind, clouds and rain)
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
         battery_low: 2.4                        # warning below this station battery voltage (0 = off)
         data_timeout: 10                        # warning after this many minutes without data (0 = off)

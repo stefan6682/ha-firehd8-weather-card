@@ -612,10 +612,11 @@
     });
   });
   const five = (list) => list.map(([hours, mean]) => ({ start: Date.now() - hours * H, mean })), DEG = { state_class: "measurement_angle" }, SUN = { "sun.sun": ["above_horizon", { elevation: 30 }] };
-  const letter = (name, options, want, why) => method(name, options, ({ sub }) => equal(sub, [`nächste ~12 h · ${options.use === null ? "Zambretti" : "Erweitert"} ${want}`, ...(why ? [why] : [])]));
+  const letter = (name, options, want, why) => method(name, options, ({ sub }) => equal(sub, [`nächste ~12 h · ${options.use === "zambretti" ? "Zambretti" : "Erweitert"} ${want}`, ...(why ? [why] : [])]));
   const ALL = { "sensor.w": 10, "sensor.d": ["200", DEG], "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN };
-  method("Zambretti by default, without the other sensors", { use: null, states: { ...ALL, "binary_sensor.r": "on" } }, ({ sub, asked }) => { equal(sub, ["nächste ~12 h · Zambretti E"]); check(!asked.some((msg) => msg.period === "5minute"), "loads the other sensors"); });
-  letter("unknown name", { use: null, more: { forecast_method: "sager" }, states: ALL }, "E");
+  method("trend by default", { use: null, change: 2 }, ({ text, sub }) => equal([text, sub], ["Sonne und Wolken", ["Tendenz der letzten 3 h"]]));
+  method("unknown name", { use: "sager", change: 2 }, ({ text }) => equal(text, "Sonne und Wolken"));
+  method("Zambretti, without the other sensors", { use: "zambretti", states: { ...ALL, "binary_sensor.r": "on" } }, ({ sub, asked }) => { equal(sub, ["nächste ~12 h · Zambretti E"]); check(!asked.some((msg) => msg.period === "5minute"), "loads the other sensors"); });
   letter("extended with the pressure only", {}, "E");
   letter("southerly wind", { states: { "sensor.w": 10, "sensor.d": "200" } }, "K", "Wind −8 hPa");
   letter("northerly wind as text", { states: { "sensor.w": 10, "sensor.d": "NNO" } }, "B", "Wind +8 hPa");
@@ -637,12 +638,30 @@
   for (const [v, clouds] of [[400, 0], [15, 3]]) method(`${v} W/m² in the last light, at night`, { states: { "sensor.s": 0 }, config: place(22), rows: day24(v) }, ({ card }) => equal(card._surroundings().clouds, clouds));
   method("at night the weather entity knows the clouds", { states: { "sensor.s": 0, "weather.home": "partlycloudy" }, config: place(22), rows: day24(15) }, ({ card }) => equal(card._surroundings().clouds, 1));
   method("no clouds long after the last light", { states: { "sensor.s": 0 }, config: place(22), rows: { "sensor.s": five([[15, 100], [20, 100]]) } }, ({ card }) => equal(card._surroundings().clouds, null));
-  for (const [change, text, image] of [[5, "Rasche Besserung, oft nicht von Dauer", "partly-cloudy"], [2, "Wetter wird besser", "fair"], [-2, "Wetter wird schlechter", "rain"], [-5, "Rasche Verschlechterung, windig", "windy"], [0, "Wenig Änderung", "partly-cloudy"]]) {
+  for (const [change, text, image] of [[5, "Sonnig", "sunny"], [3.1, "Sonnig", "sunny"], [2.9, "Sonne und Wolken", "partly-cloudy"], [0.9, "Sonne und Wolken", "partly-cloudy"], [0.7, "Wenig Änderung", "partly-cloudy"], [0, "Wenig Änderung", "partly-cloudy"],
+    [-0.7, "Wenig Änderung", "partly-cloudy"], [-0.9, "Bewölkt", "cloudy"], [-1.1, "Bewölkt", "cloudy"], [-1.3, "Regen", "rain"], [-2.9, "Regen", "rain"], [-3.1, "Stürmisch", "windy"]]) {
     method(`trend only, ${change} hPa`, { use: "trend", change }, (x) => equal([x.text, x.sub, x.image], [text, ["Tendenz der letzten 3 h"], image]));
   }
   method("trend only, no change while it rains", { use: "trend", states: { "binary_sensor.r": "on" } }, ({ image }) => equal(image, "rain"));
   method("trend only, no change, clouds from the sensor", { use: "trend", lang: "en", states: { "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN } }, (x) => equal([x.text, x.sub, x.image], ["Little change", ["pressure trend over 3 h"], "cloudy"]));
   method("trend only, no change, weather entity", { use: "trend", states: { "weather.home": "fog" } }, ({ image }) => equal(image, "fog"));
+  // Method "trend" remembers: steps of [hours, change in hPa per 3 hours], up to now
+  const memory = (name, steps, [text, image], more = {}) => test(`forecast method: trend remembers, ${name}`, () => {
+    const total = steps.reduce((sum, [h]) => sum + h, 0), log = []; let v = 1015, at = 0;
+    for (const [h, change] of steps) for (let i = 0; i < h * 12; i++) { log.push([total - at, v]); at += 1 / 12; v += change / 36; }
+    log.push([0, v]);
+    return withCard("firehd8-weather-card", { language: "de", entities: { pressure: "sensor.p" }, forecast_method: "trend", ...more }, makeHass({ "sensor.p": [v, { unit_of_measurement: "hPa" }] }, { callWS: async (msg) => (msg.type.startsWith("history") ? { "sensor.p": log.map(([h, p]) => ({ s: String(p), lu: (Date.now() - h * H) / 1000 })) } : {}) }), async (card) => {
+      await wait(60); const el = card.shadowRoot.querySelector("#forecast firehd8-pressure-forecast").shadowRoot;
+      equal([el.querySelector(".forecast").textContent, card._icon.picture.replace(/^clear-night$/, "sunny").replace("-night", "")], [text, image]);
+    });
+  });
+  const SUNNY = ["Sonnig", "sunny"], FAIR = ["Sonne und Wolken", "partly-cloudy"], CLOUDY = ["Bewölkt", "cloudy"], RAIN = ["Regen", "rain"], STORM = ["Stürmisch", "windy"];
+  memory("sun while steady", [[4, 0], [4, 4], [8, 0]], SUNNY); memory("sun while still rising slowly", [[4, 0], [4, 4], [8, 1.5]], SUNNY); memory("sun until it falls", [[4, 0], [4, 4], [4, 0], [4, -1]], CLOUDY);
+  memory("storm while steady", [[4, 0], [4, -4], [8, 0]], STORM); memory("storm while still falling slowly", [[4, 0], [4, -4], [8, -2]], STORM); memory("storm until it rises", [[4, 0], [4, -4], [8, 1]], FAIR);
+  memory("rain while it falls", [[6, 0], [8, -2]], RAIN); for (const h of [7.9, 8, 8.1, 8.25, 8.4]) memory(`rain, then clouds, as the fall ends, ${h} h ago`, [[6, 0], [5, -2], [h, 0]], CLOUDY); memory("clouds after rain", [[6, 0], [5, -2], [8, -1]], CLOUDY); memory("fair while steady", [[6, 0], [5, 1.5], [8, 0]], FAIR);
+  memory("steady all day", [[23, 0.2]], ["Wenig Änderung", "partly-cloudy"]); memory("a limit of your own", [[8, 1.5]], ["Wenig Änderung", "partly-cloudy"], { forecast: { trend_threshold: 2 } });
+  memory("a period of 6 hours", [[14, 0.7]], ["Wenig Änderung", "partly-cloudy"], { forecast: { trend_hours: 6 } }); memory("6 hours, rising", [[14, 1]], FAIR, { forecast: { trend_hours: 6 } });
+
   /* the chart below the forecast, and the pressure card */
   const falling = (change = -4, now = 1015) => async (msg) => (msg.type.startsWith("history") ? Object.fromEntries(msg.entity_ids.map((id) => [id, id === "sensor.p" ? Array.from({ length: 49 }, (_, i) => ({ s: String(now - change * (48 - i) / 48), lu: Date.now() / 1000 - (48 - i) * 1800 })) : []])) : {});
   const P = (v = 1015, unit = "hPa") => ({ "sensor.p": [v, { unit_of_measurement: unit }] });
@@ -671,7 +690,7 @@
     await wait(40); const el = card.shadowRoot.querySelector("firehd8-pressure-forecast"), root = el && el.shadowRoot;
     await run({ card, root, text: (sel) => [...root.querySelectorAll(sel)].map((x) => x.textContent.replace(/[\s\u00a0]+/g, " ").trim()) });
   }));
-  pressure("barometer", {}, P(), ({ root, text }) => {
+  pressure("barometer", { forecast_method: "zambretti" }, P(), ({ root, text }) => {
     equal([text(".big"), text(".row"), !!root.querySelector(".field")], [["1.015,0"], ["Letzte 3 h−0,5 hPa", "Letzte 24 h−4,0 hPa"], false]);
     equal([text(".forecast").length, text(".sub")[0].startsWith("nächste ~12 h · Zambretti")], [1, true]); equal(text(".small").pop(), "1.015 – 1.019");
   });
@@ -717,7 +736,7 @@
   }));
   const BARO = { entities: { pressure: "sensor.p" } };
   smallCard("without a pressure sensor as before", {}, SKY("rainy", { pressure: 1009, pressure_unit: "hPa" }), ({ text, title, picture, tap }) => equal([text(), title(), picture(), tap("#condition"), tap("#weather")], ["Regnerisch", "", "rain", "weather.home", "weather.home"]));
-  smallCard("image and text from the barometer", BARO, { ...P(), ...SKY("rainy") }, ({ card, text, title, tap }) => {
+  smallCard("image and text from the barometer", { ...BARO, forecast_method: "zambretti" }, { ...P(), ...SKY("rainy") }, ({ card, text, title, tap }) => {
     check(text() && text() !== "Regen", text()); equal([text(), card._icon.outlook.text], [card._icon.outlook.text, text()]); check(title().startsWith("nächste ~12 h · Zambretti"), title()); equal([tap("#condition"), tap("#weather")], ["sensor.p", "sensor.p"]);
   });
   smallCard("weather entity chosen", { ...BARO, image_source: "weather" }, { ...P(), ...SKY("rainy") }, ({ text, tap }) => equal([text(), tap("#weather")], ["Regnerisch", "weather.home"]));
@@ -725,7 +744,7 @@
   smallCard("extended", { ...BARO, forecast_method: "extended", entities: { pressure: "sensor.p", wind: "sensor.w", wind_direction: "sensor.d" } }, { ...P(), ...SKY(), "sensor.w": [10, { unit_of_measurement: "km/h" }], "sensor.d": "200" }, ({ title }) => check(/Erweitert [A-Z] · Wind −8/.test(title()), title()));
   smallCard("sensor without a value", BARO, { "sensor.p": "unavailable", ...SKY("rainy") }, ({ text, tap }) => equal([text(), tap("#weather")], ["Regnerisch", "weather.home"]));
   smallCard("no history yet", BARO, { ...P(), ...SKY("rainy") }, ({ text }) => equal(text(), "Regnerisch"), { callWS: () => new Promise(() => {}) });
-  smallCard("cold: snow in place of rain", BARO, { ...P(985), ...SKY("cloudy", { temperature: -5 }) }, ({ picture }) => check(/snow/.test(picture()), picture()), { callWS: falling(-8, 985) });
+  smallCard("cold: snow in place of rain", { ...BARO, forecast_method: "zambretti" }, { ...P(985), ...SKY("cloudy", { temperature: -5 }) }, ({ picture }) => check(/snow/.test(picture()), picture()), { callWS: falling(-8, 985) });
   test("small card: editor with tabs", async () => {
     const editor = await customElements.get("firehd8-weather-card-small").getConfigElement(), start = { type: "custom:firehd8-weather-card-small", entities: { weather: "weather.home" } };
     editor.hass = makeHass({ ...P(), ...SKY() }); editor.setConfig(start); document.querySelector("#stage").append(editor);
@@ -734,11 +753,13 @@
       const tabs = [...editor.shadowRoot.querySelectorAll(`[role="tab"]`)]; equal(tabs.length, 2); equal(editor._panels.length, 1);
       check(["weather", "days", "weather_icons", "animated_background"].every((name) => NAMES(editor._panels[0].schema).includes(name)), "a field of the first tab is missing");
       tabs[1].click(); const form = editor._panels[1], names = () => NAMES(form.schema).filter((n) => n && n !== "entities");
-      equal([editor._panels[0].hidden, form.hidden, names()], [true, false, ["pressure", "forecast_method", "image_source", "altitude"]]);
+      equal([editor._panels[0].hidden, form.hidden, names()], [true, false, ["image_source", "pressure", "forecast_method", "altitude"]]);
       const change = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, ...value } } }));
       change({ entities: { ...start.entities, pressure: "sensor.p" } }); equal(saved, { ...start, entities: { weather: "weather.home", pressure: "sensor.p" } });
       change({ forecast_method: "extended" }); equal(saved.forecast_method, "extended"); check(names().includes("wind_direction") && !form.hidden, "the sensors are missing");
       for (const name of names()) check((form.computeLabel({ name }) || name) !== name, `the field "${name}" has no text`);
+      change({ image_source: "weather" }); equal(names(), ["image_source"], "only the choice with the weather entity"); equal([saved.image_source, saved.forecast_method, saved.entities.pressure], ["weather", "extended", "sensor.p"], "the hidden settings are kept");
+      change({ image_source: "pressure" }); equal(names().slice(0, 3), ["image_source", "pressure", "forecast_method"]); check(names().includes("wind_direction") && form.data.entities.pressure === "sensor.p", "the settings are back");
       change({ forecast_method: "trend" }); check(!names().includes("wind_direction"), "the sensors stay");
       tabs[0].click(); equal([editor._panels[0].hidden, form.hidden], [false, true]);
       const all = NAMES(customElements.get("firehd8-weather-card-small").getConfigForm().schema); check(["weather", "pressure", "forecast_method", "wind_direction"].every((name) => all.includes(name)), "the form without tabs is not complete");

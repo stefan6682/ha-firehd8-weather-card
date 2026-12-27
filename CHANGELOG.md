@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.2 (2026-12-27)
+
+### Changed
+- **The forecast from the pressure now uses `forecast_method: trend` by default**, on the large, the small and the pressure card. To keep the forecast you had, select **Zambretti** in the editor or set `forecast_method: zambretti`. Cards with a method of their own stay as they are.
+- `forecast_method: trend` now tells sun, sun and clouds, clouds, rain and storm apart, reacts from 0.8 hPa in 3 hours (before: 1.6), and keeps its forecast while the pressure is steady. Sun stays until the pressure falls, storm until it rises. A `trend_threshold` of your own still counts. The other two methods are unchanged.
+- Editor of the small card: **Image and text from** comes first, and the settings for the air pressure only appear with the barometer. What you had set is kept.
+- Editor of the large card: **Image on the Weather page from** comes first in its section.
+
 ## 1.50.1 (2026-12-27)
 
 ### Fixed
