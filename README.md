@@ -237,7 +237,7 @@ the pressure changed in the last 3 hours; [two other methods](#forecast-methods)
 one hour of pressure history in Home Assistant.
 
 - Set `altitude` if your sensor reports the pressure at your location and not at sea level.
-- With the outdoor temperature, rain becomes sleet at 2 °C or below and snow at 0 °C or below.
+- With the outdoor temperature, rain becomes sleet at 2 °C or below and snow at 0 °C or below. `trend` has winter rules of its own: rain becomes freezing rain at 3.5 °C, sleet at 2 °C and snow at 1 °C or below; at 1 °C or below, clouds become frost and a storm becomes a snowstorm.
 - With the outdoor humidity, dry weather becomes fog from `fog_humidity` on.
 
 These settings go under `forecast`. The visual editor only offers `fog_humidity`:
@@ -333,10 +333,12 @@ They are not part of this repository:
 
 1. Download them there and check the current terms.
 2. Rename the files. The download numbers them:
-   `7`→`sleet`, `9`→`rain`, `17`→`thunderstorm`, `18`→`snow`, `20`→`fog`, `22`→`haze`, `23`→`windy`, `26`→`cloudy`, `27`→`cloudy-night`,
+   `7`→`sleet`, `8`→`freezing-rain`, `9`→`rain`, `17`→`thunderstorm`, `18`→`snow`, `20`→`fog`, `22`→`haze`, `23`→`windy`, `25`→`frost`, `26`→`cloudy`, `27`→`cloudy-night`,
    `29`→`partly-cloudy-night`, `30`→`partly-cloudy`, `31`→`clear-night`, `32`→`sunny`, `33`→`fair-night`, `34`→`fair`,
    `37`→`thunderstorm-day`, `43`→`snowstorm`, `47`→`thunderstorm-night` (all `.png`).
 3. Copy them to `/config/www/weather_icons/`, or to another folder that you enter under `weather_icons`.
+
+A free photo-like image for frost, made for this card, is [images/frost.png](images/frost.png).
 
 Other images work too if the files have these names. If a file is missing, the card shows its drawn image in its place.
 

@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.50.4";
+const FHD8_VERSION = "1.50.5";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -884,6 +884,7 @@ const DRAWN = (() => {
   const cloud = (place, fill = "cloud") => `<g transform="${place}"><path d="${CLOUD}" fill="#${fill}" filter="#shadow"/><path d="M55 49a27 27 0 0 1 50-9" fill="none" stroke="#fff" stroke-opacity="${fill === "dark" ? 0.35 : 0.8}" stroke-width="3.5" stroke-linecap="round"/></g>`;
   const drop = (x, y) => `<path transform="translate(${x} ${y})" d="M0 0c5 7 7 10.500 7 14a7 7 0 0 1-14 0c0-3.500 2-7 7-14z" fill="#drop"/>`;
   const flake = (x, y) => `<path transform="translate(${x} ${y})" d="M-7 0H7M-3.500-6.100L3.500 6.100M3.500-6.100L-3.500 6.100" style="fill:none;stroke:var(--pale)" stroke-width="2.6" stroke-linecap="round"/>`;
+  const icicle = (x, length, r = 5) => `<path transform="translate(${x} 70)" d="M${-r} 0H${r}Q${r * 0.4} ${length * 0.5} 0 ${length}Q${-r * 0.4} ${length * 0.5} ${-r} 0z" fill="#ice"/>`; // hangs below a cloud at UP
   const lines = (d) => `<path d="${d}" style="fill:none;stroke:var(--mist)" stroke-width="7" stroke-linecap="round"/>`;
   const bolt = `<path d="M96 64l-19 27h13l-7 24 25-32h-14l10-19z" fill="#bolt" filter="#shadow"/>`, mist = lines("M46 80h84M58 94h84M42 108h70");
   const dark = cloud(UP, "dark"), storm = drop(64, 84) + drop(126, 84) + dark + bolt, cloudy = cloud("translate(74.700 9.500) scale(.62)", "dark") + cloud("translate(-8 8)");
@@ -893,6 +894,8 @@ const DRAWN = (() => {
     "partly-cloudy": sun(66, 44, 24) + cloud(FRONT), "partly-cloudy-night": moon(64, 42, 28) + cloud(FRONT), cloudy, "cloudy-night": cloudy,
     rain: drop(66, 82) + drop(92, 90) + drop(118, 82) + dark, sleet: drop(66, 84) + flake(93, 100) + drop(119, 84) + dark,
     snow: flake(66, 92) + flake(93, 103) + flake(120, 92) + cloud(UP), snowstorm: flake(60, 92) + flake(124, 92) + dark + bolt,
+    "freezing-rain": icicle(53, 26) + drop(72, 84) + icicle(92, 34, 6) + drop(112, 84) + icicle(131, 24) + dark,
+    frost: icicle(50, 20) + icicle(63, 34, 6) + icicle(77, 24) + icicle(94, 42, 6.5) + icicle(111, 26) + icicle(123, 35, 6) + icicle(135, 18) + cloud(UP),
     thunderstorm: storm, "thunderstorm-day": sun(58, 34, 20) + storm, "thunderstorm-night": moon(56, 32, 22) + storm,
     fog: cloud(UP) + mist, haze: sun(88, 46, 22) + mist,
     windy: lines("M36 48h66a14 14 0 1 0-14-14M36 66h92a15 15 0 1 1-15 15M36 84h50a11 11 0 1 1-11 11"),
@@ -905,7 +908,7 @@ const DRAWN_FILLS = (() => {
     sun: round(`cx=".38" cy=".34" r=".75"`, [0, "#fff6c2"], [0.45, "#ffd23e"], [1, "#f28c0f"]), glow: round("", [0.5, "#ffc933", 0.55], [1, "#ffb300", 0]),
     moon: round(`cx=".36" cy=".34" r=".8"`, [0, "var(--moon1)"], [0.6, "var(--moon2)"], [1, "var(--moon3)"]),
     cloud: down([0, "#fff"], [0.55, "#d3dae2"], [1, "#93a0ae"]), dark: down([0, "#c3ccd6"], [0.55, "#8593a2"], [1, "#53606e"]),
-    drop: down([0, "#8ecbff"], [1, "#1f78d8"]), bolt: down([0, "#fff2a0"], [1, "#ffae00"]),
+    drop: down([0, "#8ecbff"], [1, "#1f78d8"]), bolt: down([0, "#fff2a0"], [1, "#ffae00"]), ice: down([0, "#f2faff"], [0.5, "#b5dcf8"], [1, "#6db3e8"]),
     shadow: ["filter", `x="-20%" y="-20%" width="140%" height="150%"`, `<feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".35"/>`],
   };
 })();
@@ -1235,7 +1238,7 @@ class FireHd8PressureForecast extends HTMLElement {
     if (c.method === "trend") {
       const state = this._trendState(trend.delta), name = TREND_IMAGES[state], condition = this._hass.states[c.weather];
       const images = name ? dayAndNight(name) : now.wet ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
-      return { text: state ? t[`trend_${state}`] : t.same, source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "" };
+      return { text: state ? t[`trend_${state}`] : t.same, source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, why: "", storm: state === "storm", cold: true };
     }
     const input = [current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust];
     const x = c.method === "extended" ? extended(...input, now) : null, letter = x ? x.letter : zambretti(...input), signed = (v) => (v > 0 ? "+" : "") + fmt(v, 0);
@@ -1249,8 +1252,10 @@ class FireHd8PressureForecast extends HTMLElement {
     if (!outlook) return { name: "haze", fog: "" }; // dimmed, while the history is collected
     let name = outlook.images[this._night() ? 1 : 0];
     const t = this._value("temperature_entity"), humidity = this._value("humidity_entity"), storm = name.startsWith("thunderstorm");
-    if (t != null && name === "rain" && t <= 2) name = t <= 0 ? "snow" : "sleet";
-    else if (t != null && storm && t <= 0) name = "snowstorm";
+    const snow = outlook.cold ? 1 : 0; // °C; the method "trend" has winter rules of its own
+    if (t != null && name === "rain" && t <= (outlook.cold ? 3.5 : 2)) name = t <= snow ? "snow" : t <= 2 ? "sleet" : "freezing-rain";
+    else if (t != null && outlook.cold && name.startsWith("cloudy") && t <= snow) name = "frost";
+    else if (t != null && (storm || outlook.storm) && t <= snow) name = "snowstorm";
     else if (!["rain", "sleet", "snow", "windy"].includes(name) && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
       return { name: "fog", fog: ` · ${ZAMBRETTI_TEXT[this._card._lang].fog} (${this._card._fmt(humidity, 0)} %)` };
     }
@@ -2951,7 +2956,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // The rain sensor of the station hardly notices dry snow, so the weather entity may report that alone
     const snow = /snowy/.test(sky) || (wet && celsius != null && celsius <= 1);
     const rain = wet && (celsius == null || celsius > 0) && sky !== "snowy";
-    const picture = this._icon ? this._icon.picture : "", stormForecast = /thunderstorm|snowstorm/.test(picture);
+    const picture = this._icon ? this._icon.picture : "", stormForecast = /thunderstorm|snowstorm/.test(picture) && ["zambretti", "extended"].includes(this._config.forecast_method); // storm by the trend is only wind
     const sun = this._sunshine(sky);
     const humidity = this._num("humidity"), beaufort = this._num("beaufort");
     const fog = !wet && !snow && !sun && (sky === "fog" || (humidity != null && humidity >= (Number((c.forecast || {}).fog_humidity) || 95)));

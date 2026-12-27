@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.5 (2026-12-28)
+
+### Added
+- Weather images `freezing-rain` and `frost`, drawn in the card. With an image folder of your own, add the two files; until then the drawn ones appear.
+- `images/frost.png`: a photo-like frost image for the image folder.
+
+### Changed
+- `forecast_method: trend` has winter rules of its own for the image: rain becomes freezing rain at 3.5 °C, sleet at 2 °C and snow at 1 °C or below.
+  At 1 °C or below, clouds become frost and a storm becomes a snowstorm. The other methods keep their limits (sleet at 2 °C, snow at 0 °C).
+
 ## 1.50.4 (2026-12-27)
 
 ### Added
