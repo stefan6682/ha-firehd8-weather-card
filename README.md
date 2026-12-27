@@ -166,7 +166,7 @@ views:
           # Wind
           wind: sensor.wind_speed
           gust: sensor.wind_gust
-          wind_direction: sensor.wind_direction_text
+          wind_direction: sensor.wind_direction
           beaufort: sensor.wind_beaufort
           beaufort_text: sensor.wind_beaufort_text
           # Sun
@@ -209,6 +209,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
 | `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](#weather-images); empty = the drawn images of the card |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
+| `forecast_method` | `zambretti` | Forecast from the air pressure: `zambretti`, `extended` or `trend`, see [Forecast methods](#forecast-methods) |
 | `image_source` | `pressure` | Image on the Weather page: `pressure` (forecast from the barometer) or `weather` (present weather of the weather entity), see [below](#weather-entity-in-place-of-the-barometer) |
 | `image_fit` | `contain` | `contain` shows the whole weather image, `width` fills the width and may crop it |
 | `theme` | `dark` | `dark`, `light`, `auto` (light while the sun is up) or `ha` (colours of the theme selected in Home Assistant), see [Light design](#light-design) |
@@ -258,6 +259,30 @@ forecast:
   fog_humidity: 97
   hemisphere: south
 ```
+
+### Forecast methods
+
+Choose the method with `forecast_method`, or in the visual editor under **Forecast & warnings → Forecast method, weather images and altitude**:
+
+| Method | Uses | Result |
+|---|---|---|
+| `zambretti` (default) | Pressure, trend, season | One of 26 forecasts |
+| `extended` | Also wind direction, wind change, clouds and rain | The same 26 forecasts, with corrections |
+| `trend` | Only the change of the pressure | Better, little change or worse. Works even if `altitude` is wrong |
+
+`extended` corrects the pressure before it looks up the forecast, by 12 hPa at most. Below the forecast text you see by how much. These rules are my own estimates and not an established method:
+
+| Sensor | Correction |
+|---|---|
+| `wind_direction` | From +8 hPa for wind from the north-northeast to −8 hPa from the south-southwest. None below 2 km/h |
+| The same, over 6 hours | Turned at least 45° to the right (clockwise): +4 hPa, to the left: −4 hPa. Needs a sensor in degrees with `state_class: measurement_angle` |
+| `solar_radiation`, else `illuminance` | Clear +3, partly cloudy 0, mostly cloudy −2, overcast −4 hPa |
+| `raining`, else `rain_total` | While it rains, the forecast is at least "Showery early, improving" (rising), "Changeable, some rain" (steady) or "Occasional rain, worsening" (falling) |
+
+- A sensor that is missing is left out. South of the equator the wind counts the other way round, with `hemisphere: south`.
+- For the clouds, the card compares the mean brightness of the last hour with a clear sky at the height of the sun, from 10° on. When the sun is lower, it uses the
+  [weather entity](#weather-entity-in-place-of-the-barometer), or without one the last hour with enough light. Shade on the sensor looks like clouds.
+- With `trend` and little change, the image shows the present weather.
 
 ### Weather entity in place of the barometer
 
@@ -619,6 +644,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `station_symbols` | `true` | Battery and signal symbols on the Station page |
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `value_symbols` | `false` | Symbols beside wind, gusts, rain, humidity and indoor temperature on the Weather page that follow the value |
+| `wind_rose` | `false` | A [wind rose](#wind-rose) on the Wind subpage of the History page |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
@@ -715,6 +741,22 @@ Tap a topic at the top left of the History page. **Overview** shows all charts t
 - 24 h, 7 days, 30 days and 1 year work on every subpage. For the sun, 30 days and 1 year show the highest value of each day.
 - The History page always opens with the overview.
 
+### Wind rose
+
+| Beside the chart | Large, after a tap |
+|---|---|
+| ![Wind rose beside the wind chart](images/wind_rose.jpg) | ![Large wind rose](images/wind_rose_large.jpg) |
+
+With `wind_rose: true` (in the editor under **Display → Graphics**), the **Wind** subpage shows where the wind came from in the selected period.
+The longer a wedge, the more often the wind came from that direction; the colours show how strong it was. Tap the rose to open it large, and tap again to close it.
+
+- It needs the sensors `wind_direction` and `wind` (or `gust`).
+- For 7 days, 30 days and 1 year the direction sensor must report degrees and have `state_class: measurement_angle`, so that Home Assistant
+  averages directions correctly. With other sensors, also those with text such as `NW`, only 24 hours work.
+- 24 hours are counted in steps of 10 minutes, the longer periods in hours. Wind below 1 km/h counts as calm.
+- The colours stand for up to 5, up to 10 and over 10 km/h. If more than a third of the period was windier, the limits are 10 and 20, or 20 and 40 km/h.
+  Sensors in m/s, mph or kn have similar round limits.
+
 ### 7-day history
 
 ![History page with the last 7 days](images/history_week.jpg)
@@ -798,7 +840,7 @@ has the matching names.
 | `absolute_humidity` | Absolute humidity outdoors |
 | `wind` | Wind speed |
 | `gust` | Gusts |
-| `wind_direction` | Wind direction as 16-point compass text such as `NW` or `NNE` |
+| `wind_direction` | Wind direction in degrees, or as 16-point compass text such as `NW` or `NNE` |
 | `beaufort` | Wind force as a number |
 | `beaufort_text` | Wind force as text |
 | `indoor_temperature` | Indoor temperature |
@@ -849,7 +891,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

@@ -5,7 +5,7 @@
 <title>Fire HD 8 cards – tests</title>
 <!--
   Automatic tests of all cards, without any other software: open this page over HTTP and wait. GitHub runs it on every push.
-  ?only=text : only tests whose name contains the text. ?shift=6 : as if it were 6 hours later. Views are opened from preview.html and stay visible at the bottom if they failed.
+  ?only=text : only tests whose name contains the text. ?part=1/2 and ?part=2/2 : half of the tests each, to run several at the same time. ?shift=6 : as if it were 6 hours later. Views are opened from preview.html and stay visible at the bottom if they failed.
 -->
 <style>
   body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; } #result { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Consolas, monospace; }
@@ -19,7 +19,7 @@
 <div id="stage"></div>
 <div id="failed"></div>
 <script type="module">
-  const query = new URLSearchParams(location.search), only = query.get("only"), H = 3600000, shift = +query.get("shift") || 0;
+  const query = new URLSearchParams(location.search), only = query.get("only"), H = 3600000, shift = +query.get("shift") || 0, [part, parts] = (query.get("part") || "1/1").split("/").map(Number);
   if (shift) {
     const RealDate = Date;
     window.Date = class extends RealDate {
@@ -168,6 +168,12 @@
       check($(".chart:not([hidden]) .plot svg") && head.querySelectorAll(".s").length, "no chart or no summary");
     });
   }
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const [i, range] of ["day", "week", "month", "year"].entries()) for (const large of ["", "=large"]) view(`page=history&topic=wind&rose${large}&range=${range}${i % 2 ? "&lang=en&theme=light" : "&icons"}`, size, (card) => {
+    const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)].filter((el) => el.getClientRects().length), box = $$("#rose")[0].getBoundingClientRect();
+    check($$("#rose .plot g path").length > 5 && $$("#rose .plot svg")[0].getBoundingClientRect().height > 120, "no wind rose, or too small"); equal([$$(`[data-chart="wind"]`).length, $$(".facts").length], large ? [0, 0] : [1, 1], "chart and values");
+    for (const el of $$("#rose .chead, #rose .rkey, #rose .rinfo > *")) { const r = el.getBoundingClientRect(); check(el.scrollWidth <= el.clientWidth + 1 && r.bottom <= box.bottom + 1 && r.top >= box.top - 1, `"${el.textContent}" does not fit`); }
+  });
+  for (const size of [WIDE, NARROW]) for (const more of ["rose=plain&range=year", "rose=plain&range=week&lang=en", "rose&case=missing&range=week", "rose=large&case=missing", "rose=large&case=extreme"]) view(`page=history&topic=wind&${more}`, size);
   for (const size of [WIDE, NARROW]) for (const more of ["scene=rain&lang=en&icons", "case=extreme&nav=icons_text", "case=missing&theme=light", "nosensors"]) view(`${more}&page=station`, size, (card) => {
     const $ = (sel) => card.shadowRoot.querySelector(sel), site = $(".site").getBoundingClientRect(), first = $(`[data-page="station"] .cell`).getBoundingClientRect();
     for (const el of card.shadowRoot.querySelectorAll(".siteinfo b, .siteinfo h3")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
@@ -177,6 +183,7 @@
     for (const el of card.shadowRoot.querySelectorAll(".with_moving .value")) check(el.scrollWidth <= el.clientWidth + 1 || !el.querySelector(".moving").getClientRects().length, `no room for the symbol beside "${el.textContent}"`);
     for (const key of ["humidity", "indoor_temperature"]) check(card.shadowRoot.querySelector(`[data-moving="${key}"]`).getClientRects().length, `no symbol for ${key}`);
   });
+  for (const size of [WIDE, NARROW]) for (const more of ["method=extended", "method=extended&lang=en&case=extreme", "method=trend&lang=en&theme=light", "method=extended&case=missing"]) for (const page of ["history", "main"]) view(`scene=rain&${more}&page=${page}`.replace(/scene=rain&(.*case)/, "$1"), size);
   view("case=missing&page=history&topic=rain", WIDE); view("case=extreme&page=history&topic=sun", WIDE); view("case=extreme&page=history&topic=rain", NARROW); view("case=extreme&page=history&topic=temperature&icons", NARROW);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
   for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
@@ -462,6 +469,101 @@
     const sun = () => asked.filter((msg) => (msg.entity_ids || []).includes("sensor.sun")).length;
     equal(sun(), 0); await tap(`[data-goto="history"]`); equal(sun(), 1); await tap(`[data-topic="sun"]`); equal(sun(), 1, "requests for the sun");
   });
+  /* wind direction in degrees or as text, and the wind rose */
+  for (const [state, lang, text, angle] of [["90", "de", "O", 90], ["90", "en", "E", 90], ["355.5", "de", "N", 355.5], ["0", "de", "N", 0], ["47.3", "en", "NE", 47.3], ["ONO", "de", "ONO", 67.5], ["ENE", "de", "ENE", 67.5], ["variabel", "de", "variabel", null], ["unavailable", "de", "–", null], ["unknown", "de", "–", null]]) {
+    test(`wind direction ${state} in ${lang}`, () => withCard("firehd8-weather-card", { language: lang, entities: { wind: "sensor.w", wind_direction: "sensor.d" } }, makeHass({ "sensor.w": 5, "sensor.d": [state, { unit_of_measurement: "°" }] }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel);
+      equal([$("#dirname").textContent, $("#dir").textContent, $(`.facts [data-text="wind_direction"]`).parentNode.textContent, $("#needle").style.visibility], [text, text, text, angle == null ? "hidden" : "visible"]);
+      if (angle != null) equal([$("#needle").getAttribute("transform"), $("#arrow").style.transform], [`rotate(${angle})`, `rotate(${angle + 180}deg)`]);
+    }));
+  }
+  const rose = (name, { direction = ["350", { state_class: "measurement_angle" }], unit = "km/h", on = true, fail = false, rows, hours }, run) => test(`wind rose: ${name}`, () => {
+    const asked = [], at = (h) => Date.now() / 1000 - h * 3600, u = { unit_of_measurement: unit };
+    return withCard("firehd8-weather-card", { language: "de", entities: { wind: "sensor.w", gust: "sensor.g", wind_direction: "sensor.d" }, ...(on ? { wind_rose: true } : {}) }, makeHass({ "sensor.w": [7, u], "sensor.g": [9, u], "sensor.d": direction }, { callWS: async (msg) => {
+      asked.push(msg);
+      if (msg.type.startsWith("recorder")) {
+        if (fail && msg.statistic_ids.includes("sensor.d")) throw new Error("not reachable");
+        return Object.fromEntries(["d", "w", "g"].map((k, i) => [`sensor.${k}`, (hours || []).map((h, n) => ({ start: Date.now() - (n + 2) * H, mean: h[i], max: h[i] }))]));
+      }
+      return Object.fromEntries(msg.entity_ids.map((id) => [id, ((rows || {})[id] || []).map(([h, s]) => ({ s, lu: at(h) }))]));
+    } }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      await tap(`[data-goto="history"]`); await tap(`[data-topic="wind"]`);
+      await run({ card, $, tap, asked, visible: (sel) => !!$(sel).getClientRects().length, ways: () => [...card.shadowRoot.querySelectorAll("#rose title")].map((el) => el.textContent), info: () => [...card.shadowRoot.querySelectorAll("#rose .rinfo p, #rose .rinfo div:not(.chead)")].map((el) => el.textContent) });
+    });
+  });
+  const DAY_ROWS = { "sensor.w": [[25, "3"], [12, "7"], [6, "12"]], "sensor.g": [[25, "5"], [6, "20"], [5, "15"]], "sensor.d": [[25, "270"], [6, "350"], [5.99, "10"]] };
+  rose("off by default", { on: false, rows: DAY_ROWS }, ({ visible, asked }) => { check(!visible("#rose") && visible(`[data-chart="wind"]`), "a wind rose"); check(!JSON.stringify(asked).includes("sensor.d"), "loads the direction"); });
+  rose("24 hours, opened and closed", { rows: DAY_ROWS }, async ({ card, tap, visible, ways, info }) => {
+    equal(ways(), ["N: 25 %", "W: 75 %"]); check(visible(`[data-chart="wind"]`) && visible(".facts[data-facts=wind]"), "chart and values");
+    await tap("#rose"); check(!visible(`[data-chart="wind"]`) && !visible(".facts[data-facts=wind]"), "chart beside the large rose");
+    equal(info(), ["Häufigste RichtungW75 %", "Stärkste Böe ausN20,0 km/h", "Windstill0%", "0–5 km/h50 %", "5–10 km/h25 %", "über 10 km/h25 %"]);
+    await tap("#rose"); check(visible(`[data-chart="wind"]`), "not closed");
+    await tap("#rose"); await tap(`[data-topic="wind"]`); check(visible(`[data-chart="wind"]`), "not closed by the topic");
+    await tap("#rose"); await tap(`[data-goto="main"]`); await tap(`[data-goto="history"]`); await tap(`[data-topic="wind"]`); check(visible(`[data-chart="wind"]`), "still open after the page was left"); equal(card._topic, "wind");
+  });
+  rose("24 hours from a sensor with text", { direction: "SW", rows: { ...DAY_ROWS, "sensor.d": [[25, "SW"], [12, "ONO"]] } }, async ({ $, tap, ways }) => {
+    equal(ways(), ["ONO: 50 %", "SW: 50 %"]); await tap(`[data-range="week"]`); check($("#rose").textContent.includes("measurement_angle"), $("#rose").textContent);
+  });
+  rose("statistics, with calm hours", { hours: [[0, 0.4, 3], [90, 4, 9], [90, 8, 30], [180, 12, 20]] }, async ({ tap, ways, info, asked }) => {
+    for (const range of ["week", "month", "year"]) {
+      await tap(`[data-range="${range}"]`); equal(ways(), ["O: 50 %", "S: 25 %"], range);
+      const { period, start_time } = asked.filter((msg) => (msg.statistic_ids || []).includes("sensor.d")).pop(), days = (Date.now() - Date.parse(start_time)) / (24 * H); equal(period, "hour"); check({ week: days > 5.9 && days < 7.1, month: days > 28.9 && days < 30.1, year: days > 330 && days < 367 }[range], `${days} days`);
+    }
+    await tap("#rose"); equal(info().slice(0, 4), ["Häufigste RichtungO50 %", "Stärkste Böe ausO30,0 km/h", "Windstill25%", "0–5 km/h25 %"]);
+    const before = asked.length; await tap(`[data-range="week"]`); await tap(`[data-range="month"]`); equal(asked.length, before, "requests when chosen again"); check(info().length === 6, "closed by the range");
+  });
+  rose("other unit", { unit: "m/s", hours: [[90, 1, 2], [90, 2, 3], [90, 5, 6], [90, 0.2, 1]] }, async ({ tap, info }) => { await tap(`[data-range="week"]`); await tap("#rose"); equal(info().slice(2), ["Windstill25%", "0–1,5 m/s25 %", "1,5–3 m/s25 %", "über 3 m/s25 %"]); });
+  for (const [speeds, unit, want] of [[[4, 9, 11, 3], "km/h", "0–5|5–10|über 10"], [[4, 15, 25, 12], "km/h", "0–10|10–20|über 20"], [[30, 50, 70, 90], "km/h", "0–20|20–40|über 40"], [[1, 5, 7, 5], "m/s", "0–3|3–6|über 6"]]) {
+    rose(`limits for ${speeds.join(", ")} ${unit}`, { unit, hours: speeds.map((v) => [90, v, v]) }, async ({ $, tap }) => { await tap(`[data-range="week"]`); equal($("#rose .rkey").textContent, `${want.replace(/\|/g, "")} ${unit}`); });
+  }
+  rose("no data", {}, async ({ $, tap }) => { await tap(`[data-range="week"]`); check($("#rose").textContent.includes("Keine Daten"), $("#rose").textContent); });
+  /* the methods of the forecast from the air pressure */
+  const method = (name, { use = "extended", change = 0, states = {}, rows = {}, config, now = 1015, lang = "de", more = {} }, run) => test(`forecast method: ${name}`, () => {
+    const u = (unit, extra) => ({ unit_of_measurement: unit, ...extra }), asked = [], ids = { pressure: "sensor.p", wind: "sensor.w", wind_direction: "sensor.d", solar_radiation: "sensor.s", raining: "binary_sensor.r", rain_total: "sensor.rt", weather: "weather.home" };
+    const all = { "sensor.p": [now, u("hPa")], ...states }, entities = Object.fromEntries(Object.entries(ids).filter(([, id]) => id in all));
+    return withCard("firehd8-weather-card", { language: lang, entities, ...(use ? { forecast_method: use } : {}), ...more }, makeHass(all, { config, callWS: async (msg) => {
+      asked.push(msg);
+      if (msg.type.startsWith("recorder")) return rows;
+      return Object.fromEntries(msg.entity_ids.map((id) => [id, id === "sensor.p" ? Array.from({ length: 25 }, (_, i) => ({ s: String(now - change * (24 - i) / 24), lu: Date.now() / 1000 - (24 - i) * 450 })) : []]));
+    } }), async (card) => {
+      await wait(60);
+      const text = card.shadowRoot.querySelector("#forecast > *").shadowRoot, $ = (sel) => { const el = text.querySelector(sel); return el && el.textContent; };
+      await run({ card, asked, text: $(".forecast"), sub: [...text.querySelectorAll(".sub")].map((el) => el.textContent), image: card._icon.picture.replace(/^clear-night$/, "sunny").replace("-night", "") });
+    });
+  });
+  const five = (list) => list.map(([hours, mean]) => ({ start: Date.now() - hours * H, mean })), DEG = { state_class: "measurement_angle" }, SUN = { "sun.sun": ["above_horizon", { elevation: 30 }] };
+  const letter = (name, options, want, why) => method(name, options, ({ sub }) => equal(sub, [`nächste ~12 h · ${options.use === null ? "Zambretti" : "Erweitert"} ${want}`, ...(why ? [why] : [])]));
+  const ALL = { "sensor.w": 10, "sensor.d": ["200", DEG], "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN };
+  method("Zambretti by default, without the other sensors", { use: null, states: { ...ALL, "binary_sensor.r": "on" } }, ({ sub, asked }) => { equal(sub, ["nächste ~12 h · Zambretti E"]); check(!asked.some((msg) => msg.period === "5minute"), "loads the other sensors"); });
+  letter("unknown name", { use: null, more: { forecast_method: "sager" }, states: ALL }, "E");
+  letter("extended with the pressure only", {}, "E");
+  letter("southerly wind", { states: { "sensor.w": 10, "sensor.d": "200" } }, "K", "Wind −8 hPa");
+  letter("northerly wind as text", { states: { "sensor.w": 10, "sensor.d": "NNO" } }, "B", "Wind +8 hPa");
+  letter("southern half of the earth", { states: { "sensor.w": 10, "sensor.d": "160" }, more: { forecast: { hemisphere: "south" } } }, "B", "Wind +8 hPa");
+  letter("calm", { states: { "sensor.w": 1, "sensor.d": "200" } }, "E");
+  letter("wind turned to the left", { states: { "sensor.w": 10, "sensor.d": ["200", DEG] }, rows: { "sensor.d": five([[6, 280], [0.5, 200]]) } }, "N", "Wind −12 hPa");
+  letter("wind turned to the right, over north", { states: { "sensor.w": 10, "sensor.d": ["20", DEG] }, rows: { "sensor.d": five([[6, 310], [0.5, 20]]) } }, "A", "Wind +12 hPa");
+  letter("clear sky", { states: { "sensor.s": [420, { unit_of_measurement: "W/m²" }], ...SUN } }, "E", "Wolken +3 hPa");
+  letter("overcast", { states: { "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN } }, "K", "Wolken −4 hPa");
+  letter("no more than 12 hPa", { states: ALL, rows: { "sensor.d": five([[6, 280], [0.5, 200]]) } }, "N", "Wind −12 · Wolken −4 hPa");
+  letter("rain", { states: { "binary_sensor.r": "on" } }, "P", "Regen");
+  letter("wet sensor without measurable rain", { states: { "binary_sensor.r": "on", "sensor.rt": 5 }, rows: {} }, "E");
+  letter("rain with rising pressure", { change: 3, now: 1030, states: { "binary_sensor.r": "on" } }, "I", "Regen");
+  letter("rain with falling pressure", { change: -3, now: 1030, states: { "binary_sensor.r": "on" } }, "U", "Regen");
+  letter("unavailable sensors", { states: { "sensor.w": "unavailable", "sensor.d": "unavailable", "sensor.s": "unavailable", "binary_sensor.r": "unavailable" } }, "E");
+  // The place is chosen so that it is noon or night there now
+  const place = (hour) => { const d = new Date(); return { latitude: 0, longitude: ((((hour - d.getUTCHours() - d.getUTCMinutes() / 60) * 15 + 180) % 360) + 360) % 360 - 180 }; }, day24 = (v) => ({ "sensor.s": five(Array.from({ length: 280 }, (_, i) => [24 - i / 12, v])) });
+  for (const [v, clouds] of [[900, 0], [560, 1], [330, 2], [100, 3]]) method(`${v} W/m² at noon`, { states: { "sensor.s": 5 }, config: place(12), rows: day24(v) }, ({ card }) => equal(card._surroundings().clouds, clouds));
+  for (const [v, clouds] of [[400, 0], [15, 3]]) method(`${v} W/m² in the last light, at night`, { states: { "sensor.s": 0 }, config: place(22), rows: day24(v) }, ({ card }) => equal(card._surroundings().clouds, clouds));
+  method("at night the weather entity knows the clouds", { states: { "sensor.s": 0, "weather.home": "partlycloudy" }, config: place(22), rows: day24(15) }, ({ card }) => equal(card._surroundings().clouds, 1));
+  method("no clouds long after the last light", { states: { "sensor.s": 0 }, config: place(22), rows: { "sensor.s": five([[15, 100], [20, 100]]) } }, ({ card }) => equal(card._surroundings().clouds, null));
+  for (const [change, text, image] of [[5, "Rasche Besserung, oft nicht von Dauer", "partly-cloudy"], [2, "Wetter wird besser", "fair"], [-2, "Wetter wird schlechter", "rain"], [-5, "Rasche Verschlechterung, windig", "windy"], [0, "Wenig Änderung", "partly-cloudy"]]) {
+    method(`trend only, ${change} hPa`, { use: "trend", change }, (x) => equal([x.text, x.sub, x.image], [text, ["Tendenz der letzten 3 h"], image]));
+  }
+  method("trend only, no change while it rains", { use: "trend", states: { "binary_sensor.r": "on" } }, ({ image }) => equal(image, "rain"));
+  method("trend only, no change, clouds from the sensor", { use: "trend", lang: "en", states: { "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN } }, (x) => equal([x.text, x.sub, x.image], ["Little change", ["pressure trend over 3 h"], "cloudy"]));
+  method("trend only, no change, weather entity", { use: "trend", states: { "weather.home": "fog" } }, ({ image }) => equal(image, "fog"));
   test("rooms page: wrong rooms are refused", () => { for (const rooms of ["x", [{}], [{ name: "Bad" }]]) { let failed = false; try { document.createElement("firehd8-weather-card").setConfig({ rooms }); } catch (e) { failed = true; } check(failed, JSON.stringify(rooms)); } });
 
   test("rooms page: editor", async () => {
@@ -652,6 +754,7 @@
       show(true, name);
     } catch (e) { failures.push(name); show(false, name, e.message); }
   };
+  if (parts > 1) tests.splice(0, Infinity, ...tests.filter((_, i) => i % parts === part - 1)); // every n-th test, so that all parts take equally long
   const views = tests.filter(([name]) => name.startsWith("view ")), others = tests.filter(([name]) => !name.startsWith("view "));
   for (const t of others) await execute(t, true);
   await Promise.all(Array.from({ length: 4 }, async () => { while (views.length) await execute(views.shift(), false); }));

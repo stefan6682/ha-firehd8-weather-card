@@ -22,6 +22,7 @@ views:
         idle_return: 60                         # seconds until it returns to the main page (0 = never)
         weather_icons: /local/weather_icons/    # weather images; without them: the drawn images of the card
         image_source: pressure                  # image on the Weather page: pressure (barometer) or weather (weather entity)
+        forecast_method: zambretti              # forecast from the pressure: zambretti, extended (also wind, clouds and rain) or trend (better or worse)
         altitude: 0                             # 0 = pressure sensor already reports sea-level pressure
         battery_low: 2.4                        # warning below this station battery voltage (0 = off)
         data_timeout: 10                        # warning after this many minutes without data (0 = off)
@@ -34,6 +35,7 @@ views:
         moon_phase: true                        # real moon phase in the night image
         station_symbols: true                   # battery and signal symbols (Station page)
         value_symbols: false                    # windmill, windsock, rain gauge, drops and thermometer beside the values
+        wind_rose: false                        # wind rose beside the wind chart (History page, subpage Wind)
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         night_mode: false                       # dimmed and warm at night
@@ -77,7 +79,7 @@ views:
           # Wind
           wind: sensor.outdoor_ws90_wetterstation_windgeschwindigkeit
           gust: sensor.outdoor_ws90_wetterstation_windboen
-          wind_direction: sensor.outdoor_ws90_wetterstation_windrichtung_text
+          wind_direction: sensor.outdoor_ws90_wetterstation_windrichtung
           beaufort: sensor.outdoor_ws90_wetterstation_windstarke
           beaufort_text: sensor.outdoor_ws90_wetterstation_windstarke_text
           # Sun

@@ -8,11 +8,12 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.46.0";
+const FHD8_VERSION = "1.47.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
   image_source: "pressure", // image on the Weather page: forecast from the barometer, or "weather": present condition of the weather entity
+  forecast_method: "zambretti", // or "extended": with wind, clouds and rain, or "trend": only the change of the pressure
   battery_low: 2.4, // V; the WS90 runs on two AA cells
   data_timeout: 10, // minutes; the WS90 sends every 8.8 s
   navigation: "text", // or "icons_text", "icons"
@@ -22,7 +23,7 @@ const DEFAULT_OPTIONS = {
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
   tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
-  value_symbols: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  value_symbols: false, wind_rose: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
@@ -41,7 +42,7 @@ const NUMBER_LOCALES = {
 const EFFECTS = ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
-  "value_symbols", "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
+  "value_symbols", "wind_rose", "color_scales", "colored_temperature", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
@@ -57,6 +58,8 @@ const TEXT = {
     lux: "Helligkeit", solar: "Sonnenstrahlung", rate: "Regen pro Stunde", week: "Regen Woche", month: "Regen Monat", year: "Regen Jahr", total: "Regen gesamt",
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
+    rose: "Windrose", rose_dir: "Häufigste Richtung", rose_gust: "Stärkste Böe aus", rose_calm: "Windstill", rose_speed: "Windgeschwindigkeit", over: "über",
+    rose_angle: "Für diesen Zeitraum braucht der Richtungssensor Grad und state_class: measurement_angle",
     highest: "Höchste", lowest: "Tiefste", sum: "Gesamt", rain_days: ["Regentag", "Regentage"], per_day_max: "Höchste pro Tag",
     reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
     advance: "Vorwarnung", alerts: "Amtliche Wetterwarnungen", alert_level: "Stufe", close: "Schließen", warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
@@ -75,6 +78,8 @@ const TEXT = {
     lux: "Brightness", solar: "Solar radiation", rate: "Rain per hour", week: "Rain this week", month: "Rain this month", year: "Rain this year", total: "Total rain",
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
+    rose: "Wind rose", rose_dir: "Most frequent direction", rose_gust: "Strongest gust from", rose_calm: "Calm", rose_speed: "Wind speed", over: "over",
+    rose_angle: "For this period, the direction sensor needs degrees and state_class: measurement_angle",
     highest: "Highest", lowest: "Lowest", sum: "Total", rain_days: ["rainy day", "rainy days"], per_day_max: "Highest per day",
     reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
     advance: "Early warning", alerts: "Official weather warnings", alert_level: "Level", close: "Close", warn_battery: "Battery low", warn_data: "No data for",
@@ -93,6 +98,20 @@ function tempColor(t, light) {
 
 // 16-point compass; German "O" (Ost) is accepted as well as "E"
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+/** Degrees of a wind direction in degrees or as compass text, else null. */
+function bearing(state) {
+  const text = String(state).trim().toUpperCase(), i = COMPASS.indexOf(text.replace(/O/g, "E"));
+  if (i >= 0) return i * 22.5;
+  const angle = /^-?\d+(\.\d+)?$/.test(text) ? Number(text) % 360 : null;
+  return angle < 0 ? angle + 360 : angle;
+}
+/** Mean of directions: 350 and 10 degrees are 0, not 180. */
+function meanBearing(list) {
+  const sum = (f) => list.reduce((a, v) => a + f((v * Math.PI) / 180), 0);
+  return ((Math.atan2(sum(Math.sin), sum(Math.cos)) * 180) / Math.PI + 360) % 360;
+}
+// Wind rose: limits of the three speeds in the unit of the sensor, about 5 and 10 km/h; twice or four times as much where it is windy
+const ROSE_STEPS = { "m/s": [1.5, 3], mph: [3, 6], kn: [3, 5] }, ROSE_COLORS = ["var(--blue)", "var(--sun)", "var(--orange)"];
 
 // Same class limits as iaq_text() in the ESPHome firmware
 const iaqColor = (v) => (v <= 100 ? "#0aac23" : v <= 150 ? "#fbb315" : v <= 200 ? "#f18a59" : "#dc3c3d");
@@ -419,6 +438,7 @@ ${BACKGROUND}
   <section data-page="history" hidden>
     <div class="hhead"><div class="topics"></div><div class="range">${Object.entries(RANGES).map(([range, text]) => `<b data-range="${range}" data-t="${text}"></b>`).join("")}</div></div>
     <div class="charts">
+      <div class="chart rose" id="rose" role="button" hidden></div>
       ${CHARTS.map((c) => `<div class="chart" data-chart="${c.id}"><div class="chead"></div><div class="plot"></div></div>`).join("")}
       <div class="chart forecast" id="forecast"></div>
     </div>
@@ -645,6 +665,12 @@ const FHD8_STYLE = `<style>
   .topics b.active { color: var(--fg); } .topics b.active span { border-bottom-color: ${BLUE}; } .ha .topics b.active span { border-bottom-color: var(--active); }
   .facts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; height: 11em; border: solid var(--line); border-width: 1px 0; margin-bottom: 1em; } .facts .value { font-size: 4.2em; } .facts .text { font-size: .42em; margin-left: .5em; }
   .charts.one { display: flex; } .charts.one .chart { flex: 1; }
+  .charts.one .rose { flex: 0 0 37em; cursor: pointer; } .rose .plot text { stroke: var(--bg); stroke-width: 5; paint-order: stroke; } .rose .plot .way { fill: var(--fg); stroke: none; }
+  .rose .chead .t { position: relative; top: .1em; } .rose .chead svg { flex: none; width: 2em; height: 2em; align-self: center; fill: none; stroke: var(--label); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rkey { display: flex; justify-content: center; gap: 1.2em; font-size: 1.45em; line-height: 1.6; color: var(--label); white-space: nowrap; } .rose i { display: inline-block; width: .8em; height: .8em; border-radius: .15em; margin-right: .4em; }
+  .charts.one .rose.large { flex: 1; flex-direction: row; gap: 4em; padding-top: 1em; } .rose.large .plot { flex: 1.25; } .rinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .rinfo p { margin: 0; padding: .9em 0; border-bottom: 1px solid var(--line); } .rinfo small { display: block; font-size: 1.6em; color: var(--label); } .rinfo p b { font-size: 3.6em; font-weight: 400; } .rinfo p span { font-size: 1.8em; margin-left: .5em; }
+  .rinfo > small { margin: 1.2em 0 .3em; } .rinfo div:not(.chead) { display: flex; align-items: baseline; font-size: 1.7em; line-height: 1.75; } .rinfo div:not(.chead) b { font-weight: 400; margin-left: auto; }
   .range b { font-weight: normal; cursor: pointer; padding: .5em .3em; }
   .range b::before { content: attr(data-label); display: block; font-size: 1.6em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: var(--label); border: 1px solid var(--dim); }
   .range b.active::before { color: var(--on-active, #fff); background: var(--active); border-color: var(--active); }
@@ -717,6 +743,7 @@ const FHD8_STYLE = `<style>
   .narrow .stars .meteor { left: 28em; }
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
+  .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
   .narrow .range b::before { font-size: 1.7em; }
   .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; }
   .narrow .facts { height: auto; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.2em 0; padding: 1.2em 0; } .narrow .facts .cell { grid-column: span var(--span, 2); } .narrow .facts .value { font-size: 3.2em; white-space: normal; }
@@ -901,6 +928,8 @@ const ZAMBRETTI_TEXT = {
     X: "Rain, very unsettled", Y: "Stormy, may improve", Z: "Stormy, much rain",
     rising_fast: "Rising rapidly", rising: "Rising", steady: "Steady", falling: "Falling", falling_fast: "Falling rapidly",
     collecting: "Collecting pressure history…", noweather: "Weather entity unavailable", unavailable: "Pressure sensor unavailable", unknown: "Entity not found:",
+    better_fast: "Quick improvement, often not for long", better: "Weather is improving", same: "Little change", worse: "Weather is getting worse", worse_fast: "Quickly getting worse, windy",
+    extended: "Extended", trend: "pressure trend over", wind: "wind", clouds: "clouds", rain_now: "rain now",
     next: "next ~12 h", sealevel: "sea level", fog: "Fog", now: "now",
   },
   de: {
@@ -918,6 +947,8 @@ const ZAMBRETTI_TEXT = {
     X: "Regen, sehr unbeständig", Y: "Stürmisch, evtl. Besserung", Z: "Stürmisch, viel Regen",
     rising_fast: "Stark steigend", rising: "Steigend", steady: "Gleichbleibend", falling: "Fallend", falling_fast: "Stark fallend",
     collecting: "Sammle Luftdruckverlauf…", noweather: "Wetter-Entität nicht verfügbar", unavailable: "Luftdrucksensor nicht verfügbar", unknown: "Entität nicht gefunden:",
+    better_fast: "Rasche Besserung, oft nicht von Dauer", better: "Wetter wird besser", same: "Wenig Änderung", worse: "Wetter wird schlechter", worse_fast: "Rasche Verschlechterung, windig",
+    extended: "Erweitert", trend: "Tendenz der letzten", wind: "Wind", clouds: "Wolken", rain_now: "Regen",
     next: "nächste ~12 h", sealevel: "Meereshöhe", fog: "Nebel", now: "jetzt",
   },
 };
@@ -941,6 +972,40 @@ function zambretti(p, trend, month, south, seasonAdjust) {
   else if (trend === "rising") i = Math.round(185 - 0.16 * p) - 20 + (seasonAdjust && !summer ? 1 : 0); // rising in winter: less good
   else i = Math.round(144 - 0.13 * p) - 10;
   return letters[Math.min(letters.length - 1, Math.max(0, i))];
+}
+
+/**
+ * Forecast method "extended": own corrections of the pressure, in hPa, before the forecaster looks up its letter. Each one is left out without a value.
+ * angle: wind from, in degrees; turn: change of the wind direction in 6 h, clockwise positive; clouds: 0 (clear) to 3 (overcast); wet: it is raining.
+ */
+function extended(p, trend, month, south, seasonAdjust, { angle, turn, clouds, wet }) {
+  const from = angle == null ? null : south ? 180 - angle : angle, right = (south ? -1 : 1) * (turn || 0);
+  const wind = (from == null ? 0 : 8 * Math.cos(((from - 20) * Math.PI) / 180)) // northerly wind is better than the pressure says, southerly wind worse
+    + (right >= 45 ? 4 : right <= -45 ? -4 : 0); // turning to the right: the low has passed, to the left: the next one comes
+  const sky = clouds == null ? 0 : [3, 0, -2, -4][clouds], letter = zambretti(p + Math.min(12, Math.max(-12, wind + sky)), trend, month, south, seasonAdjust);
+  const least = { rising: "I", steady: "P", falling: "U" }[trend]; // while it rains, the forecast has to know about it
+  return { letter: wet && letter < least ? least : letter, wind, sky };
+}
+// Forecast method "trend": text, image by day and by night, and a letter for the colour. No image: the present weather
+const TREND_FORECASTS = {
+  rising_fast: ["better_fast", "partly-cloudy", "D"], rising: ["better", "fair", "A"], steady: ["same", null, "J"], falling: ["worse", "rain", "P"], falling_fast: ["worse_fast", "windy", "Z"],
+};
+const CLOUD_IMAGES = ["sunny", "partly-cloudy", "cloudy", "cloudy"];
+const dayAndNight = (name) => [name, { sunny: "clear-night", fair: "fair-night", "partly-cloudy": "partly-cloudy-night", cloudy: "cloudy-night" }[name] || name];
+// Clouds from the condition of a weather entity
+const CONDITION_CLOUDS = { sunny: 0, "clear-night": 0, partlycloudy: 1, "windy-variant": 2, cloudy: 3, fog: 3, rainy: 3, pouring: 3, snowy: 3, "snowy-rainy": 3, hail: 3, lightning: 3, "lightning-rainy": 3 };
+/** Radiation of a clear sky in W/m² at a height of the sun in degrees (Haurwitz formula). */
+function clearSky(height) {
+  const sin = Math.sin((height * Math.PI) / 180);
+  return sin > 0 ? 1098 * sin * Math.exp(-0.057 / sin) : 0;
+}
+const LUX = 126.7; // lx per W/m² of sunlight
+/** Height of the sun in degrees, to about 0.1. */
+function sunHeight(ms, latitude, longitude) {
+  const rad = Math.PI / 180, d = ms / DAY - 10957.5, g = (357.529 + 0.98560028 * d) * rad;
+  const l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, tilt = 23.439 * rad;
+  const declination = Math.asin(Math.sin(tilt) * Math.sin(l)), hour = (280.46062 + 360.98564737 * d + longitude) * rad - Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l));
+  return Math.asin(Math.sin(latitude * rad) * Math.sin(declination) + Math.cos(latitude * rad) * Math.cos(declination) * Math.cos(hour)) / rad;
 }
 
 const HPA = { pa: 0.01, kpa: 10, inhg: 33.8639, mmhg: 1.33322, psi: 68.9476 };
@@ -1023,6 +1088,7 @@ class FireHd8PressureForecast extends HTMLElement {
     const source = this._hass && this._config && this._pressure;
     if (!source || this._fetching) return;
     this._fetching = true;
+    if (this._more) this._card._fetchSurroundings();
     const id = source.entity_id, unit = source.attributes.unit_of_measurement, end = Date.now(), attribute = id !== this._config.entity;
     let history = this._history || [];
     try {
@@ -1094,14 +1160,33 @@ class FireHd8PressureForecast extends HTMLElement {
     return { name: images[night ? 1 : 0], text: CONDITION_TEXT[key][this._card._lang === "de" ? 1 : 0], source: s.attributes.friendly_name || this._config.weather };
   }
 
-  /** Image for a letter: by day or night, snow or sleet when it is cold, fog when it is humid. */
-  _image(letter) {
-    if (!letter) return { name: "haze", fog: "" }; // dimmed, while the history is collected
-    let name = byLetter(LETTER_IMAGES, letter)[this._night() ? 1 : 0];
+  /** Does the method need more than the pressure? */
+  get _more() { return ["extended", "trend"].includes(this._config.method); }
+
+  /** Forecast by the chosen method: { text, source, images: [day, night], color, why }; null without a trend. */
+  _outlook(current, trend, t, fmt) {
+    if (!trend) return null;
+    const c = this._config, now = this._more ? this._card._surroundings() : null;
+    if (c.method === "trend") {
+      const [text, name, mood] = TREND_FORECASTS[trend.label], condition = this._hass.states[c.weather];
+      const images = name ? dayAndNight(name) : now.wet ? ["rain", "rain"] : (condition && CONDITION_IMAGES[condition.state]) || dayAndNight(CLOUD_IMAGES[now.clouds != null ? now.clouds : 1]);
+      return { text: t[text], source: `${t.trend} ${this._hours("trend_hours", 3)} h`, images, color: byLetter(MOODS, mood), why: "" };
+    }
+    const input = [current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust];
+    const x = c.method === "extended" ? extended(...input, now) : null, letter = x ? x.letter : zambretti(...input), signed = (v) => (v > 0 ? "+" : "") + fmt(v, 0);
+    const parts = !x ? [] : [["wind", now.angle, x.wind], ["clouds", now.clouds, x.sky]].filter(([, known]) => known != null).map(([key, , v]) => `${t[key]} ${signed(v)}`);
+    const why = [parts.length ? `${parts.join(" · ")} hPa` : "", x && now.wet ? t.rain_now : ""].filter(Boolean).join(" · ");
+    return { text: t[letter], source: `${t.next} · ${x ? t.extended : "Zambretti"} ${letter}`, images: byLetter(LETTER_IMAGES, letter), color: byLetter(MOODS, letter), why };
+  }
+
+  /** Image for a forecast: by day or night, snow or sleet when it is cold, fog when it is humid. */
+  _image(outlook) {
+    if (!outlook) return { name: "haze", fog: "" }; // dimmed, while the history is collected
+    let name = outlook.images[this._night() ? 1 : 0];
     const t = this._value("temperature_entity"), humidity = this._value("humidity_entity"), storm = name.startsWith("thunderstorm");
     if (t != null && name === "rain" && t <= 2) name = t <= 0 ? "snow" : "sleet";
     else if (t != null && storm && t <= 0) name = "snowstorm";
-    else if (name !== "rain" && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
+    else if (!["rain", "windy"].includes(name) && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
       return { name: "fog", fog: ` · ${ZAMBRETTI_TEXT[this._card._lang].fog} (${this._card._fmt(humidity, 0)} %)` };
     }
     return { name, fog: "" };
@@ -1115,7 +1200,7 @@ class FireHd8PressureForecast extends HTMLElement {
     if (s && s.entity_id !== this._historyOf) { this._historyOf = s.entity_id; this._history = null; }
     if (s && !this._history) this._fetchHistory();
     else if (s) this._addLive(s);
-    const key = [s ? [s.entity_id, s.state, s.last_updated] : "", weather ? weather.state : "", this._night(), this._value("temperature_entity"), this._value("humidity_entity")].join("|");
+    const key = [s ? [s.entity_id, s.state, s.last_updated] : "", weather ? weather.state : "", this._night(), this._value("temperature_entity"), this._value("humidity_entity"), this._more ? Object.values(this._card._surroundings()) : ""].join("|");
     if (!force && key === this._key) return;
     this._key = key;
     this._render(s);
@@ -1132,30 +1217,31 @@ class FireHd8PressureForecast extends HTMLElement {
       return;
     }
     const trend = current != null && this._history && this._trend(current);
-    const letter = trend ? zambretti(current, trend.trend, new Date().getMonth() + 1, c.hemisphere === "south", c.season_adjust) : null;
+    const outlook = this._outlook(current, trend, t, fmt);
     // The weather entity is chosen for the image, or it takes the place of a barometer without a value or without enough history
     const barometer = current != null && s.entity_id === c.entity;
-    const reported = condition && (current == null || (icon && (c.image_source === "weather" || !barometer || (this._history && !letter))));
-    const { name, fog } = reported ? { name: condition.name, fog: "" } : this._image(letter), url = pictureUrl(c.weather_icons, name);
-    const text = reported ? condition.text : letter ? t[letter] : t.collecting;
+    const reported = condition && (current == null || (icon && (c.image_source === "weather" || !barometer || (this._history && !outlook))));
+    const { name, fog } = reported ? { name: condition.name, fog: "" } : this._image(outlook), url = pictureUrl(c.weather_icons, name);
+    const text = reported ? condition.text : outlook ? outlook.text : t.collecting;
     const image = (cls) => {
-      if (!letter && !reported) cls += " nodata";
+      if (!outlook && !reported) cls += " nodata";
       // Browsers keep files from /local/ for weeks: with another version they load replaced images
       return `<img alt="" ${pictureAttributes(name, url && `${url}?v=${encodeURIComponent(c.image_version)}`, cls)}>${drawPicture(name, cls)}`;
     };
     if (icon) {
       this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
-      this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${fog}` : text;
+      this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${outlook.why ? ` · ${outlook.why}` : ""}${fog}` : text;
       return;
     }
     const arrow = { rising_fast: "arrow-up-bold", rising: "arrow-top-right", steady: "arrow-right", falling: "arrow-bottom-right", falling_fast: "arrow-down-bold" };
-    this.style.setProperty("--accent", `var(${letter ? byLetter(MOODS, letter) : "--pfc-change, #9aa0a6"})`);
+    this.style.setProperty("--accent", `var(${outlook ? outlook.color : "--pfc-change, #9aa0a6"})`);
     const main = `${style}
       <div class="main">
         ${image("weather-img")}
         <div>
           <div class="forecast">${text}</div>
-          <div class="sub">${reported ? `${t.now} · ${esc(condition.source)}` : letter ? `${t.next} · Zambretti ${letter}${fog}` : ""}</div>
+          <div class="sub">${reported ? `${t.now} · ${esc(condition.source)}` : outlook ? `${outlook.source}${fog}` : ""}</div>${!reported && outlook && outlook.why ? `
+          <div class="sub">${outlook.why}</div>` : ""}
         </div>
       </div>`;
     this.shadowRoot.innerHTML = current == null ? main : `${main}
@@ -1246,7 +1332,7 @@ const FORM_GROUPS = [
   { title: ["Wind", "Wind"], icon: "mdi:weather-windy", keys: {
     wind: ["Wind speed", "Windgeschwindigkeit"],
     gust: ["Gusts", "Böen"],
-    wind_direction: ["Wind direction (text)", "Windrichtung (Text)"],
+    wind_direction: ["Wind direction (degrees or text)", "Windrichtung (Grad oder Text)"],
     beaufort: ["Wind force (Bft)", "Windstärke (Bft)"],
     beaufort_text: ["Wind force (text)", "Windstärke (Text)"],
   } },
@@ -1290,6 +1376,7 @@ const FORM_LABELS = {
   altitude: ["Sensor altitude (0 = already sea-level pressure)", "Höhe des Sensors (0 = bereits Meereshöhe)"],
   navigation: ["Navigation", "Navigation"],
   fields: ["Fields in this order, at most 12 (empty = standard). Any entity: type its ID", "Felder in dieser Reihenfolge, höchstens 12 (leer = Standard). Beliebige Entität: ID eintippen"],
+  forecast_method: ["Forecast from the pressure by", "Vorhersage aus dem Luftdruck nach"],
   image_source: ["Image on the Weather page from", "Bild auf der Wetterseite aus"],
   station_image: ["Own picture, e.g. /local/station.jpg (empty = drawing)", "Eigenes Bild, z. B. /local/station.jpg (leer = Zeichnung)"],
   station_name: ["Model of the station (empty = from Home Assistant)", "Modell der Station (leer = aus Home Assistant)"],
@@ -1318,6 +1405,7 @@ const FORM_LABELS = {
   night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
   value_symbols: ["Moving symbols beside wind, gusts, rain, humidity and indoor temperature", "Bewegte Symbole neben Wind, Böen, Regen, Luftfeuchte und Innentemperatur"],
+  wind_rose: ["Wind rose on the Wind subpage of the History page", "Windrose auf der Unterseite Wind im Verlauf"],
   label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
   background_sunny: ["Sunshine (day)", "Sonnenschein (Tag)"],
   background_stars: ["Stars (clear night)", "Sterne (klare Nacht)"],
@@ -1373,8 +1461,9 @@ function buildConfigForm() {
       ...FORM_GROUPS.filter((g) => g.keys.warning).map(group),
       { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
         schema: [sensor("pressure")] },
-      { name: "", type: "expandable", title: l ? "Wetterbilder und Höhe" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
+      { name: "", type: "expandable", title: l ? "Vorhersageart, Wetterbilder und Höhe" : "Forecast method, weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
+          { name: "forecast_method", selector: options([["zambretti", "Zambretti: pressure, trend and season", "Zambretti: Luftdruck, Tendenz und Jahreszeit"], ["extended", "Extended: also wind, clouds and rain", "Erweitert: auch Wind, Wolken und Regen"], ["trend", "Trend only: better or worse", "Nur Tendenz: besser oder schlechter"]]) },
           { name: "image_source", selector: options([["pressure", "Barometer: forecast for the next 12 hours", "Barometer: Vorhersage für die nächsten 12 Stunden"], ["weather", "Weather entity: weather now", "Wetter-Entität: Wetter jetzt"]]) },
           { name: "weather_icons", selector: { text: {} } },
           { name: "altitude", selector: number(0, 5000, "m") },
@@ -1553,6 +1642,8 @@ class FireHd8WeatherCard extends HTMLElement {
     this._week = null;
     this._rain24 = null;
     this._long = {}; // 30 days and 1 year
+    this._around = null; // for the forecast: wind direction and brightness of the last 24 hours
+    this._roses = {}; // hourly wind for the wind rose: 7 days, 30 days and 1 year
     this._range = "day";
     this._topic = "overview";
     this._today = null;
@@ -1730,6 +1821,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const room = e.target.closest("[data-room]"), heat = e.target.closest("[data-heat]"), mode = e.target.closest("[data-mode]");
       if (range) this._setRange(range.dataset.range);
       else if (topic) this._setTopic(topic.dataset.topic);
+      else if (e.target.closest("#rose")) this._openRose(!this._roseLarge);
       else if (heat) this._changeTarget(Number(heat.dataset.heat));
       else if (mode) this._changeMode(mode.dataset.mode);
       else if (room) this._openRoom(room.dataset.room === "" ? null : Number(room.dataset.room));
@@ -1761,6 +1853,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._openAlerts(false);
     this._page = page;
     this._topic = this._$(`[data-topic="${topic}"]`) ? topic : "overview";
+    this._roseLarge = false;
     this._layoutCharts();
     this._$$("section").forEach((s) => { s.hidden = s.dataset.page !== page; });
     this._$$("button").forEach((b) => b.classList.toggle("active", b.dataset.goto === page));
@@ -2537,7 +2630,7 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     const add = (box, view) => {
       const el = document.createElement("firehd8-pressure-forecast");
-      el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
+      el.setup(this, { entity: e.pressure, weather: e.weather, image_source: c.image_source, method: c.forecast_method, altitude: c.altitude, weather_icons: c.weather_icons, temperature_entity: e.temperature, humidity_entity: e.humidity,
         ...(c.forecast || {}), image_fit: c.image_fit, view });
       box.replaceChildren(el);
       el.hass = this._hass;
@@ -2596,6 +2689,15 @@ class FireHd8WeatherCard extends HTMLElement {
     return !s || !isFinite(parseFloat(s.state));
   }
 
+  /** Wind direction from a sensor in degrees or with text: { angle, text }, null if unknown. */
+  _direction() {
+    const s = this._state("wind_direction"), known = s && !["unknown", "unavailable", ""].includes(s.state), angle = known ? bearing(s.state) : null;
+    return { angle, text: !known ? null : isNaN(s.state) ? s.state : this._compass(angle) };
+  }
+
+  /** 16-point compass text in the language of the card. */
+  _compass(angle) { return COMPASS[Math.round(angle / 22.5) % 16].replace(/E/g, TEXT[this._lang].east); }
+
   _entityFor(key) {
     if (isEntity(key)) return key;
     if (key === "pressure") return (this._state(key) || {}).entity_id || this._config.entities.pressure;
@@ -2641,6 +2743,60 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 
   /** What the background shows: { sun, stars, few, rain, drops, heavy, snow, thunder, fog, wind }. */
+  /** Is it wet, only with single drops, and how much rain falls? */
+  _rainNow(sky) {
+    // The station decides if it rains. Without contact its last report may be hours old: then ask the weather entity
+    const flag = this._stationSilent() ? null : this._state("raining");
+    const known = flag && ["on", "off"].includes(flag.state);
+    const rate = this._stationSilent() ? null : this._rainRate();
+    const wet = known ? flag.state === "on" : rate > 0 || /rain|pouring|snowy|hail/.test(sky);
+    // The sensor is wet but the counter does not rise: drizzle or single drops, too little to measure
+    return { wet, drops: known && wet && rate === 0, rate };
+  }
+
+  /** Mean wind direction and radiation of the last 24 hours in steps of 5 minutes, for the forecast methods that need more than the pressure. */
+  async _fetchSurroundings() {
+    const old = this._around, e = this._config.entities, dir = this._state("wind_direction"), sun = e[this._sunKey];
+    if (!this._hass || (old && Date.now() - old.fetched < 4 * 60000)) return;
+    const around = (this._around = { rows: {}, ...old, fetched: Date.now() });
+    const ids = { angle: dir && dir.attributes.state_class === "measurement_angle" ? e.wind_direction : null, sun }, wanted = Object.values(ids).filter(Boolean); // only then its mean is right
+    if (!wanted.length) return;
+    try {
+      const res = await this._hass.callWS({ type: "recorder/statistics_during_period", period: "5minute", start_time: new Date(Date.now() - DAY).toISOString(), end_time: new Date().toISOString(), statistic_ids: wanted, types: ["mean"] });
+      for (const [key, id] of Object.entries(ids)) around.rows[key] = ((id && res[id]) || []).filter((r) => r.mean != null).map((r) => ({ t: typeof r.start === "number" ? r.start : Date.parse(r.start), v: r.mean }));
+    } catch (err) {
+      console.warn("firehd8-weather-card: statistics fetch failed", err);
+    }
+    for (const el of this._embedded) if (el._update) el._update(true);
+  }
+
+  /** Wind direction, its change in 6 hours, clouds and rain; null where unknown. */
+  _surroundings() {
+    const now = Date.now(), silent = this._stationSilent(), rows = (this._around || { rows: {} }).rows, unit = this._unit("wind"), speed = this._num("wind");
+    const entity = this._state("weather"), sky = entity ? entity.state : "", between = (from, to) => (rows.angle || []).filter((r) => r.t >= now - from * HOUR && r.t < now - to * HOUR).map((r) => r.v);
+    const calm = speed != null && speed * (KMH[unit] || 1) < 2, recent = between(1, 0), before = between(6.5, 5.5);
+    const angle = silent || calm ? null : recent.length ? meanBearing(recent) : this._direction().angle;
+    const turn = angle == null || !recent.length || !before.length ? null : ((angle - meanBearing(before) + 540) % 360) - 180;
+    const { wet, drops } = this._rainNow(sky);
+    return { angle: angle == null ? null : Math.round(angle), turn: turn == null ? null : Math.round(turn), clouds: this._clouds(sky, silent, rows.sun || []), wet: wet && !drops };
+  }
+
+  /** Clouds from 0 (clear) to 3 (overcast): the measured brightness compared with a clear sky. In the dark the weather entity, else the last hour with enough light. */
+  _clouds(sky, silent, rows) {
+    const { latitude, longitude } = this._hass.config || {}, key = this._sunKey, now = Date.now(), unit = this._unit(key).toLowerCase(), s = this._hass.states["sun.sun"];
+    const factor = key === "solar_radiation" ? 1 : (unit === "klx" ? 1000 : 1) / LUX, placed = latitude != null && longitude != null, enough = 10; // degrees
+    const level = (list) => { const share = list.reduce((a, r) => a + r.v * factor, 0) / list.reduce((a, r) => a + clearSky(r.h), 0); return [0.7, 0.45, 0.25].filter((limit) => share < limit).length; };
+    const height = placed ? sunHeight(now, latitude, longitude) : s ? parseFloat(s.attributes.elevation) : NaN, live = silent ? null : this._num(key);
+    const light = !placed ? [] : rows.filter((r) => r.t > now - 14 * HOUR).map((r) => ({ ...r, h: sunHeight(r.t + 150000, latitude, longitude) })).filter((r) => r.h >= enough);
+    if (height >= enough) {
+      const recent = light.filter((r) => r.t >= now - HOUR);
+      if (recent.length && !silent) return level(recent);
+      if (live != null) return level([{ v: live, h: height }]);
+    }
+    if (sky in CONDITION_CLOUDS) return CONDITION_CLOUDS[sky];
+    return light.length ? level(light.filter((r) => r.t > light[light.length - 1].t - HOUR)) : null;
+  }
+
   _weatherNow() {
     const c = this._config, demo = c.background_effect;
     if (EFFECTS.includes(demo)) {
@@ -2648,13 +2804,7 @@ class FireHd8WeatherCard extends HTMLElement {
         snow: demo === "snow", thunder: demo === "thunderstorm", fog: demo === "fog", wind: demo === "wind" };
     }
     const entity = this._state("weather"), sky = entity ? entity.state : "";
-    // The station decides if it rains. Without contact its last report may be hours old: then ask the weather entity
-    const flag = this._stationSilent() ? null : this._state("raining");
-    const known = flag && ["on", "off"].includes(flag.state);
-    const rate = this._stationSilent() ? null : this._rainRate();
-    const wet = known ? flag.state === "on" : rate > 0 || /rain|pouring|snowy|hail/.test(sky);
-    // The sensor is wet but the counter does not rise: drizzle or single drops, too little to measure
-    const drops = known && wet && rate === 0;
+    const { wet, drops, rate } = this._rainNow(sky);
     const t = this._num("temperature"), celsius = t != null && this._unit("temperature").includes("F") ? (t - 32) * 5 / 9 : t;
     // The rain sensor of the station hardly notices dry snow, so the weather entity may report that alone
     const snow = /snowy/.test(sky) || (wet && celsius != null && celsius <= 1);
@@ -2682,7 +2832,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /**
    * Direct sunshine: the measured brightness compared with a clear sky at the present height of the sun
-   * (Haurwitz formula, 126.7 lx per W/m²), so a low winter sun counts as well.
+   * so a low winter sun counts as well.
    */
   _sunshine(sky) {
     const s = this._hass.states["sun.sun"], lux = this._stationSilent() ? null : this._num("illuminance");
@@ -2692,8 +2842,7 @@ class FireHd8WeatherCard extends HTMLElement {
     let clear = 40000; // height of the sun unknown
     if (!isNaN(height)) {
       if (height < 3) return (this._sunny = false); // too low for a reliable comparison
-      const sin = Math.sin((height * Math.PI) / 180);
-      clear = 1098 * sin * Math.exp(-0.057 / sin) * 126.7;
+      clear = clearSky(height) * LUX;
     }
     const measured = lux * (this._unit("illuminance").toLowerCase() === "klx" ? 1000 : 1);
     // Two limits, so that it does not flicker when small clouds pass
@@ -2746,8 +2895,7 @@ class FireHd8WeatherCard extends HTMLElement {
       bg.classList.toggle(name, !!on);
     }
     // Rain and snow fall slanted, away from the side the wind comes from
-    const dir = this._state("wind_direction"), i = dir ? COMPASS.indexOf(dir.state.trim().toUpperCase().replace(/O/g, "E")) : -1;
-    const east = i < 0 ? 0 : Math.sin((i * 22.5 * Math.PI) / 180);
+    const { angle } = this._direction(), east = angle == null ? 0 : Math.sin((angle * Math.PI) / 180);
     const slant = `${Math.round(Math.min(20, (this._num("wind") || 0) * 0.6) * east)}deg`;
     if (slant !== this._slant) { this._slant = slant; bg.style.setProperty("--slant", slant); }
     bg.classList.toggle("west", east > 0.1); // wind from the east blows to the left
@@ -3134,6 +3282,7 @@ class FireHd8WeatherCard extends HTMLElement {
       el.textContent = this._num(el.dataset.u) == null ? "" : this._unit(el.dataset.u);
     });
     const text = (key) => {
+      if (key === "wind_direction") return this._direction().text;
       const s = this._state(key);
       return !s || ["unknown", "unavailable", ""].includes(s.state) ? null : s.state;
     };
@@ -3142,17 +3291,16 @@ class FireHd8WeatherCard extends HTMLElement {
     this._updateAlert();
 
     // The arrow points where the wind blows to (NW wind -> arrow to SE)
-    const dir = text("wind_direction");
-    const i = dir ? COMPASS.indexOf(dir.trim().toUpperCase().replace(/O/g, "E")) : -1;
+    const { angle, text: dir } = this._direction();
     if (this._$("#dir")) {
       this._$("#dir").textContent = dir || "–";
-      this._$("#arrow").style.visibility = i < 0 ? "hidden" : "visible";
-      this._$("#arrow").style.transform = `rotate(${i * 22.5 + 180}deg)`;
+      this._$("#arrow").style.visibility = angle == null ? "hidden" : "visible";
+      this._$("#arrow").style.transform = `rotate(${angle + 180}deg)`;
       // The compass needle sits where the wind comes from
       this._$("#dirname").textContent = dir || "–";
       this._$("#dirname").classList.toggle("long", !!dir && dir.trim().length > 2);
-      this._$("#needle").style.visibility = i < 0 ? "hidden" : "visible";
-      this._$("#needle").setAttribute("transform", `rotate(${i * 22.5})`);
+      this._$("#needle").style.visibility = angle == null ? "hidden" : "visible";
+      this._$("#needle").setAttribute("transform", `rotate(${angle || 0})`);
     }
     this._updateGraphics();
     this._updateBackground();
@@ -3222,7 +3370,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const button = (id, label) => `<b data-topic="${id}" role="button"><span data-t="${label}"></span></b>`;
     this._$(".topics").innerHTML = topics.length ? button("overview", "overview") + topics.map(([id, topic]) => button(id, topic.label)).join("") : "";
     const known = (key) => e[key] || !(key in FIELDS) || RAIN_SUMS.includes(key); // the others are calculated
-    const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`),
+    const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`).replace(/<span class="unit".*?<\/span>/, ""),
       beaufort: cell("beaufort", "bft", 0).replace(/<span class="unit".*?<\/span>/, "").replace("</div></div>", `<span class="text" data-text="beaufort_text"></span></div></div>`) };
     this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => `<div class="facts" data-facts="${id}" hidden>${topic.values.filter(([key]) => known(key))
       .map(([key, label, digits]) => special[key] || (key in FIELDS || key.startsWith("temperature") ? cell(key, label, digits).replace(/data-u="temperature_\w+"/, `data-u="temperature"`)
@@ -3232,6 +3380,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _setTopic(topic) {
     this._topic = topic;
+    this._roseLarge = false;
     this._layoutCharts();
     this._drawCharts();
     if (this._needsRainSums()) this._fetchRainSums();
@@ -3242,14 +3391,113 @@ class FireHd8WeatherCard extends HTMLElement {
   _layoutCharts() {
     const topic = TOPICS[this._topic], day = this._range === "day";
     this._$$("[data-topic]").forEach((b) => b.classList.toggle("active", b.dataset.topic === this._topic));
-    this._$$("[data-facts]").forEach((el) => { el.hidden = el.dataset.facts !== this._topic; });
+    const rose = this._topic === "wind" && this._hasRose, large = rose && this._roseLarge;
+    this._$("#rose").hidden = !rose;
+    this._$("#rose").classList.toggle("large", !!large);
+    this._$$("[data-facts]").forEach((el) => { el.hidden = el.dataset.facts !== this._topic || large; });
     this._$(".charts").classList.toggle("one", !!topic);
     this._$$(".chart[data-chart]").forEach((el) => {
       const c = CHARTS.find((x) => x.id === el.dataset.chart);
       el._pick = null;
-      el.hidden = topic ? c.id !== topic.chart : !!c.own || (!!c.week && day);
+      el.hidden = topic ? c.id !== topic.chart || large : !!c.own || (!!c.week && day);
     });
     this._$("#forecast").hidden = !!topic || !day;
+  }
+
+  get _hasRose() { const e = this._config.entities; return this._config.wind_rose === true && !!e.wind_direction && !!(e.wind || e.gust); }
+
+  _openRose(large) {
+    this._roseLarge = large;
+    this._layoutCharts();
+    this._drawCharts();
+  }
+
+  /** Hourly mean values for the wind rose. The mean of a direction is only right for sensors with an angle. */
+  async _fetchRose(range) {
+    const old = this._roses[range], state = this._state("wind_direction"), e = this._config.entities, roses = this._roses;
+    if (!this._hass) return;
+    if (!state || ["unknown", "unavailable"].includes(state.state)) { if (!old) { roses[range] = { failed: true }; this._drawRose(); } return; } // its attributes are missing then
+    if (state.attributes.state_class !== "measurement_angle") { roses[range] = { angle: false }; this._drawRose(); return; }
+    if (old && (old.loading || (old.points && Date.now() - old.fetched < { week: 10, month: 60, year: 360 }[range] * 60000))) return;
+    const rose = (roses[range] = { ...old, angle: true, loading: true }), d = new Date(new Date().setHours(0, 0, 0, 0)), y = d.getFullYear(), m = d.getMonth();
+    const start = range === "year" ? new Date(y, m - 11, 1) : new Date(y, m, d.getDate() + 1 - (range === "week" ? WEEK_DAYS : 30));
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period", period: "hour", start_time: start.toISOString(), end_time: new Date().toISOString(),
+        statistic_ids: [e.wind_direction, e.wind, e.gust].filter(Boolean), types: ["mean", "max"],
+      });
+      const hours = new Map();
+      for (const [key, id, type] of [["dir", e.wind_direction, "mean"], ["speed", e.wind || e.gust, "mean"], ["gust", e.gust, "max"]]) {
+        for (const r of res[id] || []) if (r[type] != null) hours.set(r.start, { ...hours.get(r.start), [key]: r[type] });
+      }
+      Object.assign(rose, { points: [...hours.values()], fetched: Date.now() });
+    } catch (err) {
+      console.warn("firehd8-weather-card: statistics fetch failed", err);
+      if (!rose.points) rose.failed = true;
+    } finally {
+      rose.loading = false;
+    }
+    this._drawRose();
+  }
+
+  /** How often the wind comes from each of 16 directions, and how strong; null while loading. */
+  _roseData() {
+    let points = (this._roses[this._range] || {}).points;
+    if (this._range === "day") {
+      const data = this._data || {}, dir = data.wind_direction, speed = data[this._config.entities.wind ? "wind" : "gust"] || [];
+      points = dir && dir.map((v, i) => ({ dir: v, speed: speed[i], gust: (data.gust || [])[i] }));
+    }
+    if (!points) return null;
+    const unit = this._unit(this._config.entities.wind ? "wind" : "gust"), speeds = points.map((p) => p.speed).filter((v) => v != null);
+    const base = ROSE_STEPS[unit] || [5, 10], factor = [1, 2, 4].find((f) => f === 4 || speeds.filter((v) => v >= base[1] * f).length <= speeds.length / 3), steps = base.map((s) => s * factor), rose = { unit, steps, calm: 0, n: 0, ways: COMPASS.map(() => [0, 0, 0]), gust: null };
+    for (const { dir, speed, gust } of points) {
+      if (gust != null && dir != null && (!rose.gust || gust > rose.gust.v)) rose.gust = { v: gust, dir };
+      if (speed == null) continue;
+      const calm = speed * (KMH[unit] || 1) < 1; // wind force 0
+      if (!calm && dir == null) continue;
+      rose.n++;
+      if (calm) rose.calm++;
+      else rose.ways[Math.round(dir / 22.5) % 16][steps.filter((s) => speed >= s).length]++;
+    }
+    return rose;
+  }
+
+  _drawRose() {
+    const el = this._$("#rose");
+    if (!el || el.hidden || this._page !== "history") return;
+    const t = TEXT[this._lang], large = this._roseLarge, state = this._roses[this._range] || {}, rose = this._roseData(), day = this._range === "day";
+    const head = `<div class="chead"><span class="t">${t.rose} · ${t[RANGES[this._range]]}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${large ? "M4 4l16 16M20 4L4 20" : "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"}"/></svg></div>`;
+    const message = !day && state.angle === false ? t.rose_angle : !rose ? (state.failed ? t.nodata : t.loading) : !rose.n ? t.nodata : "";
+    if (message) { el.innerHTML = `${large ? "" : head}<div class="plot"><div class="msg">${message}</div></div>${large ? `<div class="rinfo">${head}</div>` : ""}`; return; }
+    const share = (n) => (100 * n) / rose.n, percent = (n) => `${this._fmt(share(n), 0)} %`, sums = rose.ways.map((way) => share(way[0] + way[1] + way[2])), most = Math.max(...sums);
+    const step = [5, 10, 20, 25].find((s) => most <= 4 * s), rings = Math.max(2, Math.ceil(most / step - 1e-9)), full = rings * step;
+    const R = large ? 212 : 133, fs = this._narrow ? (large ? 27 : 20) : large ? 20 : 17, box = R + fs * 1.75;
+    const at = (r, a) => `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`;
+    let svg = "";
+    for (let k = 0; k < 8; k++) svg += `<path d="M0 0L${at(R, (k * Math.PI) / 4)}" style="stroke:var(--line)"/>`;
+    for (let k = 1; k <= rings; k++) svg += `<circle r="${(R * k) / rings}" fill="none" style="stroke:var(--${k === rings ? "dim" : "line"})"/>`;
+    rose.ways.forEach((way, i) => {
+      const a = (i * Math.PI) / 8 - 0.17, b = a + 0.34;
+      let sum = 0, parts = "";
+      way.forEach((n, k) => {
+        const from = (share(sum) / full) * R, to = (share(sum += n) / full) * R;
+        if (n) parts += `<path d="M${at(from, a)}L${at(to, a)}A${to.toFixed(1)} ${to.toFixed(1)} 0 0 1 ${at(to, b)}L${at(from, b)}A${from.toFixed(1)} ${from.toFixed(1)} 0 0 0 ${at(from, a)}Z" style="fill:${ROSE_COLORS[k]};stroke:var(--bg)" stroke-width="1.5"/>`;
+      });
+      if (sum) svg += `<g><title>${this._compass(i * 22.5)}: ${percent(sum)}</title>${parts}</g>`;
+    });
+    for (let k = rings; k > 0; k -= 2) { // where the wind is rare
+      const free = [0.98, 2.16, 4.12, 5.3].map((a) => [sums[Math.floor(a / (Math.PI / 8))] + sums[Math.ceil(a / (Math.PI / 8)) % 16], a]).sort((a, b) => a[0] - b[0])[0][1], [x, y] = at((R * k) / rings, free).split(" ");
+      svg += `<text x="${x}" y="${Number(y) + fs * 0.3}" font-size="${fs - 3}" text-anchor="middle">${k * step} %</text>`;
+    }
+    svg += [["N", 0, -R - fs * 0.5, "middle"], ["S", 0, R + fs * 1.15, "middle"], [t.east, R + fs * 0.5, fs * 0.36, "start"], ["W", -R - fs * 0.5, fs * 0.36, "end"]]
+      .map(([name, x, y, anchor]) => `<text class="way" x="${x}" y="${y}" text-anchor="${anchor}">${name}</text>`).join("");
+    const plot = `<div class="plot"><svg viewBox="${-box} ${-box} ${2 * box} ${2 * box}" font-size="${fs}">${svg}</svg></div>`;
+    const speeds = [`0–${this._fmt(rose.steps[0], rose.steps[0] % 1 ? 1 : 0)}`, rose.steps.map((s) => this._fmt(s, s % 1 ? 1 : 0)).join("–"), `${t.over} ${this._fmt(rose.steps[1], 0)}`], dot = (k) => `<i style="background:${ROSE_COLORS[k]}"></i>`, unit = esc(rose.unit);
+    if (!large) { el.innerHTML = `${head}${plot}<div class="rkey">${speeds.map((s, k) => `<span>${dot(k)}${s}${k === 2 ? ` ${unit}` : ""}</span>`).join("")}</div>`; return; }
+    const fact = (label, value, more) => `<p><small>${label}</small><b>${value}</b><span>${more}</span></p>`;
+    el.innerHTML = `${plot}<div class="rinfo">${head}${fact(t.rose_dir, most ? this._compass(sums.indexOf(most) * 22.5) : "–", most ? `${this._fmt(most, 0)} %` : "")}
+      ${rose.gust ? fact(t.rose_gust, this._compass(rose.gust.dir), `${this._fmt(rose.gust.v, 1)} ${esc(this._unit("gust"))}`) : ""}${fact(t.rose_calm, this._fmt(share(rose.calm), 0), "%")}
+      <small>${t.rose_speed}</small>${speeds.map((s, k) => `<div>${dot(k)}${s} ${unit}<b>${percent(rose.ways.reduce((a, way) => a + way[k], 0))}</b></div>`).join("")}</div>`;
   }
 
   get _sunKey() { return this._config.entities.solar_radiation ? "solar_radiation" : "illuminance"; }
@@ -3450,6 +3698,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._page === "rooms") return this._fetchRooms();
     if (this._page !== "history" || this._range === "day") return this._fetchDay();
     if (["sun", "pressure"].includes(this._topic)) this._fetchDay(); // for the values at the top
+    if (this._topic === "wind" && this._hasRose) this._fetchRose(this._range);
     return this._range === "week" ? this._fetchWeek() : this._fetchLong(this._range);
   }
 
@@ -3460,6 +3709,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._fetching = true;
     const end = Date.now(), start = end - HOURS * 3600000;
     const series = CHARTS.filter((c) => full || !(c.week || c.own)).flatMap((c) => (c.own ? this._seriesOf(c) : c.series));
+    if (full && this._hasRose) series.push({ key: "wind_direction", agg: "angle" });
     const ids = series.map((s) => this._config.entities[s.key]).filter(Boolean);
     try {
       const res = !ids.length ? {} : await this._hass.callWS({
@@ -3517,8 +3767,8 @@ class FireHd8WeatherCard extends HTMLElement {
     let carry = null;
     for (const r of rows) {
       const t = r.lu != null ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed);
-      const n = parseFloat(r.s != null ? r.s : r.state);
-      const v = isFinite(n) ? n : null;
+      const state = r.s != null ? r.s : r.state, n = agg === "angle" ? bearing(state) : parseFloat(state);
+      const v = n != null && isFinite(n) ? n : null;
       const i = Math.floor((t - start) / step);
       if (i < 0) carry = v;
       else lists[Math.min(i, BUCKETS - 1)].push(v);
@@ -3529,6 +3779,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const ok = l.filter((v) => v != null);
       if (!ok.length) return null;
       if (agg === "max") return Math.max(...ok);
+      if (agg === "angle") return meanBearing(ok);
       if (agg === "last") return ok[ok.length - 1];
       return ok.reduce((a, b) => a + b, 0) / ok.length;
     });
@@ -3583,6 +3834,7 @@ class FireHd8WeatherCard extends HTMLElement {
       }
     }
     this._updateFacts();
+    this._drawRose();
     this._$$(".chart[data-chart]:not([hidden])").forEach((el) => {
       this._chartHead(el);
       this._drawPlot(el);
@@ -4191,6 +4443,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
 
   _updateExtra(el) {
     const key = el.dataset.extra, value = el.lastElementChild;
+    if (key === "wind_direction") { value.textContent = this._direction().text || "–"; return; }
     if (FIELDS[key]) {
       const v = this._num(key), s = this._state(key), known = v != null || (s && !["unknown", "unavailable", ""].includes(s.state));
       const text = v != null ? this._fmt(v, FIELDS[key][1] || 0) : known ? s.state : "–";

@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.47.0 (2026-12-27)
+
+### Added
+- History page, subpage **Wind**: a wind rose beside the chart, with `wind_rose: true`. It shows how often the wind came from each of 16 directions and how strong it was, for 24 hours, 7 days, 30 days and 1 year. Tap it for a large view with the most frequent direction, the strongest gust and the calm time. In the editor under **Display → Graphics**; off by default.
+- `wind_direction` also takes a sensor in degrees. The card then writes the direction in its own language, and the compass shows the exact angle. Sensors with text such as `NW` work as before.
+- Forecast from the air pressure: choose the method with `forecast_method`. `zambretti` is the forecast as before, `extended` also takes wind, wind change, clouds (from the brightness) and rain into account, and `trend` only says whether the weather gets better or worse. In the editor under **Forecast & warnings → Forecast method, weather images and altitude**.
+
 ## 1.46.0 (2026-12-25)
 
 ### Added

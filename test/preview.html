@@ -59,7 +59,7 @@
   const normal = {
     temperatur: [0.3, "°C"], luftfeuchtigkeit: [92, "%"],
     regen_pro_tag: [0, "mm"], taupunkt: [0.2, "°C"], absolute_feuchte: [4.9, "g/m³"], windgeschwindigkeit: [2.4, "km/h"],
-    windboen: [3.7, "km/h"], windrichtung_text: ["NW"], windstarke: [1, "Bft"], windstarke_text: ["Leiser Zug"], innen_iaq: [42, "IAQ"], innen_luftqualitat: ["Ausgezeichnet"],
+    windboen: [3.7, "km/h"], windrichtung: [315, "°"], windrichtung_text: ["NW"], windstarke: [1, "Bft"], windstarke_text: ["Leiser Zug"], innen_iaq: [42, "IAQ"], innen_luftqualitat: ["Ausgezeichnet"],
     innen_co2_aquivalent: [612, "ppm"], innen_voc_aquivalent: [0.58, "ppm"], innen_absolute_feuchte: [9.01, "g/m³"], luftdruck: [1018.4, "hPa"],
     uv_index: [1.2], helligkeit: [18450, "lx"], sonnenstrahlung: [145.6, "W/m²"], regen_pro_stunde: [0, "mm"], regen_gesamt: [412.6, "mm"],
     station_batteriespannung: [3.08, "V"], station_solarspeicher: [4.9, "V"], empfang_signalstarke: [-71, "dBm"], letztes_paket_vor: [6, "s"],
@@ -68,7 +68,7 @@
   const extreme = {
     temperatur: [-18.8, "°C"], temperatur_min_day: [-21.4, "°C"], temperatur_max_day: [-10.6, "°C"], luftfeuchtigkeit: [100, "%"],
     regen_pro_tag: [128.6, "mm"], taupunkt: [-18.8, "°C"], absolute_feuchte: [18.88, "g/m³"], windgeschwindigkeit: [108.8, "km/h"],
-    windboen: [148.8, "km/h"], windrichtung_text: ["WNW"], windstarke: [11, "Bft"], windstarke_text: ["Orkanartiger Sturm"], innen_iaq: [288, "IAQ"], innen_luftqualitat: ["Sehr stark belastet"],
+    windboen: [148.8, "km/h"], windrichtung: [292.5, "°"], windrichtung_text: ["WNW"], windstarke: [11, "Bft"], windstarke_text: ["Orkanartiger Sturm"], innen_iaq: [288, "IAQ"], innen_luftqualitat: ["Sehr stark belastet"],
     innen_co2_aquivalent: [12400, "ppm"], innen_voc_aquivalent: [18.88, "ppm"], innen_absolute_feuchte: [18.88, "g/m³"], luftdruck: [978.2, "hPa"],
     uv_index: [11.4], helligkeit: [128800, "lx"], sonnenstrahlung: [1288.8, "W/m²"], regen_pro_stunde: [88.8, "mm"], regen_gesamt: [8888.8, "mm"],
     station_batteriespannung: [2.28, "V"], station_solarspeicher: [0.8, "V"], empfang_signalstarke: [-128, "dBm"], letztes_paket_vor: [300, "s"],
@@ -78,6 +78,7 @@
   const put = (id, v, u) => (states[id] = { entity_id: id, state: String(v), last_updated: new Date(now - 20000).toISOString(),
     attributes: u ? { unit_of_measurement: u } : {} });
   for (const [k, [v, u]] of Object.entries(mode === "extreme" ? extreme : normal)) put(P + k, mode === "missing" ? "unavailable" : v, u);
+  if (mode !== "missing" && q.get("rose") !== "plain") states[P + "windrichtung"].attributes.state_class = "measurement_angle"; // ?rose=plain : sensor without it
   put("sensor.buro_ts0201_temperature", mode === "extreme" ? 28.8 : 22.6, "°C");
   put("sensor.buro_ts0201_humidity", 45, "%");
   // Normal case: rain showers at fixed hours, as a daily total
@@ -101,7 +102,7 @@
     const ah = (temp, hum) => (216.7 * (hum / 100) * 6.112 * Math.exp((17.62 * temp) / (243.12 + temp))) / (273.15 + temp);
     const g = Math.log(rh / 100) + (17.62 * t) / (243.12 + t);
     const values = { temperatur: t, luftfeuchtigkeit: rh, taupunkt: ((243.12 * g) / (17.62 - g)).toFixed(1), absolute_feuchte: ah(t, rh).toFixed(1),
-      windgeschwindigkeit: wind, windboen: gust, windrichtung_text: dir, windstarke: bft, windstarke_text: bftText, uv_index: uv, innen_absolute_feuchte: ah(indoor, 45).toFixed(1) };
+      windgeschwindigkeit: wind, windboen: gust, windrichtung: 22.5 * ["N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"].indexOf(dir.replace(/E/g, "O")), windrichtung_text: dir, windstarke: bft, windstarke_text: bftText, uv_index: uv, innen_absolute_feuchte: ah(indoor, 45).toFixed(1) };
     if (rain != null) values.regen_pro_tag = rain;
     if (uv === 5) Object.assign(values, { helligkeit: 62380, sonnenstrahlung: 492.3 });
     for (const [k, v] of Object.entries(values)) states[P + k].state = String(v);
@@ -141,14 +142,17 @@
       }
       return [id, rows];
     }
-    for (let t = Date.parse(start_time); t + 3600000 <= now; t += 3600000) {
+    for (let t = Date.parse(start_time), step = period === "5minute" ? H / 12 : H; t + step <= now; t += step) {
       const h = (now - t) / 3600000, hour = new Date(t).getHours();
       if (!SCENE && h > 70 && h < 75) continue;
       if (/regen/.test(id)) { rows.push({ start: t, change: h > 100 ? 0 : RAIN[hour] || 0 }); continue; }
       let v = cur;
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(t) + 2.5 * Math.sin(h / 26) : cur + 4 * Math.sin((hour - 9) / 3.82) + 2 * Math.sin(h / 30);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(h / 17));
+      if (id.endsWith("windrichtung")) v = (cur + 60 * Math.sin(h / 19) + 45 * Math.sin(h / 7.3) + 40 * Math.sin(h / 2.1) + 720) % 360;
       if (id.endsWith("windboen")) v = cur + 14 * Math.abs(Math.sin(h / 17));
+      const breeze = 0.4 + 14 * Math.abs(Math.sin(h / 17) * Math.cos(h / 5.3));
+      if (q.has("rose") && !SCENE && !mode && /wind(geschwindigkeit|boen)$/.test(id)) v = id.endsWith("boen") ? 1.7 * breeze : breeze;
       if (id.endsWith("luftdruck")) v = cur - 9 * Math.sin(h / 28);
       if (/sonnenstrahlung|helligkeit/.test(id)) v = sunny(t, cur);
       rows.push({ start: t, mean: v, max: v + 1 });
@@ -174,6 +178,7 @@
       if (/^sensor\.raum_\d_h/.test(id)) v = cur + 6 * Math.sin(m / 190);
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
+      if (id.endsWith("windrichtung")) v = (cur + 50 * Math.sin(m / 170) + 40 * Math.sin(m / 57) + 25 * Math.sin(m / 13) + 720) % 360;
       if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
       if (id.endsWith("regen_pro_tag") && !mode) v = rainTotal(now - m * 60000);
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
@@ -195,9 +200,10 @@
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
   const pages = q.has("extra") ? window.extraPages || ["Demo", "Solar", "Heizung", "Garage"].slice(0, +q.get("extra") || 1).map((title) => ({ title, icon: "mdi:solar-power", card: { type: "custom:demo-card", height: 700 } })) : []; // ?extra=3 : three of them
-  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "value_symbols", "color_scales", "colored_temperature", "night_mode", "label_icons"];
+  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "value_symbols", "wind_rose", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("symbols")) graphics.value_symbols = true; // ?symbols : windmill, windsock and so on beside the values
+  if (q.has("rose")) graphics.wind_rose = true; // ?page=history&topic=wind&rose : wind rose ; &rose=large : opened
   if (q.has("icons")) graphics.label_icons = true;
   if (q.has("dim")) { // ?dim=22:00-06:00 : night mode with own times, either may be missing
     const [from, to] = q.get("dim").split("-");
@@ -221,7 +227,7 @@
     if (q.has("sky")) states["weather.home"].state = q.get("sky"); // ?sky=rainy : condition of the weather entity
     if (q.has("nowp")) delete states["weather.home"].attributes.pressure; // ?nowp : it reports no air pressure
   }
-  // ?baro=none, off, unknown or new : barometer not selected, without a value, not found, or without history. ?source=weather : option image_source
+  // ?baro=none, off, unknown or new : barometer not selected, without a value, not found, or without history. ?source=weather : option image_source ; ?method=extended or trend : option forecast_method
   const baro = q.get("baro");
   if (baro === "none") delete entities.pressure;
   if (baro === "off") put(P + "luftdruck", "unavailable");
@@ -341,7 +347,7 @@
     card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
   } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}) } }),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
-  else card.setConfig({ ...own, ...(q.has("picture") ? { station_image: q.get("picture") } : {}), ...(heated ? { rooms } : {}), ...(q.has("source") ? { image_source: q.get("source") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
+  else card.setConfig({ ...own, ...(q.has("picture") ? { station_image: q.get("picture") } : {}), ...(heated ? { rooms } : {}), ...(q.has("source") ? { image_source: q.get("source") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });
   // ?theme=ha&hatheme=light|dark|ocean|sand : colours of a Home Assistant theme
   const HA_THEMES = { // background, text, secondary text, divider, primary, text on primary, disabled, card, background of the dashboard
     dark: ["#111111", "#e1e1e1", "#9b9b9b", "rgba(225, 225, 225, .12)", "#009ac7", "#fff", "#6f6f6f", "#1c1c1c", "#111111"], light: ["#fafafa", "#141414", "#5e5e5e", "rgba(0, 0, 0, .12)", "#009ac7", "#fff", "#bdbdbd", "#ffffff", "#fafafa"],
@@ -378,6 +384,7 @@
   if (q.has("room")) card._openRoom(+q.get("room"));
   if (q.has("down")) card.shadowRoot.querySelector(".rlist").scrollTop = +q.get("down"); // ?page=rooms&rooms=9&down=200 : the list scrolled
   if (q.get("open")) card._tap(q.get("open")); // ?card=rooms&open=temperature:1 : chart of a room ; &open= : only the option
+  if (q.get("rose") === "large") card._openRose(true);
   if (q.has("week") || q.has("range")) card._setRange(q.get("range") || "week");
   // The forecast has only invented pressure values: use the image of the scene
   if (SCENE) {
