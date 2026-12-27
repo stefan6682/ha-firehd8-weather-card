@@ -745,6 +745,20 @@
   smallCard("sensor without a value", BARO, { "sensor.p": "unavailable", ...SKY("rainy") }, ({ text, tap }) => equal([text(), tap("#weather")], ["Regnerisch", "weather.home"]));
   smallCard("no history yet", BARO, { ...P(), ...SKY("rainy") }, ({ text }) => equal(text(), "Regnerisch"), { callWS: () => new Promise(() => {}) });
   smallCard("cold: snow in place of rain", { ...BARO, forecast_method: "zambretti" }, { ...P(985), ...SKY("cloudy", { temperature: -5 }) }, ({ picture }) => check(/snow/.test(picture()), picture()), { callWS: falling(-8, 985) });
+  test("large card: editor, pressure and forecast method", async () => {
+    const editor = await customElements.get("firehd8-weather-card").getConfigElement(), start = { type: "custom:firehd8-weather-card", entities: { weather: "weather.home", pressure: "sensor.p" }, forecast_method: "zambretti" };
+    editor.hass = makeHass({ ...P(), ...SKY() }); editor.setConfig(start); document.querySelector("#stage").append(editor);
+    try {
+      let saved = null; editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+      const tabs = [...editor.shadowRoot.querySelectorAll(`[role="tab"]`)], last = () => editor._panels[2].schema.find((s) => /altitude|Höhe/.test(s.title));
+      tabs[1].click(); const box = editor._panels[1].schema.find((s) => s.schema.some((x) => x.name === "pressure")); equal([/^(Pressure|Luftdruck)$/.test(box.title), box.name, box.schema.length], [true, "entities", 1]);
+      tabs[2].click(); const form = editor._panels[2], names = () => last().schema.map((s) => s.name), change = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, ...value } } }));
+      check(!NAMES(form.schema).includes("pressure"), "the sensor is there twice"); equal(names().slice(0, 2), ["image_source", "forecast_method"]); const place = form.schema.indexOf(last());
+      change({ image_source: "weather" }); check(!names().includes("forecast_method") && names().includes("altitude"), `${names()}`); equal([saved.forecast_method, saved.image_source, form.schema.indexOf(last())], ["zambretti", "weather", place]); check(/^(Weather|Wetter)/.test(last().title), last().title);
+      change({ image_source: "pressure" }); equal([names()[1], form.data.forecast_method], ["forecast_method", "zambretti"]);
+      editor.setConfig({ ...start, image_source: "weather" }); check(!names().includes("forecast_method"), "set from outside"); equal(tabs.map((tab) => tab.getAttribute("aria-selected")).indexOf("true"), 2);
+    } finally { editor.remove(); }
+  });
   test("small card: editor with tabs", async () => {
     const editor = await customElements.get("firehd8-weather-card-small").getConfigElement(), start = { type: "custom:firehd8-weather-card-small", entities: { weather: "weather.home" } };
     editor.hass = makeHass({ ...P(), ...SKY() }); editor.setConfig(start); document.querySelector("#stage").append(editor);

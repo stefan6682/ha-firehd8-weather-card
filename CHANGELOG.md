@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.3 (2026-12-27)
+
+### Changed
+- Editor of the large card: the pressure sensor is now on the **Sensors** tab, in the section **Pressure**. The forecast method is hidden while the image on the Weather page comes from the weather entity; the method you had set is kept, and the History page still uses it.
+
 ## 1.50.2 (2026-12-27)
 
 ### Changed

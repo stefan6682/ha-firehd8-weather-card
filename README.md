@@ -91,8 +91,7 @@ After each manual update, raise the number after `?v=`. Otherwise the tablet may
 1. Create a new dashboard and open it.
 2. Add a view and set its type to **Panel (single card)**, so the card fills the screen.
 3. Add a card, search for **Fire HD 8 Weather Card** and select it.
-4. Open the **Sensors** tab and pick your sensors. A new card has none selected; the [list below](#sensors) explains each one.
-5. On the **Forecast & warnings** tab, open **Pressure for the forecast** and pick your pressure sensor.
+4. Open the **Sensors** tab and pick your sensors, the pressure sensor under **Pressure**. A new card has none selected; the [list below](#sensors) explains each one.
    Without a barometer select a weather entity instead, see [Weather entity in place of the barometer](#weather-entity-in-place-of-the-barometer).
 
 The editor has five tabs. The version number of the card that is loaded is shown at the bottom.
@@ -113,6 +112,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Outdoor | Temperature, min, max, humidity, dew point, absolute humidity |
 | Rain | Today, last 24 hours, per hour, week, month, year and total, rain sensor for the animated background |
 | Wind | Speed, gusts, direction, wind force as number and text |
+| Pressure | Pressure sensor for the weather image, the forecast text and the pressure chart |
 | Sun and UV | UV index, brightness, solar radiation, hours of sunshine |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Station page | Batteries, solar storage, reception |
@@ -122,8 +122,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Section | Settings |
 |---|---|
 | Forecast page: weather entity | Weather entity for the Forecast page, the animated background and in place of a missing barometer |
-| Pressure for the forecast | Pressure sensor for the weather image and the forecast text |
-| Weather images and altitude | Source of the image on the Weather page, image folder, sensor altitude, image scaling |
+| Forecast method, weather images and altitude | Source of the image on the Weather page, [forecast method](#forecast-methods), image folder, sensor altitude, image scaling |
 | Fog detection | Humidity from which the fog image is shown |
 | Official weather warnings | Sensors for [weather warnings](#weather-warnings) and early warnings |
 | Warnings | Battery voltage and time without data that trigger the warning |
@@ -262,7 +261,8 @@ forecast:
 
 ### Forecast methods
 
-Choose the method with `forecast_method`, or in the visual editor under **Forecast & warnings → Forecast method, weather images and altitude**:
+Choose the method with `forecast_method`, or in the visual editor under **Forecast & warnings → Forecast method, weather images and altitude**. The editor hides the
+method while the image on the Weather page comes from the weather entity; the History page still uses it:
 
 | Method | Uses | Result |
 |---|---|---|
@@ -301,7 +301,7 @@ image shows the present weather.
 ### Weather entity in place of the barometer
 
 With a weather entity (`weather`) you can choose where the image on the Weather page comes from. In the visual editor open
-**Weather images and altitude** and set **Image on the Weather page from**. In YAML:
+**Forecast method, weather images and altitude** and set **Image on the Weather page from**. In YAML:
 
 ```yaml
 image_source: weather      # or pressure (default)

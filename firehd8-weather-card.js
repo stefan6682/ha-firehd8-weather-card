@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.50.2";
+const FHD8_VERSION = "1.50.3";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1501,7 +1501,7 @@ const FORM_LABELS = {
 };
 for (const g of FORM_GROUPS) Object.assign(FORM_LABELS, g.keys);
 
-function buildConfigForm() {
+function buildConfigForm(barometer = true) {
   const ha = document.querySelector("home-assistant");
   const l = ((ha && ha.hass && ha.hass.language) || navigator.language || "en").startsWith("de") ? 1 : 0;
   const domains = { raining: "binary_sensor", weather: "weather", warning: ["sensor", "binary_sensor"], warning_advance: ["sensor", "binary_sensor"] };
@@ -1534,18 +1534,17 @@ function buildConfigForm() {
             ["heavy_rain", "Heavy rain", "Starkregen"], ["snow", "Snow", "Schnee"], ["thunderstorm", "Thunderstorm", "Gewitter"],
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
     ] },
-    { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather && !g.keys.warning).map(group) },
+    { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather && !g.keys.warning).flatMap((g) => [group(g),
+      ...(g.keys.wind ? [{ name: "entities", type: "expandable", title: l ? "Luftdruck" : "Pressure", icon: "mdi:gauge", schema: [sensor("pressure")] }] : [])]) },
     { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
       { name: "", type: "expandable", title: l ? "Vorhersageseite: Stunden" : "Forecast page: hours", icon: "mdi:clock-outline", flatten: true,
         schema: ["rain_soon", "forecast_48h"].map((name) => ({ name, selector: { boolean: {} } })) },
       ...FORM_GROUPS.filter((g) => g.keys.warning).map(group),
-      { name: "entities", type: "expandable", title: l ? "Luftdruck für die Vorhersage" : "Pressure for the forecast", icon: "mdi:gauge",
-        schema: [sensor("pressure")] },
-      { name: "", type: "expandable", title: l ? "Vorhersageart, Wetterbilder und Höhe" : "Forecast method, weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
+      { name: "", type: "expandable", title: l ? `${barometer ? "Vorhersageart, " : ""}Wetterbilder und Höhe` : barometer ? "Forecast method, weather images and altitude" : "Weather images and altitude", icon: "mdi:weather-partly-cloudy", flatten: true,
         schema: [
           { name: "image_source", selector: options([["pressure", "Barometer: forecast for the next 12 hours", "Barometer: Vorhersage für die nächsten 12 Stunden"], ["weather", "Weather entity: weather now", "Wetter-Entität: Wetter jetzt"]]) },
-          { name: "forecast_method", selector: options([["trend", "Trend only: from sun to storm", "Nur Tendenz: von Sonne bis Sturm"], ["zambretti", "Zambretti: pressure, trend and season", "Zambretti: Luftdruck, Tendenz und Jahreszeit"], ["extended", "Extended: also wind, clouds and rain", "Erweitert: auch Wind, Wolken und Regen"]]) },
+          ...(barometer ? [{ name: "forecast_method", selector: options([["trend", "Trend only: from sun to storm", "Nur Tendenz: von Sonne bis Sturm"], ["zambretti", "Zambretti: pressure, trend and season", "Zambretti: Luftdruck, Tendenz und Jahreszeit"], ["extended", "Extended: also wind, clouds and rain", "Erweitert: auch Wind, Wolken und Regen"]]) }] : []),
           { name: "weather_icons", selector: { text: {} } },
           { name: "altitude", selector: number(0, 5000, "m") },
           { name: "image_fit", selector: options([["contain", "Whole image", "Ganzes Bild"], ["width", "Fill width (may crop)", "Volle Breite (evtl. beschnitten)"]]) },
@@ -4302,6 +4301,8 @@ class FireHd8WeatherCard extends HTMLElement {
   }
 }
 
+const hasField = (schema, name) => schema.some((s) => s.name === name || (s.schema && hasField(s.schema, name)));
+
 /** Visual editor: the sections of buildConfigForm() on tabs with forms of Home Assistant, and a tab for the extra pages. */
 class FireHd8WeatherCardEditor extends HTMLElement {
   setConfig(config) {
@@ -4349,7 +4350,9 @@ class FireHd8WeatherCardEditor extends HTMLElement {
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 
-  _makeForm() { return buildConfigForm(); }
+  /** Without the forecast method if the image comes from the weather entity. */
+  get _barometer() { return this._config.image_source !== "weather"; }
+  _makeForm() { this._withMethod = this._barometer; return buildConfigForm(this._barometer); }
   get _titles() { return [...this._form.tabs.map((tab) => tab.title), this._form.text.rooms, this._form.text.pages]; }
 
   _build() {
@@ -4418,6 +4421,10 @@ class FireHd8WeatherCardEditor extends HTMLElement {
   }
 
   _update() {
+    if (this._withMethod != null && this._withMethod !== this._barometer) { // only the large card
+      this._form = this._makeForm();
+      this._form.tabs.forEach((tab, i) => { if (this._panels[i] && hasField(tab.schema, "image_source")) this._panels[i].schema = tab.schema; });
+    }
     this._panels.forEach((panel) => { if (panel !== this._pagesBox && panel !== this._roomsForm) { panel.hass = this._hass; panel.data = this._data; } });
     if (this._roomsForm) this._updateRoomsForm();
     for (const el of this._pageParts || []) {
