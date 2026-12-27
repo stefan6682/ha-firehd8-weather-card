@@ -5,6 +5,11 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.1 (2026-12-27)
+
+### Fixed
+- Rooms with an area: lights and other devices were missing if they belong to a part of a device, such as one channel of a switch with several channels. They are now found in the area of the device, as in Home Assistant.
+
 ## 1.50.0 (2026-12-27)
 
 ### Added

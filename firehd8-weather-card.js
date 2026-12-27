@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer (Zambretti forecaster). No dependencies.
  */
 
-const FHD8_VERSION = "1.50.0";
+const FHD8_VERSION = "1.50.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -5092,13 +5092,16 @@ function mateOf(hass, id, key) {
   return device ? Object.keys(all).find((e) => all[e].device_id === device && all[e].translation_key === key && all[e].platform === all[id].platform) : undefined;
 }
 
+/** The area of an entity as in Home Assistant: its own, else that of its device, else that of the device this one is a part of, such as a channel of a switch. */
+function areaIdOf(hass, id) {
+  const h = hass || {}, devices = h.devices || {}, entry = (h.entities || {})[id] || {}, device = devices[entry.device_id] || {};
+  return entry.area_id || device.area_id || (devices[device.parent_device_id] || {}).area_id || undefined;
+}
+
 /** Lights, media players and binary sensors of an area. Not those that are hidden or only for diagnostics and settings. */
 function areaEntities(hass, area) {
-  const h = hass || {}, all = h.entities || {}, devices = h.devices || {};
-  return Object.keys(all).filter((id) => {
-    const e = all[id];
-    return /^(light|media_player|binary_sensor)\./.test(id) && (e.area_id || (devices[e.device_id] || {}).area_id) === area && !e.hidden && !e.entity_category;
-  }).sort();
+  const all = (hass && hass.entities) || {};
+  return Object.keys(all).filter((id) => /^(light|media_player|binary_sensor)\./.test(id) && !all[id].hidden && !all[id].entity_category && areaIdOf(hass, id) === area).sort();
 }
 
 /** The entities that are not left out (hide). A lamp that is on always counts; a group of lights only while none of its lamps in the area is on. */
@@ -5128,7 +5131,7 @@ function fillFromArea(hass, before, room, heated) {
   if (!room.humidity && area.humidity_entity_id) room.humidity = area.humidity_entity_id;
   if (!heated) return room;
   if (!room.temperature && area.temperature_entity_id) room.temperature = area.temperature_entity_id;
-  const all = hass.entities || {}, found = Object.keys(all).filter((id) => isClimate(id) && !all[id].hidden && (all[id].area_id || ((hass.devices || {})[all[id].device_id] || {}).area_id) === room.area);
+  const all = hass.entities || {}, found = Object.keys(all).filter((id) => isClimate(id) && !all[id].hidden && areaIdOf(hass, id) === room.area);
   if (!room.climate && found.length === 1) room.climate = found[0];
   return room;
 }
@@ -5138,8 +5141,7 @@ const formRooms = (hass, rooms) => rooms.map((room) => ({ title: roomTitle(hass,
 
 /** The name that was set, else the area of the sensor, else its own name. */
 function roomName(hass, name, id) {
-  const h = hass || {}, entry = (h.entities || {})[id] || {}, device = (h.devices || {})[entry.device_id] || {};
-  const area = (h.areas || {})[entry.area_id || device.area_id], s = (h.states || {})[id];
+  const h = hass || {}, area = (h.areas || {})[areaIdOf(h, id)], s = (h.states || {})[id];
   return name || (area && area.name) || (s && s.attributes.friendly_name) || id;
 }
 

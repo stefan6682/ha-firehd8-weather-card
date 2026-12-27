@@ -411,6 +411,7 @@ area_media: false                           # optional: no symbol for TV and mus
 - In the large view of a room you see the names; tap one to open it in Home Assistant. In the card for all rooms, tap a symbol; with several lights the first one opens.
 - The visual editor fills in what is still empty when you select an area: temperature and humidity, if they are set in the area, and the thermostat, if there is
   exactly one. You can change or clear them. Without a `name`, the room is called like the area.
+- A part of a device, such as one channel of a switch, belongs to the area of the device unless it has an area of its own.
 - Every lamp of the area that is on counts. A group of lights only counts while none of its lamps in the area is on.
 - Entities that are hidden or only for diagnostics or settings are left out. If a light is missing, open the room in the visual editor: **Leave out** lists everything the card found in the area. Sockets are not shown,
   because the card cannot know what is connected.

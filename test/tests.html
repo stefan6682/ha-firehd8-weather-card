@@ -792,6 +792,14 @@
   symbols("one light, by its device", NOW("light.a"), ["light"]);
   symbols("two lights and their group count twice, not three times", NOW("light.a", "light.b", "light.group"), ["light2"]);
   symbols("the group left out", NOW("light.a", "light.b", "light.group"), ["light2"], { hide: ["light.group"] });
+  test("area: a part of a device, such as a channel, is in the area of the device", async () => {
+    const devices = { plug: { area_id: "bad" }, one: { area_id: null, parent_device_id: "plug" }, two: { area_id: "flur", parent_device_id: "plug" }, lost: { area_id: null, parent_device_id: "gone" }, via: { area_id: null, via_device_id: "plug" } };
+    const entities = { "light.one": { device_id: "one" }, "light.two": { device_id: "two" }, "light.own": { device_id: "one", area_id: "flur" }, "light.lost": { device_id: "lost" }, "light.via": { device_id: "via" }, "climate.c": { device_id: "one" }, "sensor.b": { device_id: "one" } };
+    const more = { areas: HOME.areas, devices, entities }, states = { "sensor.b": [23, { unit_of_measurement: "°C" }], "climate.c": "heat", ...Object.fromEntries(["one", "two", "own", "lost", "via"].map((k) => [`light.${k}`, "on"])) };
+    const rooms = [{ temperature: "sensor.b", area: "bad" }, { temperature: "sensor.b", area: "flur" }, { temperature: "sensor.b" }];
+    for (const type of ["firehd8-rooms-card", "firehd8-weather-card"]) await withCard(type, { entities: {}, rooms }, makeHass(states, more), (card) => equal([card._active(0).light, card._active(1).light], [["light.one"], ["light.own", "light.two"]], type));
+    await withCard("firehd8-rooms-card", { rooms }, makeHass(states, more), (card) => equal([...card.shadowRoot.querySelectorAll(".who span")].map((el) => el.textContent), ["Bad", "Flur", "Bad"], "name of the room"));
+  });
   test("area: a lamp counts whatever its groups say", async () => {
     const lights = async (states, more = {}, hide = []) => { let found; await withCard("firehd8-rooms-card", { rooms: [{ temperature: "sensor.b", area: "bad", hide }] }, makeHass(Object.fromEntries(Object.entries(states).map(([id, [s, members]]) => [id, [s, members ? { entity_id: members } : {}]])), { ...HOME, entities: Object.fromEntries(Object.keys(states).filter((id) => !id.includes("far")).map((id) => [id, { area_id: "bad" }])), ...more }), (card) => { found = card._active(0).light || []; }); return found; };
     equal(await lights({ "light.a": ["on"], "light.zone": ["off", ["light.a", "light.far"]], "light.far": ["off"] }), ["light.a"], "group that is only on with all lamps");
