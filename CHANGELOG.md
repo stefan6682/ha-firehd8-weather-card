@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.51.0 (2026-12-28)
+
+### Added
+- Animated background: drifting clouds in dry weather without sunshine or a clear night, a few or many, darker at night.
+  They follow the wind. Own switch `background_clouds`, on when the animated background is on.
+
 ## 1.50.6 (2026-12-28)
 
 ### Changed

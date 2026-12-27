@@ -26,12 +26,14 @@
   });
 </script>
 <script>
-  // ?scene=fair|sunny|rain|thunderstorm|snow|fog|stars : matching weather, values, date and time, for the README pictures
+  // ?scene=fair|sunny|cloudy|cloudy_night|rain|thunderstorm|snow|fog|stars : matching weather, values, date and time, for the README pictures
   // [date and time, sunrise, sunset, image, temperature, humidity, wind, gusts, direction, Beaufort, text, rain, UV, indoor temperature]
   const at = new URLSearchParams(location.search).get("at"); // ?at=2026-09-18T22:00 : other date in a scene
   const SCENE = ({
     fair: ["2026-05-20T15:24", "05:28", "21:02", "fair", 21.4, 54, 9.4, 17.3, "SW", 2, "Leichte Brise", null, 5, 22.6],
     sunny: ["2026-07-12T14:10", "05:21", "21:19", "sunny", 27.8, 41, 7.2, 13.0, "SO", 2, "Leichte Brise", 0, 7, 24.3],
+    cloudy: ["2026-10-02T13:20", "07:13", "18:49", "cloudy", 14.2, 68, 9.0, 17.3, "W", 2, "Leichte Brise", 0, 1, 21.8],
+    cloudy_night: ["2026-10-02T22:15", "07:13", "18:49", "cloudy-night", 8.6, 81, 4.0, 7.6, "SW", 1, "Leiser Zug", 0, 0, 21.8],
     rain: ["2026-10-08T16:42", "07:22", "18:36", "rain", 11.6, 94, 21.6, 38.5, "W", 4, "Mäßige Brise", 9.3, 0, 21.8],
     thunderstorm: ["2026-08-03T18:35", "05:48", "20:53", "thunderstorm", 19.2, 89, 32.4, 61.2, "WNW", 5, "Frische Brise", 14.7, 1, 24.9],
     snow: ["2026-01-17T11:20", "07:58", "16:46", "snow", -2.3, 93, 13.7, 24.1, "NO", 3, "Schwache Brise", 0, 0, 21.2],

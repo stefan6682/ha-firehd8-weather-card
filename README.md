@@ -768,6 +768,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | ![Sunbeams behind the values](images/sunny.jpg) | ![Falling rain and drops on the window](images/rain.jpg) | ![Rain and lightning](images/thunderstorm.jpg) |
 | **Snow** | **Fog** | **Clear night** |
 | ![Falling snowflakes](images/snow.jpg) | ![Drifting fog](images/fog.jpg) | ![Starry sky](images/stars.jpg) |
+| **Clouds** | **Clouds at night** | |
+| ![Drifting clouds by day](images/clouds.jpg) | ![Dark clouds at night](images/clouds_night.jpg) | |
 
 Switch it on with `animated_background: true`. It follows the weather at your station:
 
@@ -775,6 +777,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 |---|---|---|
 | Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
 | Stars, now and then a shooting star | `background_stars` | At night, instead of the sun, when the sky is clear; fewer stars when partly cloudy. The weather entity decides, without one the forecast image |
+| Drifting clouds | `background_clouds` | Dry, and neither sunshine, a clear night nor fog. The weather entity decides if there are a few clouds (`partlycloudy`) or many; without one the brightness sensor by day, and the forecast image. Darker at night. They follow the wind, faster when it is stronger |
 | A few raindrops on the window | `background_raindrops` | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
 | Falling rain and drops running down the window | `background_rain` | The rain sensor is wet and the counter has risen. More of both from about 4 mm/h; the falling rain is slanted by the wind |
 | Snow | `background_snow` | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow. Slanted by the wind |
@@ -786,7 +789,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
   `background_fog: false`.
 - The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
-- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
+- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `clouds`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
   `fog` or `wind`. Set it back to `auto` afterwards.
 - The WS90 cannot see clouds in the dark. For stars that match the real sky, select a weather entity as `weather`.
 - Night mode puts its warm colour over the stars too. For white stars, leave `night_mode` off.

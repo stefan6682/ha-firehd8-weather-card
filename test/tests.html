@@ -682,6 +682,31 @@
   memory("steady all day", [[23, 0.2]], ["Wenig Änderung", "partly-cloudy"]); memory("a limit of your own", [[8, 1.5]], ["Wenig Änderung", "partly-cloudy"], { forecast: { trend_threshold: 2 } });
   memory("a period of 6 hours", [[14, 0.7]], ["Wenig Änderung", "partly-cloudy"], { forecast: { trend_hours: 6 } }); memory("6 hours, rising", [[14, 1]], FAIR, { forecast: { trend_hours: 6 } });
 
+  /* clouds of the animated background */
+  const clouds = (name, { sky, sun = 30, lux, rain, humidity, wind, from, more = {} }, run) => test(`background clouds: ${name}`, () => {
+    const all = { "sun.sun": [sun < 0 ? "below_horizon" : "above_horizon", { elevation: sun }], ...(sky ? { "weather.home": sky } : {}), ...(lux != null ? { "sensor.l": [lux, { unit_of_measurement: "lx" }] } : {}), ...(rain ? { "binary_sensor.r": rain } : {}),
+      ...(humidity ? { "sensor.h": [humidity, { unit_of_measurement: "%" }] } : {}), ...(wind != null ? { "sensor.w": [wind, { unit_of_measurement: "km/h" }], "sensor.d": from } : {}) };
+    const ids = { weather: "weather.home", illuminance: "sensor.l", raining: "binary_sensor.r", humidity: "sensor.h", wind: "sensor.w", wind_direction: "sensor.d" };
+    return withCard("firehd8-weather-card", { animated_background: true, entities: Object.fromEntries(Object.entries(ids).filter(([, id]) => id in all)), ...more }, makeHass(all), async (card) => {
+      const bg = card.shadowRoot.querySelector("#bg");
+      await run({ card, bg, now: card._weatherNow(), shown: (sel) => getComputedStyle(bg.querySelector(sel)).display !== "none" });
+    });
+  });
+  for (const [name, options, want] of [["cloudy by day", { sky: "cloudy" }, 2], ["cloudy at night", { sky: "cloudy", sun: -20 }, 2], ["partly cloudy by day", { sky: "partlycloudy" }, 1], ["partly cloudy at night", { sky: "partlycloudy", sun: -20 }, 1],
+    ["sunny", { sky: "sunny" }, 0], ["clear night", { sky: "clear-night", sun: -20 }, 0], ["clear, sun just set", { sky: "clear-night", sun: -2 }, 0], ["sunny, but the sun does not come through", { sky: "sunny", lux: 12000 }, 1],
+    ["cloudy, but the sun shines", { sky: "cloudy", lux: 60000 }, 0], ["cloudy and rain", { sky: "cloudy", rain: "on" }, 0], ["the entity reports rain, the sensor is dry", { sky: "rainy", rain: "off" }, 2], ["rain without a sensor", { sky: "rainy" }, 0],
+    ["snow", { sky: "snowy" }, 0], ["fog", { sky: "fog" }, 0], ["humid", { sky: "cloudy", humidity: 98 }, 0], ["no weather entity, dull", { lux: 6000 }, 2], ["no weather entity, a little dull", { lux: 32000 }, 1],
+    ["nothing known", {}, 0], ["switched off", { sky: "cloudy", more: { background_clouds: false } }, 0], ["to try out", { sky: "sunny", more: { background_effect: "clouds" } }, 2]]) {
+    clouds(name, options, ({ now, bg, shown }) => equal([now.clouds, bg.classList.contains("clouds_on"), shown(".clouds"), !!want && shown(".clouds .more")], [want, want > 0, want > 0, want > 1]));
+  }
+  clouds("with a few stars", { sky: "partlycloudy", sun: -20 }, ({ shown }) => equal([shown(".stars"), shown(".clouds"), shown(".k2")], [true, true, false]));
+  clouds("darker at night", { sky: "cloudy", sun: -20 }, ({ bg }) => check(bg.classList.contains("dark"), "not dark"));
+  for (const [wind, from, rate] of [[0, "90", -0.6], [20, "270", 1.6], [20, "90", -1.6], [90, "270", 3], [20, "0", 1.6]]) clouds(`drift at ${wind} km/h from ${from}°`, { sky: "cloudy", wind, from }, async ({ card, bg }) => {
+    const moves = [...bg.querySelectorAll(".clouds i")].flatMap((el) => el.getAnimations());
+    card._updateBackground(); await Promise.all(moves.map((m) => m.ready));
+    equal([moves.length, [...new Set(moves.map((m) => m.playbackRate.toFixed(1)))], moves.every((m) => m.playState === "running")], [7, [rate.toFixed(1)], true]);
+  });
+
   /* the chart below the forecast, and the pressure card */
   const falling = (change = -4, now = 1015) => async (msg) => (msg.type.startsWith("history") ? Object.fromEntries(msg.entity_ids.map((id) => [id, id === "sensor.p" ? Array.from({ length: 49 }, (_, i) => ({ s: String(now - change * (48 - i) / 48), lu: Date.now() / 1000 - (48 - i) * 1800 })) : []])) : {});
   const P = (v = 1015, unit = "hPa") => ({ "sensor.p": [v, { unit_of_measurement: unit }] });
