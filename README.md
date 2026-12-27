@@ -270,6 +270,8 @@ method while the image on the Weather page comes from the weather entity; the Hi
 | `zambretti` | Pressure at sea level, trend, season | One of 26 forecasts for about the next 12 hours, by the Zambretti forecaster of 1915 |
 | `extended` | Also wind direction, wind change, clouds and rain | The same 26 forecasts, with corrections |
 
+Every rule with its limits and icons is in [Weather rules](WEATHER_RULES.md).
+
 `trend` works like many simple weather stations:
 
 | Change in 3 hours | Forecast |
@@ -292,7 +294,7 @@ image shows the present weather.
 | `wind_direction` | From +8 hPa for wind from the north-northeast to −8 hPa from the south-southwest. None below 2 km/h |
 | The same, over 6 hours | Turned at least 45° to the right (clockwise): +4 hPa, to the left: −4 hPa. Needs a sensor in degrees with `state_class: measurement_angle` |
 | `solar_radiation`, else `illuminance` | Clear +3, partly cloudy 0, mostly cloudy −2, overcast −4 hPa |
-| `raining`, else `rain_total` | While it rains, the forecast is at least "Showery early, improving" (rising), "Changeable, some rain" (steady) or "Occasional rain, worsening" (falling) |
+| `raining`, else `rain_total` | While it rains, the forecast is at least "Showery early, improving" (rising), "Changeable, some rain" (steady) or "Occasional rain, worsening" (falling), and the image shows rain |
 
 - A sensor that is missing is left out. South of the equator the wind counts the other way round, with `hemisphere: south`.
 - For the clouds, the card compares the mean brightness of the last hour with a clear sky at the height of the sun, from 10° on. When the sun is lower, it uses the

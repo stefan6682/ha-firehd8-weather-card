@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.50.4 (2026-12-27)
+
+### Added
+- [Weather rules](WEATHER_RULES.md): every rule of the forecast methods, with its limits, texts and icons.
+
+### Fixed
+- `forecast_method: trend`, steady pressure: when the weather entity reported snow or sleet, the image changed to fog in high humidity.
+- `forecast_method: extended`, rising pressure: the image showed clouds without rain although it was raining.
+
 ## 1.50.3 (2026-12-27)
 
 ### Changed

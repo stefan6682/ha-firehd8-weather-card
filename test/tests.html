@@ -644,6 +644,9 @@
   }
   method("trend only, no change while it rains", { use: "trend", states: { "binary_sensor.r": "on" } }, ({ image }) => equal(image, "rain"));
   method("trend only, no change, clouds from the sensor", { use: "trend", lang: "en", states: { "sensor.s": [50, { unit_of_measurement: "W/m²" }], ...SUN } }, (x) => equal([x.text, x.sub, x.image], ["Little change", ["pressure trend over 3 h"], "cloudy"]));
+  for (const [state, image] of [["snowy", "snow"], ["snowy-rainy", "sleet"], ["cloudy", "fog"], ["partlycloudy", "fog"], ["windy", "windy"], ["lightning", "thunderstorm"]]) method(`trend only, no change, ${state} and humid`, { use: "trend", states: { "weather.home": state, "sensor.h": [97, { unit_of_measurement: "%" }], "binary_sensor.r": "off" }, more: { entities: { pressure: "sensor.p", weather: "weather.home", humidity: "sensor.h", raining: "binary_sensor.r" } } }, (x) => equal(x.image, image));
+  for (const [now, want, wet, image] of [[992, "J", "on", "rain"], [992, "J", "off", "cloudy"], [980, "M", "on", "rain"], [1030, "I", "on", "rain"]]) method(`extended, rising, ${now} hPa, rain ${wet}`, { now, change: 20, more: { forecast: { season_adjust: false } }, states: { "binary_sensor.r": wet } }, (x) => equal([x.sub[0].slice(-1), x.image], [want, image]));
+  method("extended, rising, rain in the cold", { now: 992, change: 20, more: { forecast: { season_adjust: false }, entities: { pressure: "sensor.p", raining: "binary_sensor.r", temperature: "sensor.t" } }, states: { "binary_sensor.r": "on", "sensor.t": [-3, { unit_of_measurement: "°C" }] } }, (x) => equal(x.image, "snow"));
   method("trend only, no change, weather entity", { use: "trend", states: { "weather.home": "fog" } }, ({ image }) => equal(image, "fog"));
   // Method "trend" remembers: steps of [hours, change in hPa per 3 hours], up to now
   const memory = (name, steps, [text, image], more = {}) => test(`forecast method: trend remembers, ${name}`, () => {

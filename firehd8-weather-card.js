@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.50.3";
+const FHD8_VERSION = "1.50.4";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -1241,7 +1241,7 @@ class FireHd8PressureForecast extends HTMLElement {
     const x = c.method === "extended" ? extended(...input, now) : null, letter = x ? x.letter : zambretti(...input), signed = (v) => (v > 0 ? "+" : "") + fmt(v, 0);
     const parts = !x ? [] : [["wind", now.angle, x.wind], ["clouds", now.clouds, x.sky]].filter(([, known]) => known != null).map(([key, , v]) => `${t[key]} ${signed(v)}`);
     const why = [parts.length ? `${parts.join(" · ")} hPa` : "", x && now.wet ? t.rain_now : ""].filter(Boolean).join(" · ");
-    return { text: t[letter], source: `${t.next} · ${x ? t.extended : "Zambretti"} ${letter}`, images: byLetter(LETTER_IMAGES, letter), why };
+    return { text: t[letter], source: `${t.next} · ${x ? t.extended : "Zambretti"} ${letter}`, images: x && now.wet && "JLMQ".includes(letter) ? ["rain", "rain"] : byLetter(LETTER_IMAGES, letter), why }; // no clouds alone while it rains
   }
 
   /** Image for a forecast: by day or night, snow or sleet when it is cold, fog when it is humid. */
@@ -1251,7 +1251,7 @@ class FireHd8PressureForecast extends HTMLElement {
     const t = this._value("temperature_entity"), humidity = this._value("humidity_entity"), storm = name.startsWith("thunderstorm");
     if (t != null && name === "rain" && t <= 2) name = t <= 0 ? "snow" : "sleet";
     else if (t != null && storm && t <= 0) name = "snowstorm";
-    else if (!["rain", "windy"].includes(name) && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
+    else if (!["rain", "sleet", "snow", "windy"].includes(name) && !storm && humidity != null && humidity >= Number(this._config.fog_humidity)) {
       return { name: "fog", fog: ` · ${ZAMBRETTI_TEXT[this._card._lang].fog} (${this._card._fmt(humidity, 0)} %)` };
     }
     return { name, fog: "" };
