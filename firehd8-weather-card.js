@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.52.0";
+const FHD8_VERSION = "1.52.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -4721,7 +4721,7 @@ const SMALL_STYLE = `<style>
   .about [data-extra] { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .alert { font-size: 1.6em; margin-bottom: .6em; }
   .soon { margin-top: .6em; font-size: 1.6em; line-height: 1.2; } .soon[hidden] { display: none; } .soon svg { height: .95em; width: .95em; fill: ${BLUE}; vertical-align: -.1em; margin: 0 .35em 0 -.15em; } .soon.dry { color: var(--label); } .soon.dry svg { fill: var(--label); } .soon.frost svg { fill: none; margin-right: .35em; }
-  .lines { display: flex; flex-wrap: wrap; column-gap: 2em; }
+  .weather_lines { display: flex; flex-wrap: wrap; column-gap: 2em; }
   /* without a forecast: one low row */
   .row_only section { padding: .9em 1.5em; } .row_only .temp { font-size: 4.6em; } .row_only .about { margin-top: .35em; font-size: 1.6em; }
   .row_only .now .weather { height: 7.6em; width: 11em; } .row_only.tight .now .weather { width: 8em; } .row_only .today span { font-size: 1.8em; }
@@ -4767,7 +4767,7 @@ ${BACKGROUND}
       </div>
       <div class="weather" id="weather" data-more="weather"></div>
     </div>
-    <div class="lines"><div class="soon frost" data-more="weather" hidden>${FROST_LINE}</div>
+    <div class="weather_lines"><div class="soon frost" data-more="weather" hidden>${FROST_LINE}</div>
     <div class="soon rain_line" data-more="weather" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path
       d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg><span></span></div></div>
     <div class="days" id="days" data-more="weather"></div>
