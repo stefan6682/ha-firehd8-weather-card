@@ -5,6 +5,15 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.55.0 (2026-12-28)
+
+### Added
+- New **lightning card** (`firehd8-lightning-card`) for a lightning sensor such as the Ecowitt WH57: distance and time of the last strike, if the storm comes closer,
+  strikes today and in the last hour. In three looks: compact, with the last 24 hours, or with rings for the distance. Without a thunderstorm it is one line.
+
+### Fixed
+- Subpage Storm: on narrow screens with a 12-hour clock the times below the chart overlapped.
+
 ## 1.54.1 (2026-12-28)
 
 ### Fixed

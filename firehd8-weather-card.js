@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.54.1";
+const FHD8_VERSION = "1.55.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -38,6 +38,8 @@ const SMALL_FIELDS = ["wind", "gust", "wind_direction", "pressure", "dew_point",
 const MAX_SMALL_FIELDS = 4;
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
 const LIGHTNING = ["lightning_count", "lightning_time", "lightning_distance"]; // the first one there is tells that there was a strike
+const LIGHTNING_OPTIONS = { theme: "ha", design: "history" }; // or "compact", "rings"
+const STORM_OVER = 60 * 60000; // without a strike for this time the lightning card is one line
 const STRIKE_SHOWN = 30 * 60000; // the line about the last strike disappears after this time
 const RAIN_SUMS = ["rain_week", "rain_month", "rain_year"];
 // Number format of the Home Assistant user profile, with the same languages as Home Assistant itself
@@ -65,7 +67,7 @@ const TEXT = {
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
     sunshine: "Sonnenschein heute", sun_hours: "Sonnenschein", records: "Rekorde", since: "Seit", this_year: "Dieses Jahr", new: "neu",
     sky: "Himmel", sky_rise: "Aufgang", sky_set: "Untergang", sky_top: "Höchststand", sky_length: "Tageslänge", sky_longer: "länger als gestern", sky_shorter: "kürzer als gestern", sky_same: "wie gestern", sky_lit: "beleuchtet", sky_new: "Nächster Neumond", sky_full: "Nächster Vollmond",
-    lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", ago: "vor # min", just_now: "gerade eben",
+    lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", storm_hour: "Letzte Stunde", storm_quiet: "Kein Gewitter", storm_lost: "Blitzsensor nicht verfügbar", ago: "vor # min", just_now: "gerade eben",
     sky_place: "In Home Assistant ist kein Standort eingestellt", moon_names: ["Neumond", "Zunehmende Sichel", "Erstes Viertel", "Zunehmender Mond", "Vollmond", "Abnehmender Mond", "Letztes Viertel", "Abnehmende Sichel"],
     warmest: "Höchste Temperatur", coldest: "Tiefste Temperatur", strongest: "Stärkste Böe", wettest: "Regenreichster Tag", high_pressure: "Höchster Luftdruck", low_pressure: "Tiefster Luftdruck",
     rose: "Windrose", rose_dir: "Häufigste Richtung", rose_gust: "Stärkste Böe aus", rose_calm: "Windstill", rose_speed: "Windgeschwindigkeit", over: "über",
@@ -90,7 +92,7 @@ const TEXT = {
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
     sunshine: "Sunshine today", sun_hours: "Sunshine", records: "Records", since: "Since", this_year: "This year", new: "new",
     sky: "Sky", sky_rise: "Rise", sky_set: "Set", sky_top: "Highest point", sky_length: "Day length", sky_longer: "longer than yesterday", sky_shorter: "shorter than yesterday", sky_same: "as yesterday", sky_lit: "lit", sky_new: "Next new moon", sky_full: "Next full moon",
-    lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", ago: "# min ago", just_now: "just now",
+    lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", storm_hour: "Last hour", storm_quiet: "No thunderstorm", storm_lost: "Lightning sensor not available", ago: "# min ago", just_now: "just now",
     sky_place: "No location is set in Home Assistant", moon_names: ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"],
     warmest: "Highest temperature", coldest: "Lowest temperature", strongest: "Strongest gust", wettest: "Wettest day", high_pressure: "Highest pressure", low_pressure: "Lowest pressure",
     rose: "Wind rose", rose_dir: "Most frequent direction", rose_gust: "Strongest gust from", rose_calm: "Calm", rose_speed: "Wind speed", over: "over",
@@ -3485,18 +3487,39 @@ class FireHd8WeatherCard extends HTMLElement {
     this._drawStorm();
   }
 
+  /** Strikes since midnight: { count, near: distance of the nearest one or null }. */
+  _stormToday() {
+    const midnight = new Date().setHours(0, 0, 0, 0), today = this._strikes.filter((s) => s.t >= midnight), near = today.map((s) => s.d).filter((d) => d != null), count = today.reduce((sum, s) => sum + s.n, 0);
+    return { count: this._bolts.loaded || count ? count : this._num("lightning_count"), near: near.length ? Math.min(...near) : null };
+  }
+
+  get _strikeUnit() { return this._unit("lightning_distance") || "km"; }
+
+  /** 1 = comes closer, -1 = moves away, 0 = neither or not known: mean distance of the last 15 minutes compared with the half hour before. */
+  _stormTrend() {
+    const now = Date.now(), mean = (a, b) => { const list = this._strikes.filter((s) => s.d != null && s.t > now - a * 60000 && s.t <= now - b * 60000); return list.length ? list.reduce((sum, s) => sum + s.d, 0) / list.length : null; };
+    const fresh = mean(15, 0), before = mean(45, 15), moved = fresh == null || before == null ? 0 : (before - fresh) * (this._strikeUnit.startsWith("mi") ? 1.609 : 1);
+    return moved >= 2 ? 1 : moved <= -2 ? -1 : 0;
+  }
+  _trendText() { return { 1: TEXT[this._lang].storm_closer, 0: "", "-1": TEXT[this._lang].storm_away }[this._stormTrend()]; }
+
   /** Subpage Thunderstorm: the last strike, and the distance and number of the strikes. */
   _drawStorm() {
     const el = this._$(".stormbox");
     if (!el || el.hidden || this._page !== "history" || !this._hass) return;
-    const t = TEXT[this._lang], e = this._config.entities, now = Date.now(), midnight = new Date().setHours(0, 0, 0, 0), em = this._size || 10, day = this._range === "day";
-    const all = this._strikes, today = all.filter((s) => s.t >= midnight), near = today.map((s) => s.d).filter((d) => d != null), last = this._lastStrike, d = this._num("lightning_distance");
-    const unit = esc(this._unit("lightning_distance") || "km"), miles = unit.startsWith("mi"), count = today.reduce((sum, s) => sum + s.n, 0);
+    const t = TEXT[this._lang], e = this._config.entities, now = Date.now(), midnight = new Date().setHours(0, 0, 0, 0), last = this._lastStrike, d = this._num("lightning_distance"), unit = esc(this._strikeUnit), { count, near } = this._stormToday();
     const fact = (label, value, more = "", words = false) => `<div><span>${label}</span><b${words ? ` class="words"` : ""}>${value}</b>${more ? `<i>${more}</i>` : ""}</div>`, distance = (label, v) => fact(label, v == null ? "–" : this._fmt(v, 0), v == null ? "" : unit);
     const when = last == null ? "–" : now - last < HOUR ? this._strikeAgo(last) : last >= midnight ? this._time(last) : this._date(last);
-    el.innerHTML = `<div class="stormfacts">${e.lightning_distance ? distance(t.storm_last, d) : ""}${fact(e.lightning_distance ? t.storm_time : t.storm_last, when, "", true)}${e.lightning_count ? fact(t.storm_today, this._fmt(this._bolts.loaded || count ? count : this._num("lightning_count"), 0)) : ""}${e.lightning_distance ? distance(t.storm_near, near.length ? Math.min(...near) : null) : ""}</div>
+    el.innerHTML = `<div class="stormfacts">${e.lightning_distance ? distance(t.storm_last, d) : ""}${fact(e.lightning_distance ? t.storm_time : t.storm_last, when, "", true)}${e.lightning_count ? fact(t.storm_today, count == null ? "–" : this._fmt(count, 0)) : ""}${e.lightning_distance ? distance(t.storm_near, near) : ""}</div>
       <div class="stormhead"><span></span><span></span></div><div class="stormplot"></div>`;
-    const [title, note] = el.querySelectorAll(".stormhead span"), plot = el.lastElementChild, W = plot.clientWidth, H = plot.clientHeight;
+    const [title, note] = el.querySelectorAll(".stormhead span");
+    this._drawStrikes(title, note, el.lastElementChild);
+  }
+
+  /** Chart of the strikes. alone: only their distance, without the number per hour. */
+  _drawStrikes(title, note, plot, alone = false) {
+    const t = TEXT[this._lang], e = this._config.entities, now = Date.now(), em = this._size || 10, day = this._range === "day", all = this._strikes, W = plot.clientWidth, H = plot.clientHeight;
+    const unit = esc(this._strikeUnit), miles = unit.startsWith("mi"), count = this._stormToday().count || 0;
     const storm = this._storms[this._range], far = day && !!e.lightning_distance, from = new Date().setMinutes(0, 0, 0) - 23 * HOUR;
     title.textContent = far ? `${t.storm_distance} (${unit}) · ${t.last24}` : day ? t.storm_hours : this._range === "year" ? t.storm_months : t.storm_days;
     const bars = day ? Array.from({ length: 24 }, (_, i) => ({ t: from + i * HOUR, n: all.filter((s) => s.t >= from + i * HOUR && s.t < from + (i + 1) * HOUR).reduce((sum, s) => sum + s.n, 0) }))
@@ -3508,25 +3531,23 @@ class FireHd8WeatherCard extends HTMLElement {
       return;
     }
     if (!W || H < 40) return;
-    const small = 1.4 * em, left = far ? 3.2 * em : 0, base = H - 2.6 * em, top = far ? 0.62 * base : 0, slot = (W - left) / bars.length, most = Math.max(...bars.map((b) => b.n));
+    const small = 1.4 * em, left = far ? 3.2 * em : 0, base = H - 2.6 * em, top = far ? (alone ? base + 2.6 * em : 0.62 * base) : 0, slot = (W - left) / bars.length, most = Math.max(...bars.map((b) => b.n));
     const x = (ms) => left + ((ms - from) / DAY) * (W - left), limit = miles ? 25 : 40, y = (v) => 0.6 * em + (Math.min(v, limit) / limit) * (top - 2.6 * em), dots = far ? all.filter((s) => s.t >= from && s.d != null) : [];
     const lines = far ? (miles ? [0, 5, 10, 15, 20, 25] : [0, 10, 20, 30, 40]).map((v) => `<line x1="${left}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${left - 0.8 * em}" y="${y(v) + 0.5 * em}" font-size="${small}" text-anchor="end">${v}</text>`).join("") : "";
     const high = base - top - (far ? 2.4 * em : 0) - 2 * em, name = (b, i) => {
-      if (day) return new Date(b.t).getHours() % 6 ? "" : this._time(b.t);
+      if (day) return new Date(b.t).getHours() % (this._time(b.t).length * 0.6 * small > 5.6 * slot ? 12 : 6) ? "" : this._time(b.t);
       if (this._range === "year") return new Date(b.t).toLocaleDateString(this._lang, { month: "short" });
       return this._range === "week" ? new Date(b.t).toLocaleDateString(this._lang, { weekday: "short" }) : (bars.length - 1 - i) % 5 ? "" : this._date(b.t);
     };
     const columns = bars.map((b, i) => {
-      const h = b.n ? Math.max(0.3 * em, (b.n / most) * high) : 0, mid = left + (i + 0.5) * slot, value = this._fmt(b.n, 0), fits = value.length * 0.62 * small <= slot, at = day ? left + i * slot : mid;
+      const h = b.n && !(alone && far) ? Math.max(0.3 * em, (b.n / most) * high) : 0, mid = left + (i + 0.5) * slot, value = this._fmt(b.n, 0), fits = value.length * 0.62 * small <= slot, at = day ? left + i * slot : mid;
       return `${h ? `<rect x="${mid - 0.4 * slot}" width="${0.8 * slot}" y="${base - h}" height="${h}" rx="${Math.min(0.3 * em, h / 2)}" style="fill:var(--blue)" opacity=".8"/>` : ""}${h && (fits || b.n === most) ? `<text class="most" x="${Math.min(mid, W - 0.31 * value.length * small)}" y="${base - h - 0.5 * em}" font-size="${small}" text-anchor="middle">${value}</text>` : ""}
-        ${name(b, i) ? `<text x="${day ? Math.min(W - 2.2 * em, Math.max(left + 2 * em, at)) : Math.min(at, W - (this._range === "month" ? 1.6 * em : 0))}" y="${H - 0.7 * em}" font-size="${small}" text-anchor="middle">${name(b, i)}</text>` : ""}`;
+        ${name(b, i) ? `<text x="${day ? Math.min(W - 0.3 * small * name(b, i).length, Math.max(left + 2 * em, at)) : Math.min(at, W - (this._range === "month" ? 1.6 * em : 0))}" y="${H - 0.7 * em}" font-size="${small}" text-anchor="middle">${name(b, i)}</text>` : ""}`;
     }).join("");
     plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${far ? `<rect x="${left}" width="${W - left}" y="${y(0)}" height="${y(miles ? 5 : 10) - y(0)}" style="fill:var(--sun)" opacity=".1"/>` : ""}${lines}
       ${dots.map((s) => `<circle cx="${x(s.t).toFixed(1)}" cy="${y(s.d).toFixed(1)}" r="${0.42 * em}" style="fill:var(--sun)" opacity="${now - s.t < HOUR ? 1 : 0.6}"/>`).join("")}<circle class="picked" r="${0.8 * em}" fill="none" style="stroke:var(--fg)" stroke-width="1.5" visibility="hidden"/>
-      ${far ? `<text x="${left}" y="${top + 0.6 * em}" font-size="${1.5 * em}">${t.storm_hours}</text>` : ""}${columns}<line x1="${left}" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/></svg>`;
-    // Mean distance of the last 15 minutes compared with the half hour before
-    const mean = (a, b) => { const list = dots.filter((s) => s.t > now - a * 60000 && s.t <= now - b * 60000); return list.length ? list.reduce((sum, s) => sum + s.d, 0) / list.length : null; };
-    const fresh = mean(15, 0), before = mean(45, 15), moved = fresh == null || before == null ? 0 : (before - fresh) * (miles ? 1.609 : 1), trend = moved >= 2 ? t.storm_closer : moved <= -2 ? t.storm_away : "";
+      ${far && !alone ? `<text x="${left}" y="${top + 0.6 * em}" font-size="${1.5 * em}">${t.storm_hours}</text>` : ""}${columns}${alone && far ? "" : `<line x1="${left}" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/>`}</svg>`;
+    const trend = this._trendText();
     note.textContent = trend;
     if (!dots.length) return;
     const picked = plot.querySelector(".picked"), pick = (ev) => {
@@ -5508,7 +5529,7 @@ const INDOOR_TEXT = {
     drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
     classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
     indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
-    select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
+    select_lightning: "Bitte die Blitzsensoren auswählen", select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
     close: "Zurück zur Liste", colder: "Kälter", warmer: "Wärmer", heat_on: "An", heat_off: "Aus", manual: "Manuell", from: "Ab", locked: "Am Thermostat ist die Tastensperre aktiv",
     presets: { comfort: "Komfort", eco: "Eco", boost: "Boost", away: "Abwesend", home: "Zuhause", sleep: "Schlafen", holiday: "Urlaub", summer: "Sommerpause" }, fixed: "Beim Thermostat aktiv, hier nicht änderbar",
   },
@@ -5518,7 +5539,7 @@ const INDOOR_TEXT = {
     drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
     classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
     indoor_temperature: "Temperature", indoor_humidity: "Humidity",
-    select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
+    select_lightning: "Please select the lightning sensors", select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
     close: "Back to the list", colder: "Colder", warmer: "Warmer", heat_on: "On", heat_off: "Off", manual: "Manual", from: "From", locked: "The thermostat is locked",
     presets: { comfort: "Comfort", eco: "Eco", boost: "Boost", away: "Away", home: "Home", sleep: "Sleep", holiday: "Holiday", summer: "Summer break" }, fixed: "Active on the thermostat, cannot be changed here",
   },
@@ -5543,6 +5564,14 @@ const INDOOR_STYLE = `<style>
   .battery { flex: none; display: flex; align-items: center; color: var(--label); height: 1.9em; } .battery span { font-size: 1.3em; margin-left: .35em; white-space: nowrap; }
   .battery svg { width: 1.9em; height: 1.9em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .battery rect { fill: currentColor; stroke: none; }
   .battery.low { color: var(--warn); }
+  /* lightning */
+  .bolthead { display: flex; align-items: center; gap: 1.2em; } .bolthead svg, .boltquiet svg { flex: none; fill: var(--sun); } .bolthead svg { width: 4.8em; height: 4.8em; }
+  .boltbig { flex: 1; min-width: 0; white-space: nowrap; } .boltbig b { font-weight: 400; font-size: 5.2em; } .boltbig b.words { font-size: 3.2em; } .boltbig i { font-style: normal; font-size: 2.3em; color: var(--unit); margin-left: .25em; }
+  .boltnow { flex: none; text-align: right; } .boltnow span { display: block; font-size: 1.7em; line-height: 1.35; white-space: nowrap; } .boltnow .closer { color: var(--warn); }
+  .boltplot { flex: none; height: 20em; margin-top: 1.2em; }
+  .boltfacts { display: flex; justify-content: space-between; gap: 1em; border-top: 1px solid var(--line); margin-top: 1.1em; padding-top: .9em; } .boltfacts span { display: block; font-size: 1.5em; line-height: 1.3; color: var(--label); white-space: nowrap; } .boltfacts b { font-weight: 400; font-size: 2.5em; line-height: 1.2; } .boltfacts i { font-style: normal; font-size: 1.4em; color: var(--unit); margin-left: .25em; }
+  .boltquiet { display: flex; align-items: center; flex-wrap: wrap; gap: .3em 1em; } .boltquiet svg { width: 2.8em; height: 2.8em; fill: var(--label); } .boltquiet b { flex: 1; font-weight: 400; font-size: 1.9em; white-space: nowrap; } .boltquiet span { font-size: 1.5em; color: var(--label); white-space: nowrap; }
+  .tight .boltbig b { font-size: 4.2em; } .tight .boltbig b.words { font-size: 2.2em; } .tight .bolthead { gap: .7em; } .tight .bolthead svg { width: 3.4em; height: 3.4em; } .tight .boltnow span { font-size: 1.4em; } .tight .boltplot { height: 16em; } .tight .boltfacts span { font-size: 1.15em; } .tight .boltfacts b { font-size: 2em; }
   .about .dot { width: .65em; height: .65em; margin-right: .45em; }
   .window { display: flex; align-items: center; margin-top: 1em; } .window[hidden] { display: none; } .window span { font-size: 1.5em; line-height: 1.2; margin-left: .4em; min-width: 0; }
   .window svg, .signs svg { flex: none; width: 1.9em; height: 1.9em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .window.cold, .signs .low { color: var(--warn); }
@@ -6333,6 +6362,89 @@ class FireHd8PressureCardEditor extends FireHd8FormEditor {
   }
 }
 
+/** Only lightning: the last strike and, as chosen, the last 24 hours or rings with the distance. One line without a thunderstorm. */
+class FireHd8LightningCard extends FireHd8IndoorCard {
+  static getConfigElement() { return newEditor("firehd8-lightning-card-editor"); }
+  static getConfigForm() { return buildLightningForm(); }
+  static getStubConfig() { return { entities: {}, ...LIGHTNING_OPTIONS }; }
+
+  setConfig(config) { super.setConfig({ ...config, lightning_page: true, lightning_line: false, lightning_flash: false }); }
+
+  get _template() { return `<div class="root"><section data-page="main"></section>${THEME_HOLDER}</div>`; }
+  get _ready() { return !!this._strikeKey; }
+  get _missing() { return "select_lightning"; }
+  get _design() { const design = this._config.design; return !this._config.entities.lightning_distance && design === "rings" ? "compact" : ["compact", "rings"].includes(design) ? design : LIGHTNING_OPTIONS.design; }
+
+  _prepare() {}
+  _updateValues() { this._updateStrikes(); this._drawStorm(); }
+  _fit() { super._fit(); if (this._hass && this._ready) this._drawStorm(); }
+  _tick() {
+    super._tick();
+    if (!this._hass || !this._builtLang || !this._ready) return;
+    this._updateStrikes();
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute !== this._minute) { this._minute = minute; this._drawStorm(); }
+  }
+
+  _drawStorm() {
+    const box = this._$("section");
+    if (!box || !this._hass || !this._ready) return;
+    const t = TEXT[this._lang], e = this._config.entities, now = Date.now(), last = this._lastStrike, d = this._num("lightning_distance"), unit = esc(this._strikeUnit), more = e.lightning_distance ? "lightning_distance" : this._strikeKey;
+    const sign = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 1.500L4.500 13.500h6L8.500 22.500L19.500 9.500h-6.500z"/></svg>`, far = d == null ? "" : `${this._fmt(d, 0)} ${unit}`;
+    if (last == null || now - last >= STORM_OVER) {
+      const s = this._state(this._strikeKey), known = last != null || (s && this._strikeValue(this._strikeKey, s.state) != null), lost = !s || ["unavailable", "unknown", ""].includes(s.state) && !known;
+      const waiting = last == null && !this._bolts.loaded && now - this._bolts.asked < 20000, gone = s && s.state === "unavailable";
+      const when = last == null ? "" : `${t.storm_last}: ${last >= new Date().setHours(0, 0, 0, 0) ? this._time(last) : this._date(last)}${far ? `, ${far}` : ""}`;
+      box.innerHTML = `<div class="boltquiet" data-more="${more}">${sign}<b>${lost || gone ? t.storm_lost : waiting ? t.loading : t.storm_quiet}</b><span>${when}</span></div>`;
+      return;
+    }
+    const { count, near } = this._stormToday(), hour = this._strikes.filter((s) => s.t > now - HOUR).reduce((sum, s) => sum + s.n, 0), trend = this._trendText(), design = this._design;
+    const fact = (label, v, more = "") => `<div><span>${label}</span><b>${v == null ? "–" : this._fmt(v, 0)}</b>${more && v != null ? `<i>${more}</i>` : ""}</div>`;
+    const facts = (e.lightning_count ? fact(t.storm_today, count) : "") + (e.lightning_distance ? fact(t.storm_near, near, unit) : "") + (e.lightning_count ? fact(t.storm_hour, hour) : "");
+    box.innerHTML = `<div class="bolthead" data-more="${more}">${sign}<div class="boltbig">${d == null ? `<b class="words">${this._strikeAgo(last)}</b>` : `<b>${this._fmt(d, 0)}</b><i>${unit}</i>`}</div>
+      <div class="boltnow">${d == null ? "" : `<span>${this._strikeAgo(last)}</span>`}<span class="${this._stormTrend() > 0 ? "closer" : ""}">${trend}</span></div></div>
+      ${design === "compact" ? "" : `<div class="boltplot stormplot ${design}"></div>`}${facts ? `<div class="boltfacts" data-more="${this._strikeKey}">${facts}</div>` : ""}`;
+    const plot = box.querySelector(".boltplot");
+    if (!plot) return;
+    if (design === "rings") this._drawRings(plot);
+    else this._drawStrikes(document.createElement("i"), box.querySelector(".boltnow").lastElementChild, plot, true);
+  }
+
+  /** The sensor does not know the direction, so a strike is a whole arc around the house. The newest one is the brightest. */
+  _drawRings(plot) {
+    const W = plot.clientWidth, H = plot.clientHeight, em = this._size || 10, now = Date.now(), unit = this._strikeUnit, limit = unit.startsWith("mi") ? 25 : 40, step = limit / (limit === 25 ? 5 : 4);
+    if (!W || !H) return;
+    const x = W / 2, y = H - 2.2 * em, most = Math.min(y - 0.4 * em, W / 2 - 1.2 * em), r = (d) => 2.2 * em + (Math.min(d, limit) / limit) * (most - 2.2 * em);
+    const arc = (d, style) => `<path d="M${(x - r(d)).toFixed(1)},${y}A${r(d).toFixed(1)},${r(d).toFixed(1)} 0 0 1 ${(x + r(d)).toFixed(1)},${y}" ${style}/>`, scale = Array.from({ length: Math.round(limit / step) }, (_, i) => (i + 1) * step);
+    const newest = new Map(this._strikes.filter((s) => s.d != null && s.t > now - HOUR).map((s) => [Math.round(s.d), s])), list = [...newest.values()].sort((a, b) => a.t - b.t);
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${arc(limit === 25 ? 5 : 10, `style="fill:var(--sun)" opacity=".1"`)}
+      ${scale.map((d) => `${arc(d, `fill="none" style="stroke:var(--dim)" opacity=".6"`)}<text x="${x + r(d)}" y="${y + 1.7 * em}" font-size="${1.4 * em}" text-anchor="middle">${d}</text>`).join("")}
+      ${list.map((s, i) => { const last = i === list.length - 1; return arc(s.d, `class="strike_arc" fill="none" style="stroke:var(--sun)" stroke-width="${(last ? 0.4 : 0.22) * em}" opacity="${last ? 1 : (0.7 - ((now - s.t) / HOUR) * 0.55).toFixed(2)}"`); }).join("")}
+      <line x1="${x - most}" x2="${x + most}" y1="${y}" y2="${y}" style="stroke:var(--dim)"/><path d="M${x - 0.9 * em},${y}v${-0.9 * em}l${0.9 * em},${-0.8 * em}l${0.9 * em},${0.8 * em}v${0.9 * em}z" style="fill:var(--fg)"/><text x="${x}" y="${y + 1.7 * em}" font-size="${1.4 * em}" text-anchor="middle">${esc(unit)}</text></svg>`;
+  }
+}
+
+/** Form of the lightning card: its sensors, the look and the theme. */
+function buildLightningForm() {
+  const all = buildConfigForm(), l = all.german ? 1 : 0;
+  const find = (list, name) => list.reduce((found, s) => found || (s.name === name ? s : s.schema && find(s.schema, name)), undefined);
+  return {
+    schema: [
+      { name: "entities", type: "expandable", expanded: true, title: l ? "Blitzsensor, z. B. Ecowitt WH57" : "Lightning sensor, such as Ecowitt WH57", icon: "mdi:weather-lightning", schema: LIGHTNING.map((name) => find(all.schema, name)) },
+      { name: "", type: "grid", schema: [
+        { name: "design", selector: { select: { mode: "dropdown", options: [["compact", "Compact", "Kompakt"], ["history", "Last 24 hours", "Letzte 24 Stunden"], ["rings", "Rings with the distance", "Entfernungsringe"]].map(([value, en, de]) => ({ value, label: l ? de : en })) } } },
+        find(all.schema, "theme")] },
+      all.schema[all.schema.length - 1], // version
+    ],
+    computeLabel: (s) => (s.name === "design" ? ["Look", "Aussehen"][l] : all.computeLabel(s)),
+  };
+}
+
+class FireHd8LightningCardEditor extends FireHd8FormEditor {
+  _makeForm() { return buildLightningForm(); }
+  _setData(config) { this._config = config; this._data = { ...LIGHTNING_OPTIONS, ...config }; }
+}
+
 class FireHd8AirCardEditor extends FireHd8FormEditor {
   _makeForm() { return buildIndoorForm(true); }
   _setData(config) { this._config = config; this._data = { ...AIR_OPTIONS, ...config }; }
@@ -6366,6 +6478,8 @@ customElements.define("firehd8-rooms-card-editor", FireHd8RoomsCardEditor);
 customElements.define("firehd8-rooms-card", FireHd8RoomsCard);
 customElements.define("firehd8-pressure-card-editor", FireHd8PressureCardEditor);
 customElements.define("firehd8-pressure-card", FireHd8PressureCard);
+customElements.define("firehd8-lightning-card-editor", FireHd8LightningCardEditor);
+customElements.define("firehd8-lightning-card", FireHd8LightningCard);
 customElements.define("firehd8-air-card-editor", FireHd8AirCardEditor);
 customElements.define("firehd8-air-card", FireHd8AirCard);
 
@@ -6399,6 +6513,11 @@ window.customCards.push({
   type: "firehd8-pressure-card",
   name: "Fire HD 8 Pressure Card",
   description: "Forecast from the air pressure, as a round barometer or large with the curve of the last 24 hours",
+  preview: false,
+}, {
+  type: "firehd8-lightning-card",
+  name: "Fire HD 8 Lightning Card",
+  description: "Last strike, its distance and if a thunderstorm comes closer, from a lightning sensor such as the Ecowitt WH57",
   preview: false,
 });
 

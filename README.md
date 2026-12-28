@@ -11,7 +11,7 @@ station display. Black or light background, large values, up to five pages, no s
 
 *Screenshots with sample data.*
 
-Also included for your other dashboards: a [small weather card](#small-card) a [barometer with forecast](#pressure-card), and three [indoor cards](#indoor-cards): one for a room, one for all rooms, and one for the air quality.
+Also included for your other dashboards: a [small weather card](#small-card), a [barometer with forecast](#pressure-card), a [lightning card](#lightning-card), and three [indoor cards](#indoor-cards): one for a room, one for all rooms, and one for the air quality.
 
 ## Pages
 
@@ -545,6 +545,31 @@ design: barometer                           # or forecast
 - Only in YAML: the settings under `forecast`, as for the large card, and `temperature` and `humidity` under `entities`, for snow and fog.
 - Tap the card to open the sensor.
 
+### Lightning card
+
+![Lightning card with the last 24 hours, with rings, compact and without a thunderstorm](images/lightning_card.jpg)
+
+For a lightning sensor such as the Ecowitt WH57. Add **Fire HD 8 Lightning Card** from the card picker, or in YAML:
+
+```yaml
+type: custom:firehd8-lightning-card
+entities:
+  lightning_count: sensor.your_lightning_strikes
+  lightning_distance: sensor.your_lightning_strike_distance
+  lightning_time: sensor.your_last_lightning_strike   # optional
+design: history                                      # or compact, rings
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | `lightning_count`, `lightning_distance` and `lightning_time`; one of them is enough |
+| `design` | `history` | `history`: distance of each strike in the last 24 hours. `rings`: an arc around the house for each distance of the last hour, the newest is the brightest. `compact`: only the values |
+| `theme` | `ha` | `ha`, `dark`, `light` or `auto` |
+
+- An hour after the last strike the card becomes one line, "No thunderstorm", with the date and distance of the last strike. While the sensor is unavailable, it says so.
+- The arcs go all the way round because the sensor does not know the direction. `rings` needs `lightning_distance`.
+- Tap the values to open the sensor. How strikes are counted, and what the sensor cannot do, is explained under [Lightning sensor](#lightning-sensor).
+
 ### Indoor cards
 
 ![Room card, card for all rooms and air card](images/indoor.jpg)
@@ -809,6 +834,7 @@ entities:
 - A tap on the line opens the subpage, or without it the details of the sensor in Home Assistant. If a frost line is due at the same time, the lightning goes first.
 - The strikes are counted when the number goes up. Without `lightning_count`, a new time or another distance counts as one strike; then there are only 24 hours.
 - The sensor reports only the last strike with each update. In a strong storm there are fewer dots than strikes, but the number is right. It does not know the direction.
+- There is also a [card only for lightning](#lightning-card).
 - While the sensor is unavailable, the background follows the weather entity again. `animated_background` and `background_thunderstorm` have to be on.
 - Do not rely on the card for your safety: the sensor can miss strikes, and the display is delayed.
 
@@ -1093,7 +1119,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&frost`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?frost` and `?feels` (frost warning and feels-like temperature, with `&scene=frost` and `&scene=chill`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`, `&topic=lightning&storm`), `?storm` (lightning sensor, both cards; `=mi` in miles, `=calm` without strikes), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`, `&topic=lightning&storm`), `?storm` (lightning sensor, both cards; `=mi` in miles, `=calm` without strikes), `?card=lightning&storm` (lightning card, also with `&design=rings` or `compact`), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `skyday`, `skynight`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

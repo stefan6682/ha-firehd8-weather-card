@@ -699,6 +699,48 @@
   });
   for (const width of [490, 240]) view(`small&grid&w=${width}&scene=thunderstorm&storm&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".strike_line, .rain_line")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
 
+  /* lightning card */
+  const LC = "firehd8-lightning-card", facts = ($) => ($(".boltfacts") ? [...$(".boltfacts").children].map((el) => el.textContent) : null), quiet = ($) => ($(".boltquiet") ? $(".boltquiet").textContent : null);
+  for (const [design, circles, arcs] of [["history", true, false], ["rings", false, true], ["compact", false, false], [undefined, true, false], ["nonsense", true, false]]) strikes(`look ${design}`, BOLTS, ({ $, now }) => {
+    const today = BOLTS.n.slice(1).map(([ago, n], i) => ({ t: now - ago * MIN, n: n - BOLTS.n[i][1], d: BOLTS.d[i + 1][1] })).filter((s) => s.t >= new Date(now).setHours(0, 0, 0, 0));
+    equal([$(".boltbig").textContent, $(".boltnow").firstElementChild.textContent], ["8km", "vor 4 min"]);
+    equal(facts($), [`Blitze heute${today.reduce((sum, s) => sum + s.n, 0)}`, `Nächster heute${today.length ? `${Math.min(...today.map((s) => s.d))}km` : "–"}`, "Letzte Stunde4"]);
+    equal([!!$(".boltplot circle:not(.picked)"), !!$(".strike_arc"), !!$(".boltplot")], [circles, arcs, circles || arcs]);
+  }, { tag: LC, config: { design } });
+  strikes("rings: one arc for each distance of the last hour, the newest the brightest", { n: [[300, 0], [200, 1], [40, 2], [20, 3], [10, 4], [3, 5]], d: [[300, 35], [200, 33], [40, 22], [20, 15], [10, 22], [3, 12]] }, ({ card }) => {
+    const arcs = [...card.shadowRoot.querySelectorAll(".strike_arc")].map((el) => Number(el.getAttribute("opacity"))); equal([arcs.length, arcs[2], arcs.every((v, i) => !i || v >= arcs[i - 1])], [3, 1, true]);
+  }, { tag: LC, only: "nd", config: { design: "rings" } });
+  strikes("comes closer", { n: [[300, 0], [30, 1], [5, 2]], d: [[300, 40], [30, 20], [5, 9]] }, ({ $ }) => equal([$(".closer").textContent, $(".boltnow").lastElementChild.textContent], ["Kommt näher", "Kommt näher"]), { tag: LC, only: "nd", config: { design: "compact" } });
+  strikes("no thunderstorm for an hour: one line", { n: [[1500, 3], [61, 5]], d: [[1500, 30], [61, 14]], t: [[1500, 1600], [61, 61]] }, ({ $ }) => { equal([$(".bolthead"), $(".boltplot"), /^Kein GewitterLetzter Blitz: .+, 14 km$/.test(quiet($))], [null, null, true]); }, { tag: LC });
+  strikes("up to an hour: the whole card", { n: [[1500, 3], [59, 5]], d: [[1500, 30], [59, 14]], t: [[1500, 1600], [59, 59]] }, ({ $ }) => equal([$(".boltbig").textContent, quiet($)], ["14km", null]), { tag: LC });
+  strikes("never a strike", { n: [[1500, 0]] }, ({ $ }) => equal(quiet($), "Kein Gewitter"), { tag: LC, only: "n" });
+  strikes("without the sensor there is no all-clear", { n: [[1500, "unavailable"]], d: [[1500, "unavailable"]], t: [[1500, "unavailable"]] }, ({ $ }) => equal(quiet($), "Blitzsensor nicht verfügbar"), { tag: LC });
+  strikes("the sensor fails after a quiet day", { n: [[1500, 0]] }, ({ $, set }) => { set({ n: "unavailable" }); equal(quiet($), "Blitzsensor nicht verfügbar"); set({ n: 0 }); equal(quiet($), "Kein Gewitter"); }, { tag: LC, only: "n" });
+  strikes("a strike opens the card at once", { n: [[1500, 0]], d: [[1500, 20]] }, ({ $, set }) => { check(quiet($) != null, "not quiet"); set({ n: 2, d: 11 }); equal([quiet($), $(".boltbig").textContent, $(".boltnow").firstElementChild.textContent], [null, "11km", "gerade eben"]); }, { tag: LC, only: "nd", changed: 0 });
+  strikes("only the number: no rings", BOLTS, ({ $ }) => equal([$(".boltbig").textContent, facts($).length, !!$(".boltplot")], ["vor 4 min", 2, false]), { tag: LC, only: "n", config: { design: "rings" } });
+  strikes("a tap opens the sensor", BOLTS, ({ card, $ }) => { const opened = []; card.addEventListener("hass-more-info", (e) => opened.push(e.detail.entityId)); for (const sel of [".boltbig", ".boltfacts span"]) $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal(opened, ["sensor.wh_d", "sensor.wh_n"]); }, { tag: LC });
+  test("lightning card: no sensors selected", () => withCard(LC, { language: "de" }, makeHass(), (card) => equal(card.shadowRoot.querySelector(".msg").textContent, "Bitte die Blitzsensoren auswählen")));
+  test("lightning card: small editor", async () => {
+    const editor = await customElements.get(LC).getConfigElement(), start = { type: `custom:${LC}`, entities: { lightning_count: "sensor.wh_n" } };
+    editor.hass = makeHass(); editor.setConfig(start); document.querySelector("#stage").append(editor);
+    try {
+      let saved = null; editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+      const form = editor._panels[0], names = (list) => list.flatMap((s) => [s.name, ...(s.schema ? names(s.schema) : [])]).filter((n) => n && n !== "entities");
+      equal(names(form.schema).sort(), ["design", "lightning_count", "lightning_distance", "lightning_time", "theme"]);
+      for (const name of names(form.schema)) check((form.computeLabel({ name }) || name) !== name, `the field "${name}" has no text`);
+      equal(form.data.design, "history"); form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, design: "rings" } } })); equal(saved, { ...start, design: "rings" });
+    } finally { editor.remove(); }
+  });
+  for (const width of [490, 240]) for (const more of ["storm", "storm=mi&design=rings&lang=en", "storm&design=compact&lang=en&hatheme=light", "storm=calm", "storm=calm&lang=en", "storm&only=lightning_count", "storm&lang=en"]) for (const font of [null, "Arial"]) view(`card=lightning&grid&w=${width}&scene=thunderstorm&${more}${font ? "&hatheme=ocean" : ""}`, [500, 500], (card) => {
+    if (font) { card.shadowRoot.querySelector(".root").style.fontFamily = font; card._drawStorm(); }
+    const box = card.getBoundingClientRect(), all = [...card.shadowRoot.querySelectorAll(".boltbig b, .boltbig i, .boltnow span, .boltfacts span, .boltfacts b, .boltquiet b, .boltquiet span, .boltplot text")];
+    check(all.length > 1, "the card is empty");
+    for (const el of all) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom, `"${el.textContent}" is cut off`); }
+    const texts = [...card.shadowRoot.querySelectorAll(".boltplot text:not(.most)")].map((el) => el.getBoundingClientRect()).filter((r) => r.width); check(!texts.some((a, i) => texts.some((b, k) => k > i && Math.abs(a.top - b.top) < 3 && a.left < b.right && b.left < a.right)), "labels overlap");
+    const parts = [".boltbig", ".boltnow"].map((sel) => card.shadowRoot.querySelector(sel)); if (parts[0]) check(parts[0].scrollWidth <= parts[0].clientWidth + 1, "distance and time overlap");
+    check(card.offsetHeight < (/calm/.test(more) ? 90 : 450), `${card.offsetHeight} px high`);
+  });
+
   /* records */
   const GOOD = { temperature: "sensor.t", gust: "sensor.g", rain: "sensor.r", rain_total: "sensor.rt", pressure: "sensor.p" }, dayRow = (days, row) => ({ start: midnightOf(days), ...row });
   const LIVE = { "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.r": [2, { unit_of_measurement: "mm" }], "sensor.rt": 500, "sensor.p": [1010, { unit_of_measurement: "hPa" }] };
