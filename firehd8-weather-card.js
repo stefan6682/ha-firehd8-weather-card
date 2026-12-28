@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.58.0";
+const FHD8_VERSION = "1.59.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -24,6 +24,7 @@ const DEFAULT_OPTIONS = {
   tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   frost_warning: false, // "Frost from 02:00, -3°" on the Weather page, from the hourly forecast
   feels_like: false, // below the unit of the temperature, if it differs by 3 degrees or more
+  airing_tip: false, // Rooms page: whether airing helps in a room that is too humid
   lightning_line: false, lightning_page: false, lightning_flash: false, // with a lightning sensor: last strike on the Weather page, subpage of the History page, flashes of the background
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
   value_symbols: false, wind_rose: false, sunshine_hours: false, records: false, review_page: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
@@ -66,7 +67,7 @@ const TEXT = {
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
     sunshine: "Sonnenschein heute", sun_hours: "Sonnenschein", records: "Rekorde", since: "Seit", this_year: "Dieses Jahr", new: "neu",
-    review: "Rückblick", rv_rain: "Regen · Regentage", rv_open: "Monat antippen für Einzelheiten", rv_all: "Alle Jahre", rv_open_year: "Jahr antippen für Einzelheiten", rv_range: "Tiefste · Mittel · Höchste", rv_high: "Höchste", rv_low: "Tiefste", rv_mean: "Mittel", rv_wettest: "Nassester Tag", rv_dry: "Trocken", rv_row: "am Stück", rv_gust: "Stärkste Böe", rv_frost: "Frosttage", rv_ice: "davon # Eistage", rv_summer: "Sommertage", rv_hot: "davon # heiß", rv_tropic: "Tropennächte", rv_sun: "Sonnenstunden", rv_storm: "Gewittertage",
+    review: "Rückblick", rv_rain: "Regen · Regentage", rv_open: "Monat antippen für Einzelheiten", rv_all: "Alle Jahre", rv_open_year: "Jahr antippen für Einzelheiten", rv_same: "Vergleich", rv_open_same: "Jahr antippen, um diesen Monat zu öffnen", rv_range: "Tiefste · Mittel · Höchste", rv_high: "Höchste", rv_low: "Tiefste", rv_mean: "Mittel", rv_wettest: "Nassester Tag", rv_dry: "Trocken", rv_row: "am Stück", rv_gust: "Stärkste Böe", rv_frost: "Frosttage", rv_ice: "davon # Eistage", rv_summer: "Sommertage", rv_hot: "davon # heiß", rv_tropic: "Tropennächte", rv_sun: "Sonnenstunden", rv_storm: "Gewittertage",
     rv_days: ["# Tag", "# Tage"], rv_wet: ["# Regentag", "# Regentage"], rv_strikes: ["# Blitz", "# Blitze"], rv_warmer: "# wärmer", rv_colder: "# kälter", rv_equal: "gleich warm", rv_more: "# mehr Regen", rv_less: "# weniger Regen", rv_than: "als", rv_from: "Daten ab", rv_chart: "Tiefste bis höchste Temperatur und Regen je Tag", rv_none: "Noch keine Statistik vorhanden",
     sky: "Himmel", sky_rise: "Aufgang", sky_set: "Untergang", sky_top: "Höchststand", sky_length: "Tageslänge", sky_longer: "länger als gestern", sky_shorter: "kürzer als gestern", sky_same: "wie gestern", sky_lit: "beleuchtet", sky_new: "Nächster Neumond", sky_full: "Nächster Vollmond",
     lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", storm_hour: "Letzte Stunde", storm_quiet: "Kein Gewitter", storm_lost: "Blitzsensor nicht verfügbar", ago: "vor # min", just_now: "gerade eben",
@@ -93,7 +94,7 @@ const TEXT = {
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
     sunshine: "Sunshine today", sun_hours: "Sunshine", records: "Records", since: "Since", this_year: "This year", new: "new",
-    review: "Review", rv_rain: "Rain · rainy days", rv_open: "Tap a month for its details", rv_all: "All years", rv_open_year: "Tap a year for its details", rv_range: "Lowest · mean · highest", rv_high: "Highest", rv_low: "Lowest", rv_mean: "Mean", rv_wettest: "Wettest day", rv_dry: "Dry", rv_row: "in a row", rv_gust: "Strongest gust", rv_frost: "Frost days", rv_ice: "# of them ice days", rv_summer: "Summer days", rv_hot: "# of them hot", rv_tropic: "Tropical nights", rv_sun: "Hours of sunshine", rv_storm: "Storm days",
+    review: "Review", rv_rain: "Rain · rainy days", rv_open: "Tap a month for its details", rv_all: "All years", rv_open_year: "Tap a year for its details", rv_same: "Compare", rv_open_same: "Tap a year to open this month", rv_range: "Lowest · mean · highest", rv_high: "Highest", rv_low: "Lowest", rv_mean: "Mean", rv_wettest: "Wettest day", rv_dry: "Dry", rv_row: "in a row", rv_gust: "Strongest gust", rv_frost: "Frost days", rv_ice: "# of them ice days", rv_summer: "Summer days", rv_hot: "# of them hot", rv_tropic: "Tropical nights", rv_sun: "Hours of sunshine", rv_storm: "Storm days",
     rv_days: ["# day", "# days"], rv_wet: ["# rainy day", "# rainy days"], rv_strikes: ["# strike", "# strikes"], rv_warmer: "# warmer", rv_colder: "# colder", rv_equal: "just as warm", rv_more: "# more rain", rv_less: "# less rain", rv_than: "than", rv_from: "Data from", rv_chart: "Lowest to highest temperature and rain per day", rv_none: "No statistics yet",
     sky: "Sky", sky_rise: "Rise", sky_set: "Set", sky_top: "Highest point", sky_length: "Day length", sky_longer: "longer than yesterday", sky_shorter: "shorter than yesterday", sky_same: "as yesterday", sky_lit: "lit", sky_new: "Next new moon", sky_full: "Next full moon",
     lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", storm_hour: "Last hour", storm_quiet: "No thunderstorm", storm_lost: "Lightning sensor not available", ago: "# min ago", just_now: "just now",
@@ -758,7 +759,7 @@ const FHD8_STYLE = `<style>
   .turn { font-weight: 400; font-size: 2.8em; line-height: 1.5; padding: 0 .5em; cursor: pointer; color: var(--label); } .turn.off { visibility: hidden; }
   .pill { font-weight: 400; cursor: pointer; padding: .6em .4em; } .pill span { display: block; font-size: 1.5em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: var(--label); border: 1px solid var(--dim); }
   .yearline { flex: 1; min-height: 0; display: grid; align-items: center; column-gap: 1.2em; border-top: 1px solid var(--line); } .yearline[data-review] { cursor: pointer; } .yearline > span { font-size: 1.8em; white-space: nowrap; } .yearline .num { text-align: right; } .yearline small { font-size: .7em; color: var(--unit); margin-left: .25em; } .yearline .none { color: var(--dim); }
-  .yearlist { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; } .yearlist .yearline { min-height: 3.6em; max-height: 7em; }
+  .yearlist { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; } .yearlist .yearline { min-height: 3.6em; max-height: 7em; } .yearline.average { color: var(--label); } .average .span { filter: grayscale(1); }
   .yearline.yearhead { flex: none; height: 2.8em; } .yearhead > span { font-size: 1.4em; color: var(--label); overflow: hidden; text-overflow: ellipsis; }
   .yearline .span { position: relative; height: .62em; } .span i { position: absolute; top: 0; bottom: 0; border-radius: .31em; } .span b { position: absolute; top: -.16em; bottom: -.16em; width: .15em; margin-left: -.07em; border-radius: 1px; background: var(--fg); }
   .rained { position: relative; } .rained i { position: absolute; right: 0; bottom: -.2em; height: .16em; border-radius: .08em; background: var(--blue); opacity: .85; }
@@ -887,6 +888,9 @@ const FHD8_STYLE = `<style>
 ${PICTURE_STYLE}
 </style>`;
 
+/* State of a room and the tip for airing: if both do not fit in one line, the state drops into a second one that is hidden */
+const TIPPED = "display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; height: 1.25em; overflow: hidden";
+
 /* Rooms page of the large card: a list that can be scrolled, and one room large */
 const ROOMS_PAGE_STYLE = `<style>
   .rlist { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; } .rlist::-webkit-scrollbar { display: none; }
@@ -895,6 +899,7 @@ const ROOMS_PAGE_STYLE = `<style>
   .led { flex: none; width: 1.2em; height: 1.2em; border-radius: 50%; }
   .rm .who { flex: 1 1 19em; min-width: 0; } .rm .who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
   .rm .who span { font-size: 2.4em; } .rm small { font-size: 1.5em; color: var(--label); } .rm .who small { margin-top: .15em; }
+  .rm small i, .rm small em, .comfort i, .comfort em { font-style: normal; } .tipped em { color: ${BLUE}; } .rm .who small.tipped { ${TIPPED} } .rm .tipped em { order: -1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   [data-page="rooms"] .signs { display: flex; gap: .5em; flex: none; } .rm .signs { width: 8.2em; justify-content: flex-end; }
   [data-page="rooms"] .signs svg, .heating { flex: none; width: 2.4em; height: 2.4em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; color: var(--label); }
   [data-page="rooms"] .signs .sign_presence { color: ${BLUE}; fill: currentColor; } [data-page="rooms"] .signs .low { color: var(--warn); }
@@ -1899,7 +1904,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._suns = {}; // hours of sunshine for each range
     this._records = null;
     this._review = null; // daily statistics
-    this._reviewed = null; // what is open: { year, month }, month null = the whole year, year null = all years
+    this._reviewed = null; // what is open: { year, month }, month null = the whole year, year null = all years, or this month in all years (from: the year it was opened in)
     this._bolts = { rows: {}, seen: 0, asked: 0 }; // states of the lightning sensor
     this._storms = {}; // strikes of the longer ranges
     this._range = "day";
@@ -2566,6 +2571,32 @@ class FireHd8WeatherCard extends HTMLElement {
     return { text: found.map(([text], i) => (i ? text.charAt(0).toLowerCase() + text.slice(1) : text)).join(", "), color: found[0][1] };
   }
 
+  /** Water in the air outside in g/m³: the sensor first, else calculated from the outdoor sensors, else from the weather entity. */
+  _outsideWater() {
+    const v = this._num("absolute_humidity"), t = this._num("temperature"), h = this._num("humidity");
+    if (v != null) return v;
+    if (t != null && h != null) return waterInAir(toCelsius(t, this._unit("temperature")), h);
+    const a = (this._hass.states[this._config.entities.weather] || { attributes: {} }).attributes;
+    return a.temperature == null || a.humidity == null ? null : waterInAir(toCelsius(Number(a.temperature), a.temperature_unit), Number(a.humidity));
+  }
+
+  /** Option airing_tip: what to do with the window of a room that is too humid; "" if airing would hardly change anything. */
+  _airing(at) {
+    const t = this._num(`temperature${at}`), h = this._num(`humidity${at}`), x = this._text;
+    if (this._config.airing_tip !== true || t == null || h == null || h <= this._limit("humidity_to", 60, at)) return "";
+    const outside = this._outsideWater(), window = this._window(at), open = !!window && window.windows;
+    if (outside == null) return "";
+    const less = waterInAir(toCelsius(t, this._unit(`temperature${at}`)), h) - outside;
+    return less >= AIRING ? (open ? "" : x.air_now) : less <= -AIRING ? (open ? x.close_now : x.keep_closed) : "";
+  }
+
+  /** The state of a room in words, with the tip for airing. */
+  _writeComfort(el, at) {
+    const comfort = this._comfort(at), tip = this._airing(at), text = tip ? this._text.humid : comfort ? comfort.text : TEXT[this._lang].nodata;
+    el.innerHTML = `<i>${esc(text)}${tip ? "\u00a0·\u00a0" : ""}</i>${tip ? `<em>${esc(tip)}</em>` : ""}`;
+    el.classList.toggle("tipped", !!tip);
+  }
+
   /** An open window: { text, cold }, cold when the room is below its comfortable temperature. Null if it is closed or unknown. */
   _window(at = "") {
     const own = this._state(`window${at}`), found = at ? this._active(at.slice(1)) : {}, h = this._hass.states;
@@ -2574,7 +2605,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!s) return null;
     const cold = windows.length > 0 && t != null && t < this._limit("temperature_from", f ? 66 : 19, at), since = Date.parse(s.last_changed);
     const today = since >= new Date().setHours(0, 0, 0, 0);
-    return { cold, ids, text: cold ? x.close_window : `${windows.length ? x.window_open : x.door_open}${since ? ` ${x.since} ${today ? this._time(since) : this._date(since)}` : ""}` };
+    return { cold, ids, windows: windows.length > 0, text: cold ? x.close_window : `${windows.length ? x.window_open : x.door_open}${since ? ` ${x.since} ${today ? this._time(since) : this._date(since)}` : ""}` };
   }
 
   /* ----- reading a chart of 24 hours, also in the indoor cards ----- */
@@ -2805,13 +2836,13 @@ class FireHd8WeatherCard extends HTMLElement {
     const common = (box, i, $ = (sel) => box.querySelector(sel)) => {
       const comfort = this._comfort(`:${i}`), open = this._updateSigns(box, i);
       $(".led").style.background = comfort ? comfort.color : "#777";
-      return { name: roomTitle(this._hass, rooms[i]), comfort: comfort ? comfort.text : TEXT[this._lang].nodata, open };
+      return { name: roomTitle(this._hass, rooms[i]), open };
     };
     if (this._room == null) {
       this._$$(".rm").forEach((row, i) => {
-        const { name, comfort } = common(row, i), heat = this._heat(i);
+        const { name } = common(row, i), heat = this._heat(i);
         row.querySelector(".who span").textContent = name;
-        row.querySelector(".who small").textContent = comfort;
+        this._writeComfort(row.querySelector(".who small"), `:${i}`);
         row.querySelector(".no i").hidden = this._num(`temperature:${i}`) == null;
         if (!heat) return;
         const tg = row.querySelector(".tg");
@@ -2821,9 +2852,9 @@ class FireHd8WeatherCard extends HTMLElement {
       });
       return;
     }
-    const one = this._$(".rone"), $ = (sel) => one.querySelector(sel), { name, comfort, open } = common(one, this._room), heat = this._heat(this._room);
+    const one = this._$(".rone"), $ = (sel) => one.querySelector(sel), { name, open } = common(one, this._room), heat = this._heat(this._room);
     $(".nm").textContent = name;
-    $(".comfort").textContent = comfort;
+    this._writeComfort($(".comfort"), `:${this._room}`);
     $("small.open").textContent = open ? open.text : "";
     if (rooms[this._room].area) this._updateChips(this._room);
     if (heat) {
@@ -4327,11 +4358,12 @@ class FireHd8WeatherCard extends HTMLElement {
   /** What is open; at first the present year. */
   get _reviewOf() { return this._reviewed || { year: new Date().getFullYear(), month: null }; }
 
-  /** "all" for all years, "2026" for a year, "2026-11" for a month. */
+  /** "all" for all years, "all-11" for November of all years, "2026" for a year, "2026-11" for a month. */
   _openReview(text) {
     const [year, month] = text.split("-").map(Number);
-    this._reviewed = { year: year || null, month: month ? month - 1 : null };
-    if (!year) this._fetchRecords(); // they are shown above the years
+    const before = this._reviewOf;
+    this._reviewed = { year: year || null, month: month ? month - 1 : null, from: before.year || before.from };
+    if (!year && !month) this._fetchRecords(); // they are shown above the years
     if ((this._suns[text] || {}).failed) delete this._suns[text]; // try again
     this._drawReview();
   }
@@ -4398,7 +4430,8 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!data || !data.days) return message(data && data.failed ? t.nodata : t.loading);
     if (!data.days.size) return message(t.rv_none);
     const { year, month } = this._reviewOf;
-    if (year == null) this._drawYears(el);
+    if (year == null && month != null) this._drawSame(el, month);
+    else if (year == null) this._drawYears(el);
     else if (month == null) this._drawYear(el, year); else this._drawMonth(el, year, month);
   }
 
@@ -4432,25 +4465,48 @@ class FireHd8WeatherCard extends HTMLElement {
     this._fillReview(el, `${this._reviewHead(t.rv_all, "", "", `<span class="note">${since} · ${t.rv_open_year}</span>`)}${strip}${this._reviewLines(rows, "yearlist")}`);
   }
 
+  /** The same month in all years, the newest first: [{ id, name, m }]. */
+  _sameMonth(month) {
+    const rows = [], first = new Date(this._review.first).getFullYear();
+    for (let year = new Date().getFullYear(); year >= first; year--) { const m = this._monthReview(year, month); if (m) rows.push({ id: `${year}-${month + 1}`, name: String(year), m }); }
+    return rows;
+  }
+
+  /** A month compared with the same month of the other years. From three complete ones on also with their average. */
+  _drawSame(el, month) {
+    const t = TEXT[this._lang], rows = this._sameMonth(month), name = new Date(2000, month, 1).toLocaleDateString(this._lang, { month: "long" }), { from } = this._reviewOf, back = rows.find((x) => x.name === String(from)) || rows[0];
+    const whole = rows.filter(({ name: year, m }) => m.days.length >= 0.8 * new Date(Number(year), month + 1, 0).getDate()).map((x) => x.m), mean = (value) => { const list = whole.map(value).filter((v) => v != null); return list.length ? list.reduce((a, v) => a + v, 0) / list.length : null; };
+    const hi = mean((m) => m.hi && m.hi.hi), lo = mean((m) => m.lo && m.lo.lo), rain = mean((m) => m.rain);
+    const average = whole.length < 3 ? null : { mean: mean((m) => m.mean), hi: hi == null ? null : { hi }, lo: lo == null ? null : { lo }, gust: null, frost: Math.round(mean((m) => m.frost)), summer: Math.round(mean((m) => m.summer)), rain, wetDays: Math.round(mean((m) => (m.rain == null ? null : m.wetDays))) };
+    const pill = back ? `<b class="pill" data-review="${back.id}" role="button"><span>${esc(name)} ${back.name}</span></b>` : "";
+    this._fillReview(el, this._reviewHead(name, `all-${month || 12}`, `all-${((month + 1) % 12) + 1}`, `${pill}<span class="note">${rows.length ? t.rv_open_same : ""}</span>`)
+      + (rows.length ? this._reviewLines(rows, "yearlist", average) : `<p>${t.nodata}</p>`));
+  }
+
   _drawYear(el, year) {
     const t = TEXT[this._lang], first = new Date(this._review.first).getFullYear(), last = new Date().getFullYear();
     const rows = Array.from({ length: 12 }, (_, i) => ({ id: `${year}-${i + 1}`, name: new Date(year, i, 1).toLocaleDateString(this._lang, { month: "short" }), m: this._monthReview(year, i) }));
     this._fillReview(el, this._reviewHead(String(year), year > first ? String(year - 1) : "", year < last ? String(year + 1) : "", `<b class="pill" data-review="all" role="button"><span>${t.rv_all}</span></b><span class="note">${t.rv_open}</span>`) + this._reviewLines(rows));
   }
 
-  /** A line for each month or year, below a heading: [{ id: what a tap opens, name, m: its values or null }]. */
-  _reviewLines(rows, list = "") {
-    const t = TEXT[this._lang], e = this._config.entities, known = rows.map((x) => x.m).filter(Boolean);
+  /** A line for each month or year, below a heading: [{ id: what a tap opens, name, m: its values or null }]. With average: compared with it, and it is the last line. */
+  _reviewLines(rows, list = "", average = null) {
+    const t = TEXT[this._lang], e = this._config.entities, known = rows.map((x) => x.m).filter(Boolean), compared = average != null && average.mean != null;
+    const off = (m) => {
+      if (!compared || m === average || m.mean == null) return compared ? "<span></span>" : "";
+      const d = Math.round((m.mean - average.mean) * 10) / 10 || 0;
+      return `<span class="num">${d > 0 ? "+" : ""}${this._fmt(d, 1)}°</span>`;
+    };
     const warm = !!e.temperature, wet = !!(e.rain || e.rain_total), windy = !!(e.gust || e.wind), all = known.flatMap((m) => [m.lo && m.lo.lo, m.hi && m.hi.hi]).filter((v) => v != null), low = Math.min(...all) - 1, high = Math.max(...all) + 1, most = Math.max(...known.map((m) => m.rain || 0), 1e-9);
     const zero = this._unit("temperature").includes("F"), color = (v) => reviewColor(zero ? ((v - 32) * 5) / 9 : v), at = (v) => (((v - low) / (high - low)) * 100).toFixed(1), unit = (key) => `<small>${esc(this._unit(key))}</small>`;
     const summer = !this._narrow && warm, number = (v, more = "") => `<span class="num${v == null || v === 0 ? " none" : ""}">${v == null || v === 0 ? "–" : v + more}</span>`;
-    const columns = `4.6em ${warm ? "minmax(0, 1fr) 7.5em" : ""} ${summer ? "8em 9.5em" : ""} ${wet ? (warm ? (this._narrow ? "8em" : "13em") : "minmax(0, 1fr)") : ""} ${windy && !this._narrow ? "8.5em" : ""}`;
-    const head = ["", ...(warm ? [t.rv_range, t.rv_mean] : []), ...(summer ? [t.rv_frost, t.rv_summer] : []), ...(wet ? [this._narrow ? t.rain_sum : t.rv_rain] : []), ...(windy && !this._narrow ? [t.gust] : [])];
+    const columns = `4.6em ${warm ? "minmax(0, 1fr) 7.5em" : ""} ${compared ? (this._narrow ? "4.8em" : "6em") : ""} ${summer ? "8em 9.5em" : ""} ${wet ? (warm ? (this._narrow ? "8em" : "13em") : "minmax(0, 1fr)") : ""} ${windy && !this._narrow ? "8.5em" : ""}`;
+    const head = ["", ...(warm ? [t.rv_range, t.rv_mean] : []), ...(compared ? ["± Ø"] : []), ...(summer ? [t.rv_frost, t.rv_summer] : []), ...(wet ? [this._narrow ? t.rain_sum : t.rv_rain] : []), ...(windy && !this._narrow ? [t.gust] : [])];
     return `<div class="yearline yearhead" style="grid-template-columns:${columns}">${head.map((text, i) => `<span class="${i > (warm ? 1 : 0) ? "num" : ""}">${text}</span>`).join("")}</div>`
-      + (list && `<div class="${list}">`) + rows.map(({ id, name, m }) => {
+      + (list && `<div class="${list}">`) + [...rows, ...(average ? [{ name: "Ø", m: average }] : [])].map(({ id, name, m }) => {
         const range = m && m.lo && m.hi ? `<span class="span"><i style="left:${at(m.lo.lo)}%;right:${(100 - at(m.hi.hi)).toFixed(1)}%;background:linear-gradient(90deg,${color(m.lo.lo)},${color(m.mean)},${color(m.hi.hi)})"></i><b style="left:${at(m.mean)}%"></b></span>` : "<span></span>";
         const rain = m && m.rain != null ? `<span class="num rained"><i style="width:${((m.rain / most) * 100).toFixed(1)}%"></i>${this._fmt(m.rain, 0)}<small>${esc(this._unit("rain") || this._unit("rain_total") || "mm")}${this._narrow ? "" : ` · ${m.wetDays}`}</small></span>` : number(null);
-        return `<div class="yearline"${m ? ` data-review="${id}" role="button"` : ""} style="grid-template-columns:${columns}"><span class="${m ? "" : "none"}">${name}</span>${warm ? range + (m && m.mean != null ? `<span class="num">${this._fmt(m.mean, 1)}${unit("temperature")}</span>` : number(null)) : ""}${summer ? number(m && m.frost) + number(m && m.summer) : ""}${wet ? rain : ""}${windy && !this._narrow ? (m && m.gust ? `<span class="num">${this._fmt(m.gust.gust, 0)}${unit(e.gust ? "gust" : "wind")}</span>` : number(null)) : ""}</div>`;
+        return `<div class="yearline${m && m === average ? " average" : ""}"${m && id ? ` data-review="${id}" role="button"` : ""} style="grid-template-columns:${columns}"><span class="${m ? "" : "none"}">${name}</span>${warm ? range + (m && m.mean != null ? `<span class="num">${this._fmt(m.mean, 1)}${unit("temperature")}</span>` : number(null)) + (m ? off(m) : compared ? "<span></span>" : "") : ""}${summer ? number(m && m.frost) + number(m && m.summer) : ""}${wet ? rain : ""}${windy && !this._narrow ? (m && m.gust ? `<span class="num">${this._fmt(m.gust.gust, 0)}${unit(e.gust ? "gust" : "wind")}</span>` : number(null)) : ""}</div>`;
       }).join("") + (list && "</div>");
   }
 
@@ -4461,7 +4517,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (degrees != null) compared.push(Math.abs(degrees) < 0.05 ? t.rv_equal : (degrees > 0 ? t.rv_warmer : t.rv_colder).replace("#", `${this._fmt(Math.abs(degrees), 1)}°`));
     if (rain != null && Math.abs(rain) >= (inch ? 0.05 : 0.5)) compared.push((rain > 0 ? t.rv_more : t.rv_less).replace("#", `${this._fmt(Math.abs(rain), inch ? 1 : 0)} ${rainUnit}`));
     const from = m && m.days[0].d > 1 && m.days[0].t === this._review.first ? `${t.rv_from} ${day(m.days[0])}` : "", note = compared.length ? `${compared.join(", ")} ${t.rv_than} ${year - 1}` : from;
-    const first = new Date(this._review.first), head = this._reviewHead(start.toLocaleDateString(this._lang, { month: "long", year: "numeric" }), start > first ? key(before) : "", next <= new Date() ? key(next) : "", `<b class="pill" data-review="${year}" role="button"><span>${year}</span></b><span class="note">${esc(note)}</span>`);
+    const first = new Date(this._review.first), head = this._reviewHead(start.toLocaleDateString(this._lang, { month: "long", year: "numeric" }), start > first ? key(before) : "", next <= new Date() ? key(next) : "", `<b class="pill" data-review="${year}" role="button"><span>${year}</span></b>${this._sameMonth(month).length > 1 ? `<b class="pill" data-review="all-${month + 1}" role="button"><span>${t.rv_same}</span></b>` : ""}<span class="note">${esc(note)}</span>`);
     if (!m) { this._fillReview(el, `${head}<p>${t.nodata}</p>`); return; }
     const sunKey = this._sunKey, place = (this._hass && this._hass.config) || {}, sunId = `${year}-${month + 1}`, suns = (e[sunKey] && place.latitude != null) || e.sunshine ? this._suns[sunId] : null;
     if (e[sunKey] && (place.latitude != null || e.sunshine) && !(this._suns[sunId] || {}).failed) this._fetchSun(sunId); // after a failure only when it is opened again
@@ -4765,7 +4821,7 @@ class FireHd8WeatherCard extends HTMLElement {
   async _fetchHistory() {
     if (this._page === "rooms") return this._fetchRooms();
     if (this._page === "history" && this._topic === "sun" && this._hasSunshine) this._fetchSun("day");
-    if (this._page === "history" && (this._topic === "records" || (this._topic === "review" && this._reviewOf.year == null))) this._fetchRecords();
+    if (this._page === "history" && (this._topic === "records" || (this._topic === "review" && this._reviewOf.year == null && this._reviewOf.month == null))) this._fetchRecords();
     if (this._page === "history" && this._topic === "review") this._fetchReview();
     if (this._page === "history" && this._topic === "lightning" && this._range !== "day") this._fetchStorm(this._range);
     if (this._page !== "history" || this._range === "day" || ["records", "review", "sky", "lightning"].includes(this._topic)) return this._fetchDay();
@@ -5245,7 +5301,7 @@ class FireHd8WeatherCardEditor extends HTMLElement {
       form.schema = schema.slice(0, -1); // without the version
     }
     form.hass = this._hass;
-    form.data = { sensors: rooms.map(roomId), ...Object.fromEntries(rooms.map((room, i) => [`room_${i}`, room])), ...Object.fromEntries(ROOM_LIMITS.filter((key) => this._config[key] != null).map((key) => [key, this._config[key]])), ...Object.fromEntries(Object.keys(AREA_OPTIONS).map((key) => [key, this._config[key] !== false])) };
+    form.data = { sensors: rooms.map(roomId), airing_tip: this._config.airing_tip === true, ...Object.fromEntries(rooms.map((room, i) => [`room_${i}`, room])), ...Object.fromEntries(ROOM_LIMITS.filter((key) => this._config[key] != null).map((key) => [key, this._config[key]])), ...Object.fromEntries(Object.keys(AREA_OPTIONS).map((key) => [key, this._config[key] !== false])) };
   }
 
   _roomsChanged(value) {
@@ -5255,6 +5311,7 @@ class FireHd8WeatherCardEditor extends HTMLElement {
       ? before.map((room, i) => { const r = fillFromArea(this._hass, room, filled(value[`room_${i}`] || room), true); return r.climate || r.temperature ? r : room; })
       : chosen.map((id) => before.find((room) => roomId(room) === id) || newRoom(this._hass, id));
     if (rooms.length) config.rooms = rooms;
+    if (value.airing_tip === true) config.airing_tip = true; else delete config.airing_tip;
     for (const key of ROOM_LIMITS) if (value[key] == null || value[key] === "") delete config[key]; else config[key] = value[key];
     for (const key of Object.keys(AREA_OPTIONS)) if (value[key] === false) config[key] = false; else delete config[key];
     this._save(config);
@@ -5797,7 +5854,7 @@ const INDOOR_TEXT = {
   de: {
     select_room: "Bitte einen Temperatursensor auswählen", select_air: "Bitte einen Sensor für die Luftqualität auswählen", air: "Raumluft", day: "Letzte 24 Stunden", now: "Jetzt",
     good: "Angenehm", cool: "Kühl", warm: "Warm", humid: "Zu feucht", dry: "Zu trocken",
-    drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
+    air_now: "Jetzt lüften", keep_closed: "Fenster zu lassen", close_now: "Fenster schließen", drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
     classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
     indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
     select_lightning: "Bitte die Blitzsensoren auswählen", select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
@@ -5807,7 +5864,7 @@ const INDOOR_TEXT = {
   en: {
     select_room: "Please select a temperature sensor", select_air: "Please select a sensor for the air quality", air: "Indoor air", day: "Last 24 hours", now: "Now",
     good: "Comfortable", cool: "Cool", warm: "Warm", humid: "Too humid", dry: "Too dry",
-    drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
+    air_now: "Air now", keep_closed: "Keep window closed", close_now: "Close window", drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
     classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
     indoor_temperature: "Temperature", indoor_humidity: "Humidity",
     select_lightning: "Please select the lightning sensors", select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
@@ -5815,7 +5872,7 @@ const INDOOR_TEXT = {
     presets: { comfort: "Comfort", eco: "Eco", boost: "Boost", away: "Away", home: "Home", sleep: "Sleep", holiday: "Holiday", summer: "Summer break" }, fixed: "Active on the thermostat, cannot be changed here",
   },
 };
-const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false }, PRESSURE_OPTIONS = { theme: "ha", design: "barometer" };
+const ROOM_OPTIONS = { theme: "ha", chart: true, chart_values: false, chart_comfort: false, chart_humidity: false }, AIR_OPTIONS = { theme: "ha" }, ROOMS_OPTIONS = { theme: "ha", room_chart: false, airing_tip: false }, PRESSURE_OPTIONS = { theme: "ha", design: "barometer" };
 const AIR_TILES = { co2: 0, voc: 2, indoor_temperature: 1, indoor_humidity: 0 }; // with their decimals
 const BATTERY_WARNING = 20; // %
 const AIRING = 1; // g/m³: a smaller difference between inside and outside is hardly noticed
@@ -5854,6 +5911,7 @@ const INDOOR_STYLE = `<style>
   ${SIGN_STYLE}
   .line .humidity { flex: none; width: 6em; text-align: right; color: var(--label); white-space: nowrap; } .line .humidity span { font-size: 1.6em; } .line .humidity .unit { margin-left: .2em; color: inherit; }
   .line .degrees { flex: none; width: 7.8em; text-align: right; white-space: nowrap; } .line .degrees span { font-size: 2.3em; font-weight: bold; }
+  .who small i, .who small em { font-style: normal; } .tipped em { color: ${BLUE}; } .who small.tipped, .tight .who small.tipped { ${TIPPED} } .who .tipped em { order: -1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tight .who { display: block; } .tight .who span, .tight .who small { display: block; margin: 0; } .tight .who span { font-size: 1.6em; } .tight .who small { font-size: 1.25em; }
   .tight .line .dot { margin-right: .9em; } .tight .line .humidity { width: 4.9em; } .tight .line .humidity span { font-size: 1.4em; } .tight .line .degrees { width: 5.9em; } .tight .line .degrees span { font-size: 1.9em; } .tight .signs { gap: .2em; margin-left: .3em; }
   .people.tight .signs { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 0 .2em; } .people.tight .signs svg { width: 1.75em; height: 1.75em; } /* one above the other, to leave room for the name */
@@ -6007,8 +6065,8 @@ function newRoom(hass, id) {
   return room;
 }
 
-/** Form of the room card, the air card (air), the card for all rooms (rooms: as from formRooms) or the Rooms page of the large card (heated). */
-function buildIndoorForm(air, rooms, heated) {
+/** Form of the room card, the air card (air), the card for all rooms (rooms: as from formRooms) or the Rooms page of the large card (heated). outside: with the humidity outside. */
+function buildIndoorForm(air, rooms, heated, outside) {
   const all = buildConfigForm(), l = all.german ? 1 : 0;
   const theme = all.tabs[0].schema[0].schema.find((s) => s.name === "theme");
   const entity = (name, domain = "sensor") => ({ name, selector: { entity: { filter: [{ domain }] } } });
@@ -6025,6 +6083,7 @@ function buildIndoorForm(air, rooms, heated) {
     area: ["Area (optional, for symbols of lights, windows, TV …)", "Bereich (optional, für Symbole von Licht, Fenster, TV …)"], hide: ["Leave out these devices of the area", "Diese Geräte des Bereichs weglassen"],
     area_lights: ["Lights", "Licht"], area_openings: ["Windows and doors", "Fenster und Türen"], area_presence: ["Presence and motion", "Anwesenheit und Bewegung"], area_media: ["TV and music", "Fernseher und Musik"], area_alarms: ["Water, smoke and gas", "Wasser, Rauch und Gas"],
     room_chart: ["Tap a room to show its last 24 hours", "Antippen zeigt die letzten 24 Stunden des Raums"],
+    airing_tip: ["Room too humid: show whether airing helps", "Raum zu feucht: anzeigen, ob Lüften hilft"],
     temperature_from: ["Comfortable from (empty = 19 °C)", "Angenehm ab (leer = 19 °C)"], temperature_to: ["Comfortable up to (empty = 24 °C)", "Angenehm bis (leer = 24 °C)"],
     humidity_from: ["Humidity from (empty = 40 %)", "Luftfeuchte ab (leer = 40 %)"], humidity_to: ["Humidity up to (empty = 60 %)", "Luftfeuchte bis (leer = 60 %)"],
     iaq: ["Air quality index (IAQ)", "Luftqualitätsindex (IAQ)"], air_quality: ["Air quality as text (empty = from the index)", "Luftqualität als Text (leer = aus dem Index)"],
@@ -6052,6 +6111,8 @@ function buildIndoorForm(air, rooms, heated) {
         ...(rooms.some((room) => room.found) ? [{ name: "", type: "expandable", title: l ? "Symbole aus den Bereichen" : "Symbols from the areas", icon: "mdi:lightbulb-on-outline", flatten: true,
           schema: Object.keys(AREA_OPTIONS).map((key) => ({ name: key, selector: { boolean: {} } })) }] : []),
         ...(heated ? [] : [{ name: "", type: "grid", schema: [name, theme] }, { name: "room_chart", selector: { boolean: {} } }]),
+        { name: "airing_tip", selector: { boolean: {} } },
+        ...(outside ? [{ name: "entities", type: "expandable", expanded: true, title: l ? "Lüften: Feuchte außen" : "Airing: humidity outside", icon: "mdi:window-open-variant", schema: [entity("absolute_humidity"), entity("weather", "weather")] }] : []),
         range,
       ] : air ? [
         { name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:air-filter", schema: ["iaq", "air_quality", "co2", "voc", "indoor_temperature", "indoor_humidity"].map((key) => entity(key)) },
@@ -6347,7 +6408,8 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
   setConfig(config) {
     const rooms = roomList(config);
     if (config && config.rooms != null && (!Array.isArray(config.rooms) || rooms.length < config.rooms.length)) throw new Error("rooms: must be a list, and every room needs a temperature sensor");
-    super.setConfig({ ...config, rooms, entities: {} });
+    const { absolute_humidity, weather } = (config && config.entities) || {}; // outside, for the option airing_tip
+    super.setConfig({ ...config, rooms, entities: { absolute_humidity, weather } });
   }
 
   get _template() {
@@ -6457,7 +6519,7 @@ class FireHd8RoomsCard extends FireHd8IndoorCard {
       if (comfort) degrees.textContent += "°";
       $(".dot").style.background = comfort ? comfort.color : "#777";
       $(".who span").textContent = roomTitle(this._hass, room);
-      $(".who small").textContent = comfort ? comfort.text : TEXT[this._lang].nodata;
+      this._writeComfort($(".who small"), at);
       this._updateSigns(line, i);
     });
     this._drawRoom();
@@ -6500,17 +6562,9 @@ class FireHd8AirCard extends FireHd8IndoorCard {
   }
 
   /** Water in the air in g/m³: the sensor first; only without one calculated from the temperature and the humidity. */
-  _water(inside) {
-    const v = this._num(inside ? "indoor_absolute_humidity" : "absolute_humidity");
-    if (v != null) return v;
-    let t, humidity, unit;
-    if (inside) {
-      t = this._num("indoor_temperature"); humidity = this._num("indoor_humidity"); unit = this._unit("indoor_temperature");
-    } else {
-      const a = (this._hass.states[this._config.entities.weather] || { attributes: {} }).attributes;
-      t = a.temperature; humidity = a.humidity; unit = a.temperature_unit;
-    }
-    return t == null || humidity == null ? null : waterInAir(toCelsius(Number(t), unit), Number(humidity));
+  _insideWater() {
+    const v = this._num("indoor_absolute_humidity"), t = this._num("indoor_temperature"), humidity = this._num("indoor_humidity");
+    return v != null ? v : t == null || humidity == null ? null : waterInAir(toCelsius(t, this._unit("indoor_temperature")), humidity);
   }
 
   _updateValues() {
@@ -6524,7 +6578,7 @@ class FireHd8AirCard extends FireHd8IndoorCard {
     marker.hidden = iaq == null;
     if (iaq != null) marker.style.left = `${(Math.min(Math.max(iaq, 0), IAQ_MAX) / IAQ_MAX) * 100}%`;
 
-    const inside = this._water(true), outside = this._water(false), box = this._$(".airing");
+    const inside = this._insideWater(), outside = this._outsideWater(), box = this._$(".airing");
     box.hidden = inside == null || outside == null;
     if (box.hidden) return;
     const less = inside - outside;
@@ -6539,7 +6593,7 @@ class FireHd8RoomCardEditor extends FireHd8FormEditor {
 }
 
 class FireHd8RoomsCardEditor extends FireHd8FormEditor {
-  _makeForm() { return buildIndoorForm(false, this._names()); }
+  _makeForm() { return buildIndoorForm(false, this._names(), false, (this._config || {}).airing_tip === true); }
   _names() { return formRooms(this._hass, roomList(this._config)); }
 
   /** The form knows a list of sensors, and a section for each room. */
@@ -6550,7 +6604,7 @@ class FireHd8RoomsCardEditor extends FireHd8FormEditor {
   }
 
   _update() {
-    const names = JSON.stringify(this._names());
+    const names = JSON.stringify([this._names(), this._config.airing_tip === true]);
     if (names !== this._shown) {
       this._shown = names;
       this._panels[0].schema = this._makeForm().schema.slice(0, -1); // without the version

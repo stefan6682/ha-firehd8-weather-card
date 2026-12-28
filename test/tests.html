@@ -370,6 +370,25 @@
       await run({ card, tap, shown, asked, opened, hass, line: (i) => `.line[data-more="temperature:${i}"]` });
     });
   });
+  /* tip for airing */
+  const humid = (name, want, { room = {}, outside = 4.9, config = {}, more = {}, entities = { absolute_humidity: "sensor.out" } } = {}) => { for (const type of ["firehd8-rooms-card", "firehd8-weather-card"]) test(`airing tip: ${name} (${type})`, () => withCard(type, { airing_tip: true, entities, rooms: [{ temperature: "sensor.a", humidity: "sensor.ah", window: "binary_sensor.w", ...room }], ...config },
+    makeHass({ "sensor.a": [23.1, { unit_of_measurement: "°C" }], "sensor.ah": [71, { unit_of_measurement: "%" }], "binary_sensor.w": ["off", { device_class: "window" }], "sensor.out": outside, ...more }), (card) => { if (type === "firehd8-weather-card") card._show("rooms"); equal(card.shadowRoot.querySelector(".who small").textContent.replace(/\u00a0/g, " "), want); })); };
+  humid("dry air outside", "Zu feucht · Jetzt lüften");
+  humid("off by default", "Zu feucht", { config: { airing_tip: undefined } });
+  humid("a room that is not too humid", "Angenehm", { more: { "sensor.ah": [55, { unit_of_measurement: "%" }] } });
+  humid("own limit of the room", "Angenehm", { room: { humidity_to: 75 } });
+  humid("window is open already", "Zu feucht", { more: { "binary_sensor.w": ["on", { device_class: "window" }] } });
+  humid("humid air outside", "Zu feucht · Fenster zu lassen", { outside: 17 });
+  humid("humid air outside, window open", "Zu feucht · Fenster schließen", { outside: 17, more: { "binary_sensor.w": ["on", { device_class: "window" }] } });
+  humid("hardly a difference", "Zu feucht", { outside: 14 });
+  humid("nothing known about outside", "Zu feucht", { outside: "unavailable" });
+  humid("weather entity in place of a sensor", "Zu feucht · Jetzt lüften", { entities: { weather: "weather.w" }, more: { "weather.w": ["cloudy", { temperature: 32, temperature_unit: "°F", humidity: 90 }] } });
+  humid("no humidity sensor in the room", "Angenehm", { room: { humidity: undefined } });
+  humid("Fahrenheit", "Zu feucht · Jetzt lüften", { more: { "sensor.a": [73.6, { unit_of_measurement: "°F" }] } });
+  for (const lang of ["de", "en"]) for (const [query, size] of [["page=rooms", WIDE], ["page=rooms&area=many", WIDE], ["page=rooms", NARROW], ["page=rooms&area=many", NARROW], ["page=rooms&room=5", NARROW], ["page=rooms&area=many&room=5", NARROW], ["card=rooms&grid&w=240", ROW], ["card=rooms&grid&w=240&area=many", ROW], ["card=rooms&grid&w=490", ROW]]) for (const day of ["muggy", ""]) view(`${query}&airing=${day}&lang=${lang}`, size, (card) => {
+    const tips = [...card.shadowRoot.querySelectorAll(".tipped em")]; check(tips.length || !day || /area/.test(query), "no tip"); if (/many/.test(query) && size !== WIDE) return; // with every symbol at once there is no room for words
+    for (const el of tips) { const r = el.getBoundingClientRect(), box = el.parentElement.getBoundingClientRect(); if (r.width) check(r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 3 && r.bottom <= box.bottom + 3, `"${el.textContent}" is cut off`); }
+  });
   rooms("off at first, a tap opens the sensor", {}, async ({ tap, shown, opened, asked, line }) => { await tap(line(1)); equal([shown(), opened, asked], [[], ["sensor.b"], []]); });
   rooms("a tap opens it below the room, a second tap closes it", { room_chart: true }, async ({ tap, shown, opened, line }) => {
     await tap(line(0)); equal(shown(), [["temperature:0", "temperature:0", "18,0° – 21,0°", true]]);
@@ -782,6 +801,7 @@
       if (!msg.type.startsWith("recorder")) return {}; asked.push(msg); if (rows === "fail" || (fine === "fail" && msg.period !== "day")) throw new Error("test"); return msg.period === "day" ? rows : fine ? { [msg.statistic_ids[0]]: fine(msg) } : {};
     } }), async (card) => {
       const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      card.style.width = "960px"; card._fit(); // else the width depends on the content
       await tap(`[data-goto="history"]`); if ($(`[data-topic="review"]`)) await tap(`[data-topic="review"]`);
       const lines = () => [...card.shadowRoot.querySelectorAll(".yearline:not(.yearhead)")].map((el) => [...el.children].map((x) => x.textContent)), known = () => Object.fromEntries([...card.shadowRoot.querySelectorAll(".reviewfacts > div")].map((el) => [el.children[0].textContent, [...el.children].slice(1).map((x) => x.textContent.trim()).join("|")]));
       await run({ card, $, tap, asked, lines, facts: known, title: () => $(".reviewhead strong").textContent, note: () => $(".reviewhead .note").textContent, open: async (text) => { card._openReview(text); await wait(60); } });
@@ -837,17 +857,26 @@
   }, PRESSED);
   review("a record of today opens this month", { "sensor.t": Array.from({ length: 10 }, (_, i) => ({ start: midnightOf(-10 - i), min: 5, max: 12, mean: 9 })) }, async ({ open, facts, tap, title }) => { const d = new Date(); await open("all"); equal([facts()["Höchste"], facts()["Tiefste"].split("|")[0]], ["31,5|°C|Heuteneu", "5,0"]); await tap(".reviewfacts [data-review]"); equal(title(), d.toLocaleDateString("de", { month: "long", year: "numeric" })); }, { states: { "sensor.t": [31.5, { unit_of_measurement: "°C" }] } });
   review("records for all years are asked once, and only there", YEARS, async ({ open, asked }) => { const count = () => asked.filter((m) => m.period === "day" && m.start_time === new Date(2000, 0, 1).toISOString()).length; await open(String(LY)); equal(count(), 1); await open("all"); await open(String(LY)); await open("all"); equal(count(), 2); });
+  const JUL = [7, 8].includes(new Date().getMonth() + 1) ? 3 : 7, MONTH = (m, y = "") => new Date(2000, m - 1, 1).toLocaleDateString("de", { month: "long" }) + (y ? ` ${y}` : ""); // a month that is not the present one
+  review("a month in all years, with the average from three years on", { "sensor.t": [...[[LY - 2, 18], [LY - 1, 19], [LY, 21.5]].flatMap(([y, v]) => monthOf(y, JUL, () => ({ min: v - 5, max: v + 6, mean: v }))), ...monthOf(LY, JUL + 1, () => ({ min: 10, max: 20, mean: 15 }))], "sensor.rt": monthOf(LY, JUL, (d) => ({ change: d < 4 ? 10 : 0 })) }, async ({ open, tap, lines, title, $, note }) => {
+    await open(`${LY}-${JUL}`); await tap(`[data-review="all-${JUL}"]`); equal([title(), $(".pill").textContent, note()], [MONTH(JUL), MONTH(JUL, LY), "Jahr antippen, um diesen Monat zu öffnen"]);
+    equal(lines(), [[String(LY), "", "21,5°C", "+2,0°", "–", "31", "30mm · 3", "–"], [String(LY - 1), "", "19,0°C", "−0,5°", "–", "31", "–", "–"], [String(LY - 2), "", "18,0°C", "−1,5°", "–", "–", "–", "–"], ["Ø", "", "19,5°C", "", "–", "21", "30mm · 3", "–"]]);
+    equal($(".average").dataset.review, undefined); await tap(".reviewhead .turn + strong + .turn"); equal([title(), lines().length, $(".average")], [MONTH(JUL + 1), 1, null]); await tap(".pill"); equal(title(), MONTH(JUL + 1, LY)); equal($(`[data-review="all-${JUL + 1}"]`), null, "nothing to compare");
+    await open(`all-${JUL}`); await tap(`.yearlist [data-review="${LY - 1}-${JUL}"]`); equal(title(), MONTH(JUL, LY - 1)); await tap(`[data-review="all-${JUL}"]`); equal($(".pill").textContent, MONTH(JUL, LY - 1), "back to the year it was opened in");
+    await open("all-1"); equal(title(), "Januar"); await tap(".turn"); equal(title(), "Dezember"); await tap(".reviewhead .turn + strong + .turn"); equal(title(), "Januar"); await open(`all-${new Date().getMonth() === 1 ? 5 : 2}`); equal([title(), $(".pill"), /Keine Daten/.test($(".reviewbox").textContent)], [title(), null, true]);
+  });
+  review("a month that is not complete does not count for the average", { "sensor.t": [LY - 2, LY - 1, LY].flatMap((y) => monthOf(y, JUL, () => ({ min: 10, max: 20, mean: 15 })).slice(y === LY - 2 ? 20 : 0)) }, async ({ open, lines }) => { await open(`all-${JUL}`); equal(lines().map((l) => l.slice(0, 4)), [LY, LY - 1, LY - 2].map((y) => [String(y), "", "15,0°C", "–"])); });
   review("many years can be scrolled", { "sensor.t": Array.from({ length: 25 }, (_, i) => on(LY - 24 + i, 7, 1, { min: 10, max: 20, mean: 15 })) }, async ({ open, $, lines }) => { await open("all"); equal(lines().length, 26); check($(".yearlist").scrollHeight > $(".yearlist").clientHeight, "does not scroll"); check($(".yearlist .yearline").getBoundingClientRect().height > 30, "lines too low"); });
   review("no statistics yet", {}, ({ $ }) => equal($(".reviewbox").textContent, "Noch keine Statistik vorhanden"));
   review("failed request", "fail", ({ $ }) => { equal($(".reviewbox").textContent, "Keine Daten"); failed(); });
   review("off by default", YEARS, ({ $, asked }) => equal([!!$(`[data-topic="review"]`), asked.some((m) => m.start_time === new Date(2000, 0, 1).toISOString())], [false, false]), { config: { options: { review_page: false } } });
-  for (const size of [WIDE, [1280, 800], NARROW]) for (const what of ["", "all", "2024", "2026-7", "2026-1", "2026-12"]) for (const more of ["&storm", "&lang=en&theme=light&storm", "&font=Arial&storm"]) view(`page=history&topic=review&scene=skyday&review=${what}${more}`, size, (card) => {
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const what of ["", "all", "all-7", "all-9", "2024", "2026-7", "2026-9", "2026-1", "2026-12"]) for (const more of ["&storm", "&lang=en&theme=light&storm", "&font=Arial&storm"]) view(`page=history&topic=review&scene=skyday&review=${what}${more}`, size, (card) => {
     if (/font/.test(more)) { card.shadowRoot.querySelector(".root").style.fontFamily = "Arial"; card._fitTopics(); card.shadowRoot.querySelector(".reviewbox")._html = ""; card._drawReview(); }
     const box = card.shadowRoot.querySelector(".reviewbox"), edge = box.getBoundingClientRect(), all = [...box.querySelectorAll(".yearline > span, .reviewfacts span, .reviewfacts small, .reviewhead strong, .reviewhead .note, .reviewplot text")];
     check(all.length > 20, "the review is empty");
     for (const el of all) { const r = el.getBoundingClientRect(); check(r.left >= edge.left - 12 && r.right <= edge.right + 2 && r.bottom <= edge.bottom + 2, `"${el.textContent}" is outside`); if (!el.ownerSVGElement) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`); }
     for (const el of box.querySelectorAll(".reviewfacts > div")) { const r = [el.querySelector("b"), el.querySelector("i") || el.querySelector("b")].map((x) => x.getBoundingClientRect()), own = el.getBoundingClientRect(); check(r[0].left >= own.left && r[1].right <= own.right, `"${el.textContent}" is too wide`); }
-    const plot = box.querySelector(".reviewplot"); if (/-/.test(what)) check(plot.clientHeight > 150 && plot.querySelector(".heat"), `chart only ${plot.clientHeight} px high`);
+    const plot = box.querySelector(".reviewplot"); if (/^2.*-/.test(what)) check(plot.clientHeight > 150 && plot.querySelector(".heat"), `chart only ${plot.clientHeight} px high`);
     const labels = [...box.querySelectorAll(".reviewplot text")].map((el) => el.getBoundingClientRect()); check(!labels.some((a, i) => labels.some((b, k) => k > i && a.left < b.right && b.left < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom)), "labels overlap");
   });
 
@@ -1309,6 +1338,7 @@
         const form = big ? editor._roomsForm : editor._panels[0], change = (value) => { form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, ...value } } })); return saved; };
         const room = () => form.schema.find((s) => s.name === "room_0"), has = (name) => NAMES(form.schema).includes(name);
         equal([has("area"), has("hide"), has("area_lights")], [true, false, false], `${type}: only the area at first`);
+        equal([has("airing_tip"), form.data.airing_tip, has("absolute_humidity")], [true, false, false], `${type}: airing`); equal(change({ airing_tip: true }).airing_tip, true); editor.setConfig(saved); await wait(30); equal([form.data.airing_tip, has("absolute_humidity")], [true, !big], `${type}: humidity outside`); editor.setConfig({ type: `custom:${type}`, ...(big ? { entities: {} } : {}), rooms: [first] }); await wait(30);
         equal(change({ room_0: { ...first, area: "bad" } }).rooms, [{ ...first, area: "bad", humidity: "sensor.bh", ...(big ? { temperature: "sensor.b" } : {}) }], `${type}: filled in`);
         equal([room().title, has("hide"), has("area_lights")], ["Bad", true, true], `${type}: more fields`);
         const list = room().schema.find((s) => s.name === "hide").selector.entity.include_entities;

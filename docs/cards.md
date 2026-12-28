@@ -166,6 +166,8 @@ rooms:
 | `name` | – | Title of the card |
 | `temperature_from`, `temperature_to`, `humidity_from`, `humidity_to` | as above | Comfortable range for all rooms. In YAML a room can have its own |
 | `room_chart` | `false` | Tap a room to show its last 24 hours below its line |
+| `airing_tip` | `false` | A room that is too humid shows whether airing helps, see [Tip for airing](pages.md#tip-for-airing) |
+| `entities` | – | Only for `airing_tip`: the humidity outside, either `absolute_humidity` (sensor in g/m³) or `weather` |
 | `battery_warning` | `20` | YAML only, as above, for all rooms or for one |
 | `theme` | `ha` | As above |
 

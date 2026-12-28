@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.59.0 (2026-12-28)
+
+### Added
+- Review: the button **Compare** in a month shows the same month in all years, one line per year. From three complete years on, a column tells how much warmer or colder
+  than the average it was, and the last line shows the average.
+- Rooms page and card for all rooms: with `airing_tip: true`, a room that is too humid shows whether airing helps: **Air now**, **Keep window closed** or **Close window**.
+  Nothing is shown if airing would hardly change the humidity. Off at first.
+
 ## 1.58.0 (2026-12-28)
 
 ### Added

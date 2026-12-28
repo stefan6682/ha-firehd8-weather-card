@@ -127,6 +127,11 @@ for the month or year before and after. In the month, the button with the year l
 In the year, the button **All years** leads to a comparison of all years. Above them are the [records](#records) since the station exists, also if the subpage Records is
 switched off. Tap a year to open it, or a record to open the month it happened in. The first and the present year may not be complete, which matters most for the rain.
 
+![July of all years with the average](../images/review_same.jpg)
+
+In the month, the button **Compare** leads to the same month of all years, if there is more than one. The arrows lead to the month before and after, a tap on a year opens
+its month. The column **± Ø** and the last line need at least three years in which the month is complete (values for at least 80 % of its days).
+
 | Value | Meaning | Needs |
 |---|---|---|
 | Frost days, ice days | lowest / highest temperature below 0 °C | `temperature` |

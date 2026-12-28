@@ -4,6 +4,7 @@
 
 - [Rooms page](#rooms-page)
 - [Symbols from the area](#symbols-from-the-area)
+- [Tip for airing](#tip-for-airing)
 - [Station page](#station-page)
 - [Extra pages](#extra-pages)
 
@@ -54,6 +55,7 @@ rooms:
 - The list shows the last 24 hours, humidity, temperature and what the thermostat is set to. With more than six rooms it can be scrolled.
 - The coloured dot, the comfortable range (`temperature_from`, `temperature_to`, `humidity_from`, `humidity_to`) and the symbols for presence, an
   open window and a low battery are those of the [card for all rooms](cards.md#indoor-cards). `battery_warning` can be set in YAML too.
+- With `airing_tip: true`, a room that is too humid shows whether airing helps, see [Tip for airing](#tip-for-airing).
 - Tap a room to see it large. **−** and **+** change the temperature; several taps are sent as one change. The buttons below choose the mode.
   Drag along the chart, or point with a mouse, to read time and value. Tap a value or the chart to open its details in Home Assistant. The cross or the **Rooms** button leads back to the list.
 - Any thermostat with a target temperature works. For thermostats of the **FRITZ!SmartHome** integration the card also shows the next change of
@@ -94,6 +96,25 @@ area_media: false                           # optional: no symbol for TV and mus
 - Entities that are hidden or only for diagnostics or settings are left out. If a light is missing, open the room in the visual editor: **Leave out** lists everything the card found in the area. Sockets are not shown,
   because the card cannot know what is connected.
 - Do not rely on the card alone for alarms: it shows nothing while a sensor is unavailable.
+
+## Tip for airing
+
+![Rooms page: the basement is too humid, and its window should stay closed](../images/rooms_airing.jpg)
+
+With `airing_tip: true` (in the editor on the **Rooms** tab), a room that is too humid shows whether airing helps. The [card for all rooms](cards.md#indoor-cards) has the same switch.
+
+| Tip | Meaning |
+|---|---|
+| **Air now** | The air outside holds at least 1 g/m³ less water. An open window dries the room. No tip while the window is open already |
+| **Keep window closed** | The air outside holds at least 1 g/m³ more water, as often for a basement in summer |
+| **Close window** | The same, but the window is open |
+| none | Airing would hardly change the humidity, or a value is missing |
+
+- A room is too humid above `humidity_to` (60 %, or its own limit). It needs a humidity sensor; the window sensor is optional.
+- The humidity outside comes from `absolute_humidity`, else from `temperature` and `humidity`, else from the weather entity. In the card for all rooms, select a sensor in
+  g/m³ or a weather entity under `entities`.
+- The tip only looks at the humidity, not at the heat that is lost.
+- If there is not enough room for the state and the tip, only the tip is shown.
 
 ## Station page
 
