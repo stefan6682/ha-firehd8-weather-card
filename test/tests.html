@@ -751,11 +751,16 @@
     check(parseFloat(getComputedStyle(names[0].firstChild).fontSize) >= (size === WIDE ? 1.7 : 1.55) * parseFloat(getComputedStyle(el).fontSize) - 0.1 && el.style.fontSize === "", "the names are smaller");
     const wide = el.scrollWidth > el.clientWidth + 1; equal([el.classList.contains("more"), el.classList.contains("before"), el.classList.contains("after")], [wide, wide && el.scrollLeft > 2, wide && el.scrollLeft < el.scrollWidth - el.clientWidth - 2]);
   });
-  view(`${TEN}&topic=overview`, NARROW, async (card) => {
-    const { el } = rowOf(card), at = () => [el.classList.contains("before"), el.classList.contains("after")]; equal([at(), el.scrollLeft], [[false, true], 0]);
-    el.scrollLeft = 5000; await wait(80); equal(at(), [true, false]); const left = el.scrollLeft; card._drawCharts(); await wait(80); equal(el.scrollLeft, left); // new values do not move the row
-    el.querySelector(`[data-topic="review"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(700); const { box, active } = rowOf(card); equal(card._topic, "review"); check(active.right <= box.right + 1, "not in view");
-    card._setTopic("temperature"); await wait(700); const now = rowOf(card); check(now.active.left >= now.box.left - 1, "the row does not go back");
+  for (const font of [null, "Verdana"]) view(`${TEN}&topic=overview${font ? "&hatheme=wide" : ""}`, NARROW, async (card, win) => {
+    if (font) { card.shadowRoot.querySelector(".root").style.fontFamily = font; card._drawCharts(); }
+    // A browser without a window does not always play the gliding: check that it is asked for, and the positions without it
+    let still = false; const media = win.matchMedia.bind(win), asked = []; win.matchMedia = (query) => (/reduced-motion/.test(query) ? { matches: still } : media(query));
+    const { el } = rowOf(card), move = el.scrollTo.bind(el); el.scrollTo = (to) => { asked.push(to.behavior); if (to.behavior !== "smooth") move(to); };
+    card._setTopic("rain"); equal(asked.pop(), "smooth"); card._setTopic("overview"); still = true; card._setTopic("rain"); equal(asked.pop(), "auto"); card._setTopic("overview"); card._drawCharts();
+    const at = () => [el.classList.contains("before"), el.classList.contains("after")]; equal([at(), el.scrollLeft], [[false, true], 0]);
+    el.scrollLeft = 5000; await until(() => at()[0], "fading out on the left"); equal(at(), [true, false]); const left = el.scrollLeft; card._drawCharts(); await wait(80); equal(el.scrollLeft, left); // new values do not move the row
+    el.querySelector(`[data-topic="review"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); const { box, active } = rowOf(card); equal(card._topic, "review"); check(active.right <= box.right + 1, "not in view");
+    card._setTopic("temperature"); const now = rowOf(card); check(now.active.left >= now.box.left - 1, "the row does not go back");
   });
   view(`${TEN}&topic=overview&theme=light`, NARROW, async (card) => { // with the mouse
     const { el, box } = rowOf(card), send = (type, x, buttons) => el.children[4].dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: box.top + 5 }));

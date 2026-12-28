@@ -19,6 +19,8 @@ fi
 page=$(timeout 240 "$browser" --headless=new --no-sandbox --disable-gpu --user-data-dir="$profile" --window-size=1400,1000 \
   --virtual-time-budget=300000 --dump-dom "$url" 2>/dev/null)
 printf '%s\n' "$page" | sed -n '/<pre id="result">/,/<\/pre>/p' | sed 's/<[^>]*>//g; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g'
+# On GitHub, the names of the failed tests also stand in the summary of the run
+[ -z "$GITHUB_ACTIONS" ] || printf '%s\n' "$page" | sed -n '/<pre id="result">/,/<\/pre>/p' | sed 's/<[^>]*>//g; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' | grep -A1 '^FAIL' | head -20 | sed 's/^/::error::/'
 title=$(printf '%s\n' "$page" | sed -n 's/.*<h1 id="title"[^>]*>\([^<]*\)<.*/\1/p')
 echo
 echo "${title:-FAILED: the test page did not open}"
