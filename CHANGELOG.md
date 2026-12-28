@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.58.0 (2026-12-28)
+
+### Added
+- Review: new top level **All years**. It compares all years since the station exists, with the records above them: highest and lowest temperature, strongest gust, wettest
+  day, highest and lowest pressure. The button **All years** in a year leads there. Tap a year to open it, or a record to open the month it happened in.
+
 ## 1.57.0 (2026-12-28)
 
 ### Changed

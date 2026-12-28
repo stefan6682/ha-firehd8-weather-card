@@ -122,6 +122,11 @@ the wettest day, and the highest and lowest pressure, since the station exists a
 With `review_page: true` (in the editor under **Display → Graphics**), the History page has a subpage that shows all months of a year. Tap a month to open it, and use the arrows
 for the month or year before and after. In the month, the button with the year leads back.
 
+![All years with the records above them](../images/review_all.jpg)
+
+In the year, the button **All years** leads to a comparison of all years. Above them are the [records](#records) since the station exists, also if the subpage Records is
+switched off. Tap a year to open it, or a record to open the month it happened in. The first and the present year may not be complete, which matters most for the rain.
+
 | Value | Meaning | Needs |
 |---|---|---|
 | Frost days, ice days | lowest / highest temperature below 0 °C | `temperature` |

@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.57.0";
+const FHD8_VERSION = "1.58.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -66,7 +66,7 @@ const TEXT = {
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
     sunshine: "Sonnenschein heute", sun_hours: "Sonnenschein", records: "Rekorde", since: "Seit", this_year: "Dieses Jahr", new: "neu",
-    review: "Rückblick", rv_rain: "Regen · Regentage", rv_open: "Monat antippen für Einzelheiten", rv_range: "Tiefste · Mittel · Höchste", rv_high: "Höchste", rv_low: "Tiefste", rv_mean: "Mittel", rv_wettest: "Nassester Tag", rv_dry: "Trocken", rv_row: "am Stück", rv_gust: "Stärkste Böe", rv_frost: "Frosttage", rv_ice: "davon # Eistage", rv_summer: "Sommertage", rv_hot: "davon # heiß", rv_tropic: "Tropennächte", rv_sun: "Sonnenstunden", rv_storm: "Gewittertage",
+    review: "Rückblick", rv_rain: "Regen · Regentage", rv_open: "Monat antippen für Einzelheiten", rv_all: "Alle Jahre", rv_open_year: "Jahr antippen für Einzelheiten", rv_range: "Tiefste · Mittel · Höchste", rv_high: "Höchste", rv_low: "Tiefste", rv_mean: "Mittel", rv_wettest: "Nassester Tag", rv_dry: "Trocken", rv_row: "am Stück", rv_gust: "Stärkste Böe", rv_frost: "Frosttage", rv_ice: "davon # Eistage", rv_summer: "Sommertage", rv_hot: "davon # heiß", rv_tropic: "Tropennächte", rv_sun: "Sonnenstunden", rv_storm: "Gewittertage",
     rv_days: ["# Tag", "# Tage"], rv_wet: ["# Regentag", "# Regentage"], rv_strikes: ["# Blitz", "# Blitze"], rv_warmer: "# wärmer", rv_colder: "# kälter", rv_equal: "gleich warm", rv_more: "# mehr Regen", rv_less: "# weniger Regen", rv_than: "als", rv_from: "Daten ab", rv_chart: "Tiefste bis höchste Temperatur und Regen je Tag", rv_none: "Noch keine Statistik vorhanden",
     sky: "Himmel", sky_rise: "Aufgang", sky_set: "Untergang", sky_top: "Höchststand", sky_length: "Tageslänge", sky_longer: "länger als gestern", sky_shorter: "kürzer als gestern", sky_same: "wie gestern", sky_lit: "beleuchtet", sky_new: "Nächster Neumond", sky_full: "Nächster Vollmond",
     lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", storm_hour: "Letzte Stunde", storm_quiet: "Kein Gewitter", storm_lost: "Blitzsensor nicht verfügbar", ago: "vor # min", just_now: "gerade eben",
@@ -93,7 +93,7 @@ const TEXT = {
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
     sunshine: "Sunshine today", sun_hours: "Sunshine", records: "Records", since: "Since", this_year: "This year", new: "new",
-    review: "Review", rv_rain: "Rain · rainy days", rv_open: "Tap a month for its details", rv_range: "Lowest · mean · highest", rv_high: "Highest", rv_low: "Lowest", rv_mean: "Mean", rv_wettest: "Wettest day", rv_dry: "Dry", rv_row: "in a row", rv_gust: "Strongest gust", rv_frost: "Frost days", rv_ice: "# of them ice days", rv_summer: "Summer days", rv_hot: "# of them hot", rv_tropic: "Tropical nights", rv_sun: "Hours of sunshine", rv_storm: "Storm days",
+    review: "Review", rv_rain: "Rain · rainy days", rv_open: "Tap a month for its details", rv_all: "All years", rv_open_year: "Tap a year for its details", rv_range: "Lowest · mean · highest", rv_high: "Highest", rv_low: "Lowest", rv_mean: "Mean", rv_wettest: "Wettest day", rv_dry: "Dry", rv_row: "in a row", rv_gust: "Strongest gust", rv_frost: "Frost days", rv_ice: "# of them ice days", rv_summer: "Summer days", rv_hot: "# of them hot", rv_tropic: "Tropical nights", rv_sun: "Hours of sunshine", rv_storm: "Storm days",
     rv_days: ["# day", "# days"], rv_wet: ["# rainy day", "# rainy days"], rv_strikes: ["# strike", "# strikes"], rv_warmer: "# warmer", rv_colder: "# colder", rv_equal: "just as warm", rv_more: "# more rain", rv_less: "# less rain", rv_than: "than", rv_from: "Data from", rv_chart: "Lowest to highest temperature and rain per day", rv_none: "No statistics yet",
     sky: "Sky", sky_rise: "Rise", sky_set: "Set", sky_top: "Highest point", sky_length: "Day length", sky_longer: "longer than yesterday", sky_shorter: "shorter than yesterday", sky_same: "as yesterday", sky_lit: "lit", sky_new: "Next new moon", sky_full: "Next full moon",
     lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", storm_hour: "Last hour", storm_quiet: "No thunderstorm", storm_lost: "Lightning sensor not available", ago: "# min ago", just_now: "just now",
@@ -754,15 +754,17 @@ const FHD8_STYLE = `<style>
   .facts [data-sunshine] { cursor: pointer; } .facts [data-sunshine] svg { width: .62em; height: .62em; margin-left: .3em; vertical-align: -.02em; fill: none; stroke: var(--label); stroke-width: 3; stroke-linecap: round; } .facts [data-sunshine].active svg { stroke: var(--sun); } .plot .v { fill: var(--fg); }
   /* subpage Review: a year with its months, or a month with its days */
   .reviewbox { flex: 1; min-height: 0; display: flex; flex-direction: column; } .reviewbox[hidden] { display: none; } .reviewbox .yearline:last-child { margin-bottom: .8em; } .reviewbox > p { margin: 0; padding-top: 2em; font-size: 1.8em; color: var(--label); text-align: center; }
-  .reviewhead { flex: none; display: flex; align-items: center; height: 4.4em; margin-left: -1.2em; } .reviewhead strong { font-weight: 400; font-size: 2.3em; white-space: nowrap; } .reviewhead .note { margin-left: auto; padding-left: 1em; font-size: 1.6em; color: var(--label); text-align: right; min-width: 0; }
+  .reviewhead { flex: none; display: flex; align-items: center; height: 4.4em; margin-left: -1.2em; } .reviewhead.top { margin-left: 0; } .reviewhead.top .turn { display: none; } .reviewhead strong { font-weight: 400; font-size: 2.3em; white-space: nowrap; } .reviewhead .note { margin-left: auto; padding-left: 1em; font-size: 1.6em; color: var(--label); text-align: right; min-width: 0; }
   .turn { font-weight: 400; font-size: 2.8em; line-height: 1.5; padding: 0 .5em; cursor: pointer; color: var(--label); } .turn.off { visibility: hidden; }
   .pill { font-weight: 400; cursor: pointer; padding: .6em .4em; } .pill span { display: block; font-size: 1.5em; line-height: 1.5; padding: 0 .7em; border-radius: .75em; color: var(--label); border: 1px solid var(--dim); }
   .yearline { flex: 1; min-height: 0; display: grid; align-items: center; column-gap: 1.2em; border-top: 1px solid var(--line); } .yearline[data-review] { cursor: pointer; } .yearline > span { font-size: 1.8em; white-space: nowrap; } .yearline .num { text-align: right; } .yearline small { font-size: .7em; color: var(--unit); margin-left: .25em; } .yearline .none { color: var(--dim); }
+  .yearlist { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; } .yearlist .yearline { min-height: 3.6em; max-height: 7em; }
   .yearline.yearhead { flex: none; height: 2.8em; } .yearhead > span { font-size: 1.4em; color: var(--label); overflow: hidden; text-overflow: ellipsis; }
   .yearline .span { position: relative; height: .62em; } .span i { position: absolute; top: 0; bottom: 0; border-radius: .31em; } .span b { position: absolute; top: -.16em; bottom: -.16em; width: .15em; margin-left: -.07em; border-radius: 1px; background: var(--fg); }
   .rained { position: relative; } .rained i { position: absolute; right: 0; bottom: -.2em; height: .16em; border-radius: .08em; background: var(--blue); opacity: .85; }
   .reviewfacts { flex: none; display: grid; gap: .7em 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: .8em 0 .5em; text-align: center; }
-  .reviewfacts div { min-width: 0; } .reviewfacts span { display: block; font-size: 1.5em; line-height: 1.2; color: var(--label); white-space: nowrap; } .reviewfacts b { font-weight: 400; font-size: 2.9em; line-height: 1.2; } .reviewfacts i { font-style: normal; font-size: 1.5em; color: var(--unit); margin-left: .25em; } .reviewfacts small { display: block; font-size: 1.35em; line-height: 1.2; color: var(--label); white-space: nowrap; }
+  .reviewfacts div { min-width: 0; } .reviewfacts span { display: block; font-size: 1.5em; line-height: 1.2; color: var(--label); white-space: nowrap; } .reviewfacts b { font-weight: 400; font-size: 2.9em; line-height: 1.2; } .reviewfacts i { font-style: normal; font-size: 1.5em; color: var(--unit); margin-left: .25em; } .reviewfacts small { display: block; font-size: 1.35em; line-height: 1.2; color: var(--label); white-space: nowrap; } .reviewfacts div[data-review] { cursor: pointer; }
+  .reviewfacts em { font-style: normal; color: var(--on-active, #fff); background: var(--active); border-radius: .7em; padding: 0 .5em; margin-left: .5em; } .reviewfacts.best6 { border-bottom: 0; }
   .reviewplot { flex: 1; min-height: 0; } .reviewplot svg { display: block; width: 100%; height: 100%; } .reviewplot text { fill: var(--label); }
   /* subpage Thunderstorm: distance of the strikes, and how many */
   .stormbox { flex: 1; min-height: 0; display: flex; flex-direction: column; } .stormbox[hidden] { display: none; }
@@ -860,7 +862,7 @@ const FHD8_STYLE = `<style>
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
   .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
-  .narrow .reviewhead { height: auto; min-height: 4.4em; flex-wrap: wrap; } .narrow .reviewhead .note { flex-basis: 100%; margin: 0; padding: 0 0 .5em .75em; text-align: left; font-size: 1.5em; } .narrow .yearline { column-gap: .8em; } .narrow .reviewfacts b { font-size: 2.4em; } .narrow .reviewfacts span { font-size: 1.35em; } .narrow .reviewfacts small { font-size: 1.25em; }
+  .narrow .reviewhead { height: auto; min-height: 4.4em; flex-wrap: wrap; } .narrow .reviewhead .note { flex-basis: 100%; margin: 0; padding: 0 0 .5em .75em; text-align: left; font-size: 1.5em; } .narrow .reviewhead.top strong { line-height: 1.83; } .narrow .reviewhead.top .note { padding-left: 0; } .narrow .yearline { column-gap: .8em; } .narrow .reviewfacts b { font-size: 2.4em; } .narrow .reviewfacts span { font-size: 1.35em; } .narrow .reviewfacts small { font-size: 1.25em; }
   .narrow .stormfacts { padding: 1em 0; } .narrow .stormfacts span { font-size: 1.35em; } .narrow .stormfacts b { font-size: 2.7em; } .narrow .stormfacts b.words { font-size: 1.6em; line-height: 2.025; } .narrow .stormfacts i { font-size: 1.4em; } .narrow .stormhead { font-size: 1.6em; }
   .narrow .skycols { gap: 0 2em; } .narrow .skybody { align-items: center; gap: .8em; height: 8em; } .narrow .skybody > svg { width: 4em; height: 4em; } .narrow .skybody b { font-size: 1.9em; } .narrow .skyrow span { font-size: 1.45em; } .narrow .skyrow small { display: none; } .narrow .skyrow b { font-size: 2em; }
   .narrow .range.off { display: none; } .narrow .best strong { font-size: 1.6em; } .narrow .best b { font-size: 2.3em; } .narrow .best i { font-size: 1.4em; }
@@ -1897,7 +1899,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._suns = {}; // hours of sunshine for each range
     this._records = null;
     this._review = null; // daily statistics
-    this._reviewed = null; // what is open: { year, month }, month null = the whole year
+    this._reviewed = null; // what is open: { year, month }, month null = the whole year, year null = all years
     this._bolts = { rows: {}, seen: 0, asked: 0 }; // states of the lightning sensor
     this._storms = {}; // strikes of the longer ranges
     this._range = "day";
@@ -4325,10 +4327,11 @@ class FireHd8WeatherCard extends HTMLElement {
   /** What is open; at first the present year. */
   get _reviewOf() { return this._reviewed || { year: new Date().getFullYear(), month: null }; }
 
-  /** "2026" for a year, "2026-11" for a month. */
+  /** "all" for all years, "2026" for a year, "2026-11" for a month. */
   _openReview(text) {
     const [year, month] = text.split("-").map(Number);
-    this._reviewed = { year, month: month ? month - 1 : null };
+    this._reviewed = { year: year || null, month: month ? month - 1 : null };
+    if (!year) this._fetchRecords(); // they are shown above the years
     if ((this._suns[text] || {}).failed) delete this._suns[text]; // try again
     this._drawReview();
   }
@@ -4366,6 +4369,17 @@ class FireHd8WeatherCard extends HTMLElement {
       rain: rain.length ? sum(rain.map((x) => x.rain)) : null, wetDays: rain.filter((x) => x.rain >= wet).length, wettest: rain.some((x) => x.rain >= wet) ? best("rain") : null, dry, storms: bolts.length, bolts: Math.round(sum(bolts.map((x) => x.bolts))) };
   }
 
+  /** The same for a whole year. Years that are over do not change any more. */
+  _yearReview(year) {
+    const known = this._review.years || (this._review.years = {}), over = year < new Date().getFullYear();
+    if (over && year in known) return known[year];
+    const months = Array.from({ length: 12 }, (_, m) => this._monthReview(year, m)).filter(Boolean), sum = (list) => list.reduce((a, v) => a + v, 0);
+    const best = (key, sign = 1) => months.reduce((a, m) => (m[key] && (!a || sign * m[key][key] > sign * a[key]) ? m[key] : a), null), wet = months.filter((m) => m.rain != null);
+    const means = months.flatMap((m) => m.days.map((x) => this._dayMean(x))).filter((v) => v != null);
+    return (known[year] = !months.length ? null : { mean: means.length ? sum(means) / means.length : null, hi: best("hi"), lo: best("lo", -1), gust: best("gust"), frost: sum(months.map((m) => m.frost)), summer: sum(months.map((m) => m.summer)),
+      rain: wet.length ? sum(wet.map((m) => m.rain)) : null, wetDays: sum(wet.map((m) => m.wetDays)) });
+  }
+
   /** Compared with the same days of the year before: { degrees, rain }, each null if too few days are known. */
   _yearBefore(year, month) {
     const now = this._reviewDays(year, month), then = new Map(this._reviewDays(year - 1, month).map((x) => [x.d, x]));
@@ -4384,7 +4398,8 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!data || !data.days) return message(data && data.failed ? t.nodata : t.loading);
     if (!data.days.size) return message(t.rv_none);
     const { year, month } = this._reviewOf;
-    if (month == null) this._drawYear(el, year); else this._drawMonth(el, year, month);
+    if (year == null) this._drawYears(el);
+    else if (month == null) this._drawYear(el, year); else this._drawMonth(el, year, month);
   }
 
   /** Draws only what has changed, so that a touched day stays marked and no tap gets lost. */
@@ -4400,23 +4415,43 @@ class FireHd8WeatherCard extends HTMLElement {
   /** Heading with arrows; there is no arrow where there are no values. */
   _reviewHead(title, before, after, more) {
     const arrow = (to, sign) => `<b class="turn${to ? "" : " off"}"${to ? ` data-review="${to}" role="button"` : ""}>${sign}</b>`;
-    return `<div class="reviewhead">${arrow(before, "‹")}<strong>${esc(title)}</strong>${arrow(after, "›")}${more}</div>`;
+    return `<div class="reviewhead${more.includes("data-review") ? "" : " top"}">${arrow(before, "‹")}<strong>${esc(title)}</strong>${arrow(after, "›")}${more}</div>`;
+  }
+
+  /** All years, above them the records. */
+  _drawYears(el) {
+    const t = TEXT[this._lang], first = new Date(this._review.first), rows = [];
+    for (let year = new Date().getFullYear(); year >= first.getFullYear(); year--) { const m = this._yearReview(year); if (m) rows.push({ id: String(year), name: String(year), m }); }
+    const facts = !this._records || !this._records.best ? [] : RECORDS.map((record) => {
+      const { more, r, fresh } = this._recordOf(record), d = r && new Date(r.t), name = { warmest: "rv_high", coldest: "rv_low", strongest: "rv_gust", wettest: "rv_wettest" }[record[0]] || record[0];
+      if (!r) return "";
+      const day = r.t >= this._records.midnight ? t.today : this._date(r.t, { year: true });
+      return `<div data-review="${d.getFullYear()}-${d.getMonth() + 1}" role="button"><span>${t[name]}</span><b>${this._fmt(r.v, 1)}</b><i>${esc(this._unit(more))}</i><small>${day}${fresh ? `<em>${t.new}</em>` : ""}</small></div>`;
+    }).filter(Boolean);
+    const since = `${t.since} ${first.toLocaleDateString(this._lang, { month: "short", year: "numeric" })}`, strip = facts.length ? `<div class="reviewfacts best6" style="grid-template-columns:repeat(${this._narrow ? Math.min(3, facts.length) : facts.length}, minmax(0, 1fr))">${facts.join("")}</div>` : "";
+    this._fillReview(el, `${this._reviewHead(t.rv_all, "", "", `<span class="note">${since} · ${t.rv_open_year}</span>`)}${strip}${this._reviewLines(rows, "yearlist")}`);
   }
 
   _drawYear(el, year) {
-    const t = TEXT[this._lang], e = this._config.entities, first = new Date(this._review.first).getFullYear(), last = new Date().getFullYear(), months = Array.from({ length: 12 }, (_, m) => this._monthReview(year, m)), known = months.filter(Boolean);
+    const t = TEXT[this._lang], first = new Date(this._review.first).getFullYear(), last = new Date().getFullYear();
+    const rows = Array.from({ length: 12 }, (_, i) => ({ id: `${year}-${i + 1}`, name: new Date(year, i, 1).toLocaleDateString(this._lang, { month: "short" }), m: this._monthReview(year, i) }));
+    this._fillReview(el, this._reviewHead(String(year), year > first ? String(year - 1) : "", year < last ? String(year + 1) : "", `<b class="pill" data-review="all" role="button"><span>${t.rv_all}</span></b><span class="note">${t.rv_open}</span>`) + this._reviewLines(rows));
+  }
+
+  /** A line for each month or year, below a heading: [{ id: what a tap opens, name, m: its values or null }]. */
+  _reviewLines(rows, list = "") {
+    const t = TEXT[this._lang], e = this._config.entities, known = rows.map((x) => x.m).filter(Boolean);
     const warm = !!e.temperature, wet = !!(e.rain || e.rain_total), windy = !!(e.gust || e.wind), all = known.flatMap((m) => [m.lo && m.lo.lo, m.hi && m.hi.hi]).filter((v) => v != null), low = Math.min(...all) - 1, high = Math.max(...all) + 1, most = Math.max(...known.map((m) => m.rain || 0), 1e-9);
     const zero = this._unit("temperature").includes("F"), color = (v) => reviewColor(zero ? ((v - 32) * 5) / 9 : v), at = (v) => (((v - low) / (high - low)) * 100).toFixed(1), unit = (key) => `<small>${esc(this._unit(key))}</small>`;
     const summer = !this._narrow && warm, number = (v, more = "") => `<span class="num${v == null || v === 0 ? " none" : ""}">${v == null || v === 0 ? "–" : v + more}</span>`;
     const columns = `4.6em ${warm ? "minmax(0, 1fr) 7.5em" : ""} ${summer ? "8em 9.5em" : ""} ${wet ? (warm ? (this._narrow ? "8em" : "13em") : "minmax(0, 1fr)") : ""} ${windy && !this._narrow ? "8.5em" : ""}`;
     const head = ["", ...(warm ? [t.rv_range, t.rv_mean] : []), ...(summer ? [t.rv_frost, t.rv_summer] : []), ...(wet ? [this._narrow ? t.rain_sum : t.rv_rain] : []), ...(windy && !this._narrow ? [t.gust] : [])];
-    this._fillReview(el, this._reviewHead(String(year), year > first ? String(year - 1) : "", year < last ? String(year + 1) : "", `<span class="note">${t.rv_open}</span>`)
-      + `<div class="yearline yearhead" style="grid-template-columns:${columns}">${head.map((text, i) => `<span class="${i > (warm ? 1 : 0) ? "num" : ""}">${text}</span>`).join("")}</div>`
-      + months.map((m, i) => {
+    return `<div class="yearline yearhead" style="grid-template-columns:${columns}">${head.map((text, i) => `<span class="${i > (warm ? 1 : 0) ? "num" : ""}">${text}</span>`).join("")}</div>`
+      + (list && `<div class="${list}">`) + rows.map(({ id, name, m }) => {
         const range = m && m.lo && m.hi ? `<span class="span"><i style="left:${at(m.lo.lo)}%;right:${(100 - at(m.hi.hi)).toFixed(1)}%;background:linear-gradient(90deg,${color(m.lo.lo)},${color(m.mean)},${color(m.hi.hi)})"></i><b style="left:${at(m.mean)}%"></b></span>` : "<span></span>";
         const rain = m && m.rain != null ? `<span class="num rained"><i style="width:${((m.rain / most) * 100).toFixed(1)}%"></i>${this._fmt(m.rain, 0)}<small>${esc(this._unit("rain") || this._unit("rain_total") || "mm")}${this._narrow ? "" : ` · ${m.wetDays}`}</small></span>` : number(null);
-        return `<div class="yearline"${m ? ` data-review="${year}-${i + 1}" role="button"` : ""} style="grid-template-columns:${columns}"><span class="${m ? "" : "none"}">${new Date(year, i, 1).toLocaleDateString(this._lang, { month: "short" })}</span>${warm ? range + (m && m.mean != null ? `<span class="num">${this._fmt(m.mean, 1)}${unit("temperature")}</span>` : number(null)) : ""}${summer ? number(m && m.frost) + number(m && m.summer) : ""}${wet ? rain : ""}${windy && !this._narrow ? (m && m.gust ? `<span class="num">${this._fmt(m.gust.gust, 0)}${unit(e.gust ? "gust" : "wind")}</span>` : number(null)) : ""}</div>`;
-      }).join(""));
+        return `<div class="yearline"${m ? ` data-review="${id}" role="button"` : ""} style="grid-template-columns:${columns}"><span class="${m ? "" : "none"}">${name}</span>${warm ? range + (m && m.mean != null ? `<span class="num">${this._fmt(m.mean, 1)}${unit("temperature")}</span>` : number(null)) : ""}${summer ? number(m && m.frost) + number(m && m.summer) : ""}${wet ? rain : ""}${windy && !this._narrow ? (m && m.gust ? `<span class="num">${this._fmt(m.gust.gust, 0)}${unit(e.gust ? "gust" : "wind")}</span>` : number(null)) : ""}</div>`;
+      }).join("") + (list && "</div>");
   }
 
   _drawMonth(el, year, month) {
@@ -4500,27 +4535,33 @@ class FireHd8WeatherCard extends HTMLElement {
       if (config === this._config) this._records = { ...old, loading: false, failed: true, fetched: 0 };
     }
     this._drawRecords();
+    if (this._reviewOf.year == null) this._drawReview();
+  }
+
+  /** One of the RECORDS with the values of today: { more: key of its sensor, r: { v, t } or null, fresh: marked as new }; of all days or only of this year. */
+  _recordOf([id, key, sign], scope = "all") {
+    const e = this._config.entities, best = this._records.best[id], more = key === "gust" && !e.gust ? "wind" : key === "rain" && !e.rain ? "rain_total" : key;
+    const live = key === "temperature" ? [this._num(sign > 0 ? "temperature_max" : "temperature_min")] : key === "rain" ? [this._num("rain")] : this._sinceMidnight(more);
+    const list = [best.today, ...live].filter((v) => v != null), pick = list.length ? sign * Math.max(...list.map((v) => sign * v)) : null;
+    const today = key === "rain" && !(pick >= 0.1) ? null : pick, old = key === "rain" && best[scope] && best[scope].v < 0.1 ? null : best[scope];
+    const now = today != null && (!old || sign * (today - old.v) > 0);
+    return { more, known: !!best.all || today != null, r: now ? { v: today, t: this._records.midnight } : old, fresh: now && (scope === "all" ? best.days : best.daysOfYear) >= 7 }; // in the first days everything is a record
   }
 
   _drawRecords() {
     const el = this._$(".best");
     if (!el || el.hidden || this._page !== "history") return;
-    const t = TEXT[this._lang], data = this._records, e = this._config.entities;
+    const t = TEXT[this._lang], data = this._records;
     if (!data || !data.best) { el.innerHTML = `<p>${data && data.failed ? t.nodata : t.loading}</p>`; return; }
     const { midnight, year, first } = data, both = first != null && first < year;
-    const place = (record, date, days, today, sign, unit) => {
-      const fresh = today != null && (!record || sign * (today - record.v) > 0), r = fresh ? { v: today, t: midnight } : record;
+    const place = ({ more, r, fresh }, date) => {
       if (!r) return "<span>–</span>";
-      const day = r.t >= midnight ? `${t.today}${days >= 7 ? `<em>${t.new}</em>` : ""}` : this._date(r.t, { year: date }); // in the first days everything is a record
-      return `<span><b>${this._fmt(r.v, 1)}</b> <i>${esc(unit)}</i><small>${day}</small></span>`;
+      const day = r.t >= midnight ? `${t.today}${fresh ? `<em>${t.new}</em>` : ""}` : this._date(r.t, { year: date });
+      return `<span><b>${this._fmt(r.v, 1)}</b> <i>${esc(this._unit(more))}</i><small>${day}</small></span>`;
     };
-    const rows = RECORDS.map(([id, key, sign]) => {
-      const best = data.best[id], more = key === "gust" && !e.gust ? "wind" : key === "rain" && !e.rain ? "rain_total" : key;
-      const live = key === "temperature" ? [this._num(sign > 0 ? "temperature_max" : "temperature_min")] : key === "rain" ? [this._num("rain")] : this._sinceMidnight(more);
-      const list = [best.today, ...live].filter((v) => v != null), pick = list.length ? sign * Math.max(...list.map((v) => sign * v)) : null;
-      const today = key === "rain" && !(pick >= 0.1) ? null : pick, dry = (r) => (key === "rain" && r && r.v < 0.1 ? null : r);
-      if (!best.all && today == null) return "";
-      return `<div data-more="${more}"><strong>${t[id]}</strong>${place(dry(best.all), true, best.days, today, sign, this._unit(more))}${both ? place(dry(best.year), false, best.daysOfYear, today, sign, this._unit(more)) : ""}</div>`;
+    const rows = RECORDS.map((record) => {
+      const all = this._recordOf(record);
+      return !all.known ? "" : `<div data-more="${all.more}"><strong>${t[record[0]]}</strong>${place(all, true)}${both ? place(this._recordOf(record, "year"), false) : ""}</div>`;
     }).join("");
     const since = first == null ? "" : `${t.since} ${new Date(first).toLocaleDateString(this._lang, { month: "short", year: "numeric" })}`;
     el.innerHTML = rows ? `<div><strong></strong><span>${since}</span>${both ? `<span>${t.this_year}</span>` : ""}</div>${rows}` : `<p>${t.nodata}</p>`;
@@ -4724,7 +4765,7 @@ class FireHd8WeatherCard extends HTMLElement {
   async _fetchHistory() {
     if (this._page === "rooms") return this._fetchRooms();
     if (this._page === "history" && this._topic === "sun" && this._hasSunshine) this._fetchSun("day");
-    if (this._page === "history" && this._topic === "records") this._fetchRecords();
+    if (this._page === "history" && (this._topic === "records" || (this._topic === "review" && this._reviewOf.year == null))) this._fetchRecords();
     if (this._page === "history" && this._topic === "review") this._fetchReview();
     if (this._page === "history" && this._topic === "lightning" && this._range !== "day") this._fetchStorm(this._range);
     if (this._page !== "history" || this._range === "day" || ["records", "review", "sky", "lightning"].includes(this._topic)) return this._fetchDay();
