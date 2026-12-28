@@ -758,6 +758,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `wind_rose` | `false` | A [wind rose](#wind-rose) on the Wind subpage of the History page |
 | `sunshine_hours` | `false` | [Hours of sunshine](#hours-of-sunshine) on the Sun subpage of the History page |
 | `records` | `false` | A subpage with [records](#records) on the History page |
+| `review_page` | `false` | A subpage with the [review](#review) of each month and year on the History page |
 | `sky_page` | `false` | A subpage with [sun and moon](#sun-and-moon) on the History page |
 | `sky_line` | `false` | In the daylight line the length of the day, and at night the [moon](#sun-and-moon) |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
@@ -980,6 +981,30 @@ the wettest day, and the highest and lowest pressure, since the station exists a
 - A record of today is marked as new, once there are values of at least 7 days before.
 - Tap a line to open the sensor.
 
+### Review
+
+| The year | A month |
+|---|---|
+| ![All months of a year with temperature, frost days, summer days, rain and gusts](images/review_year.jpg) | ![A month with its key values and a chart of all days](images/review_month.jpg) |
+
+With `review_page: true` (in the editor under **Display → Graphics**), the History page has a subpage that shows all months of a year. Tap a month to open it, and use the arrows
+for the month or year before and after. In the month, the button with the year leads back.
+
+| Value | Meaning | Needs |
+|---|---|---|
+| Frost days, ice days | lowest / highest temperature below 0 °C | `temperature` |
+| Summer days, hot days | highest temperature at least 25 °C / 30 °C | `temperature` |
+| Tropical nights | lowest temperature of the day at least 20 °C | `temperature` |
+| Rainy days, wettest day, dry | at least 0.1 mm; the longest time without a rainy day within the month | `rain_total` or `rain` |
+| Strongest gust | highest value of the month | `gust` or `wind` |
+| Hours of sunshine | as under [Hours of sunshine](#hours-of-sunshine), for older months an estimate | `solar_radiation` or `illuminance`, and your location |
+| Storm days | days with at least one strike | `lightning_count` |
+
+- Only values that occur are shown, so there are no frost days in July.
+- The comparison with the year before uses only days that are known in both years, and appears if that is the case for at least 80 % of them.
+- The values come from the long-term statistics, which Home Assistant keeps permanently. They start with the day the sensor was added.
+- Touch the chart to see the values of a day. Tap a value to open the sensor.
+
 ### 7-day history
 
 ![History page with the last 7 days](images/history_week.jpg)
@@ -1119,7 +1144,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&frost`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?frost` and `?feels` (frost warning and feels-like temperature, with `&scene=frost` and `&scene=chill`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`, `&topic=lightning&storm`), `?storm` (lightning sensor, both cards; `=mi` in miles, `=calm` without strikes), `?card=lightning&storm` (lightning card, also with `&design=rings` or `compact`), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=review&review` or `&review=2026-7`, `&topic=sky&sky`, `&topic=lightning&storm`), `?storm` (lightning sensor, both cards; `=mi` in miles, `=calm` without strikes), `?card=lightning&storm` (lightning card, also with `&design=rings` or `compact`), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `skyday`, `skynight`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

@@ -741,6 +741,72 @@
     check(card.offsetHeight < (/calm/.test(more) ? 90 : 450), `${card.offsetHeight} px high`);
   });
 
+  /* review of months and years */
+  const LY = new Date().getFullYear() - 1, on = (y, m, d, row) => ({ start: new Date(y, m - 1, d).getTime(), ...row }), monthOf = (y, m, row) => Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => on(y, m, i + 1, row(i + 1)));
+  const review = (name, rows, run, { config = {}, states = {}, more = {}, fine } = {}) => test(`review: ${name}`, () => {
+    const asked = [];
+    return withCard("firehd8-weather-card", { language: "de", review_page: true, entities: { temperature: "sensor.t", gust: "sensor.g", rain_total: "sensor.rt", ...config.entities }, ...config.options }, makeHass({ "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.rt": [500, { unit_of_measurement: "mm" }], ...states }, { ...more, callWS: async (msg) => {
+      if (!msg.type.startsWith("recorder")) return {}; asked.push(msg); if (rows === "fail" || (fine === "fail" && msg.period !== "day")) throw new Error("test"); return msg.period === "day" ? rows : fine ? { [msg.statistic_ids[0]]: fine(msg) } : {};
+    } }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
+      await tap(`[data-goto="history"]`); if ($(`[data-topic="review"]`)) await tap(`[data-topic="review"]`);
+      const lines = () => [...card.shadowRoot.querySelectorAll(".yearline:not(.yearhead)")].map((el) => [...el.children].map((x) => x.textContent)), known = () => Object.fromEntries([...card.shadowRoot.querySelectorAll(".reviewfacts > div")].map((el) => [el.children[0].textContent, [...el.children].slice(1).map((x) => x.textContent.trim()).join("|")]));
+      await run({ card, $, tap, asked, lines, facts: known, title: () => $(".reviewhead strong").textContent, note: () => $(".reviewhead .note").textContent, open: async (text) => { card._openReview(text); await wait(60); } });
+    });
+  });
+  const YEARS = { // January: frost ; July: heat, a dry spell from the 11th to the 20th and one day of rain that is too small to count
+    "sensor.t": [...monthOf(LY - 1, 1, () => ({ min: -4, max: 2, mean: -1 })), ...monthOf(LY, 1, (d) => ({ min: d === 9 ? -12.5 : d > 20 ? 1 : -3, max: d < 4 ? -1 : 5, mean: 1 })), ...monthOf(LY, 7, (d) => ({ min: d < 3 ? 20 : 14, max: d === 8 ? 34.2 : d < 13 ? 26 : 24, mean: 20 }))],
+    "sensor.g": monthOf(LY, 1, (d) => ({ max: d === 17 ? 88 : 30 })),
+    "sensor.rt": [...monthOf(LY - 1, 1, () => ({ change: 1 })), ...monthOf(LY, 1, (d) => ({ change: d % 2 ? 2 : 0 })), ...monthOf(LY, 7, (d) => ({ change: d === 15 ? 0.04 : d > 10 && d < 21 ? 0 : d === 4 ? 21.5 : 1 }))],
+  };
+  review("the year with all months, a tap opens the month and the button leads back", YEARS, async ({ $, tap, lines, title }) => {
+    equal([title(), $(".charts").hidden, getComputedStyle($(".range")).visibility], [String(LY + 1), true, "hidden"]); await tap(`[data-review="${LY}"]`);
+    equal([title(), lines().length], [String(LY), 12]); equal(lines()[0], ["Jan", "", "1,0°C", "20", "–", "32mm · 16", "88km/h"]); equal(lines()[6], ["Jul", "", "20,0°C", "–", "12", "42mm · 21", "–"]); equal(lines()[2].slice(1), ["", "–", "–", "–", "–", "–"]);
+    equal([!!$(`[data-review="${LY}-3"]`), !!$(`[data-review="${LY - 1}"]`)], [false, true]);
+    await tap(`[data-review="${LY}-7"]`); equal(title(), `Juli ${LY}`); await tap(`.pill`); equal(title(), String(LY)); await tap(`[data-topic="temperature"]`); equal([$(".reviewbox").hidden, $(".charts").hidden], [true, false]); await tap(`[data-topic="review"]`); equal(title(), String(LY + 1));
+  });
+  review("a month in summer", YEARS, async ({ open, facts, card }) => {
+    await open(`${LY}-7`); const f = facts();
+    equal([f["Höchste"], f["Tiefste"], f["Mittel"], f["Sommertage"], f["Tropennächte"], f["Frosttage"]], ["34,2|°C|8.7.", "14,0|°C|3.7.", "20,0|°C|", "12||davon 1 heiß".replace("||", "|"), "2|", undefined]);
+    equal([f["Regen"], f["Nassester Tag"], f["Trocken"], f["Stärkste Böe"], f["Gewittertage"]], ["41,5|mm|21 Regentage", "21,5|mm|4.7.", "10|Tage|am Stück", undefined, undefined]);
+    equal([card.shadowRoot.querySelectorAll(".heat").length, card.shadowRoot.querySelectorAll(".wetday").length], [31, 22]);
+  });
+  review("a month in winter, compared with the year before", YEARS, async ({ open, facts, note, $, tap, title }) => {
+    await open(`${LY}-1`); const f = facts(); equal([f["Frosttage"], f["Tiefste"], f["Sommertage"], f["Stärkste Böe"], note()], ["20|davon 3 Eistage", "−12,5|°C|9.1.", undefined, "88|km/h|17.1.", `2,0° wärmer, 1 mm mehr Regen als ${LY - 1}`]);
+    await tap(".turn"); equal(title(), `Dezember ${LY - 1}`); check(/Keine Daten/.test($(".reviewbox").textContent), "an empty month"); await open(`${LY - 1}-1`); equal([$(".turn").classList.contains("off"), note()], [true, ""]);
+  });
+  review("the days of the year before must be known", { "sensor.t": [...monthOf(LY - 1, 1, () => ({ min: 0, max: 2, mean: 1 })).slice(20), ...YEARS["sensor.t"].slice(31)] }, async ({ open, note }) => { await open(`${LY}-1`); equal(note(), ""); await open(`${LY - 1}-1`); equal(note(), "Daten ab 21.1."); });
+  review("a gap in the data ends a dry spell", { "sensor.rt": monthOf(LY, 7, () => ({ change: 0 })).filter((_, i) => i < 4 || i > 9 && i < 17) }, async ({ open, facts }) => { await open(`${LY}-7`); equal([facts()["Trocken"], facts()["Regen"], facts()["Nassester Tag"]], ["7|Tage|am Stück", "0,0|mm|0 Regentage", undefined]); });
+  review("today with the present values", { "sensor.t": [on(LY, 1, 1, { min: 0, max: 1, mean: 0 })] }, async ({ open, facts }) => { const d = new Date(), date = d.toLocaleDateString("de", { day: "numeric", month: "numeric" }); await open(`${d.getFullYear()}-${d.getMonth() + 1}`); equal([facts()["Höchste"], facts()["Stärkste Böe"]], [`31,5|°C|${date}`, `61|km/h|${date}`]); }, { states: { "sensor.t": [31.5, { unit_of_measurement: "°C" }], "sensor.g": [61, { unit_of_measurement: "km/h" }] } });
+  review("Fahrenheit and inches", { "sensor.t": monthOf(LY, 7, (d) => ({ min: d === 1 ? 31 : 69, max: d < 4 ? 77 : d === 5 ? 86 : 70, mean: 70 })), "sensor.rt": monthOf(LY, 7, (d) => ({ change: d === 2 ? 0.01 : 0 })) }, async ({ open, facts }) => { await open(`${LY}-7`); const f = facts(); equal([f["Frosttage"], f["Sommertage"], f["Tropennächte"], f["Regen"]], ["1|", "4|davon 1 heiß", "30|", "0,0|in|1 Regentag"]); }, { states: { "sensor.t": [70, { unit_of_measurement: "°F" }], "sensor.rt": [5, { unit_of_measurement: "in" }] } });
+  review("thunderstorm days", { ...YEARS, "sensor.wh": [on(LY, 7, 2, { change: 12 }), on(LY, 7, 3, { change: 0 }), on(LY, 7, 9, { change: 1 })] }, async ({ open, facts }) => { await open(`${LY}-7`); equal(facts()["Gewittertage"], "2|13 Blitze"); }, { config: { entities: { lightning_count: "sensor.wh" } }, states: { "sensor.wh": 0 } });
+  const LIGHT = { config: { entities: { solar_radiation: "sensor.sun" } }, states: { "sensor.sun": [80, { unit_of_measurement: "W/m²" }] }, more: PLACE };
+  review("hours of sunshine of the month, asked once", YEARS, async ({ open, facts, asked, card }) => {
+    await open(`${LY}-7`); await open(`${LY}`); await open(`${LY}-7`); check(/^\d+\|h\|11\.7\.: 1\d,\d h$/.test(facts()["Sonnenstunden"]), facts()["Sonnenstunden"]);
+    const hours = asked.filter((m) => m.period === "hour" && m.statistic_ids[0] === "sensor.sun" && Date.parse(m.start_time) === new Date(LY, 6, 1).getTime()); equal([hours.length, hours[0].end_time], [1, new Date(LY, 7, 1).toISOString()]); check(!asked.some((m) => m.period === "5minute" && Date.parse(m.end_time) < Date.now() - 12 * 24 * H), "asked for 5 minutes of a month long ago");
+  }, { ...LIGHT, fine: (msg) => { const rows = []; for (let t = Date.parse(msg.start_time); t < Math.min(Date.now(), Date.parse(msg.end_time)); t += H) rows.push({ start: t, mean: new Date(t).getDate() === 11 ? 1200 : 10 }); return rows; } });
+  review("sunshine: a failed request is not repeated without pause", YEARS, async ({ open, facts, asked }) => { await open(`${LY}-7`); await wait(150); equal([asked.filter((m) => m.period === "hour" && Date.parse(m.start_time) === new Date(LY, 6, 1).getTime()).length, facts()["Sonnenstunden"]], [1, undefined]); failed(); }, { ...LIGHT, fine: "fail" });
+  review("no sunshine without the location", YEARS, async ({ open, facts }) => { await open(`${LY}-7`); equal(facts()["Sonnenstunden"], undefined); }, { ...LIGHT, more: {} });
+  review("only rain", { "sensor.rt": YEARS["sensor.rt"] }, async ({ open, lines, facts, card }) => { await open(String(LY)); equal(lines()[0], ["Jan", "32mm · 16"]); await open(`${LY}-1`); equal([Object.keys(facts()), card.shadowRoot.querySelectorAll(".wetday").length, card.shadowRoot.querySelectorAll(".heat").length], [["Regen", "Nassester Tag", "Trocken"], 16, 0]); }, { config: { entities: { temperature: "", gust: "" } } });
+  review("a touched day shows its values and stays marked, a tap opens the sensor", YEARS, async ({ open, $, card, tap }) => {
+    await open(`${LY}-7`); const plot = $(".reviewplot"), bar = card.shadowRoot.querySelectorAll(".heat")[7].getBoundingClientRect(); plot.dispatchEvent(new PointerEvent("pointermove", { clientX: bar.left + bar.width / 2, clientY: bar.top }));
+    equal($(".stormhead span:last-child").textContent.length > 0 && [...card.shadowRoot.querySelectorAll(".reviewbox .stormhead span")].pop().textContent, "8.7.: 14,0° / 34,2°, 1,0 mm"); card._drawReview(); check($(".reviewplot") === plot && $(".reviewplot .picked").getAttribute("visibility") === "visible", "drawn again without a change");
+    let opened = ""; card.addEventListener("hass-more-info", (e) => { opened = e.detail.entityId; }); await tap(`.reviewfacts [data-more="rain_total"]`); equal(opened, "sensor.rt");
+  });
+  review("asked once", YEARS, async ({ tap, asked }) => { await tap(`[data-topic="temperature"]`); await tap(`[data-topic="review"]`); equal(asked.filter((m) => m.period === "day" && m.start_time === new Date(2000, 0, 1).toISOString()).length, 1); });
+  review("no statistics yet", {}, ({ $ }) => equal($(".reviewbox").textContent, "Noch keine Statistik vorhanden"));
+  review("failed request", "fail", ({ $ }) => { equal($(".reviewbox").textContent, "Keine Daten"); failed(); });
+  review("off by default", YEARS, ({ $, asked }) => equal([!!$(`[data-topic="review"]`), asked.some((m) => m.start_time === new Date(2000, 0, 1).toISOString())], [false, false]), { config: { options: { review_page: false } } });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const what of ["", "2024", "2026-7", "2026-1", "2026-12"]) for (const more of ["&storm", "&lang=en&theme=light&storm", "&font=Arial&storm"]) view(`page=history&topic=review&scene=skyday&review=${what}${more}`, size, (card) => {
+    if (/font/.test(more)) { card.shadowRoot.querySelector(".root").style.fontFamily = "Arial"; card._fitTopics(); card.shadowRoot.querySelector(".reviewbox")._html = ""; card._drawReview(); }
+    const box = card.shadowRoot.querySelector(".reviewbox"), edge = box.getBoundingClientRect(), all = [...box.querySelectorAll(".yearline > span, .reviewfacts span, .reviewfacts small, .reviewhead strong, .reviewhead .note, .reviewplot text")];
+    check(all.length > 20, "the review is empty");
+    for (const el of all) { const r = el.getBoundingClientRect(); check(r.left >= edge.left - 12 && r.right <= edge.right + 2 && r.bottom <= edge.bottom + 2, `"${el.textContent}" is outside`); if (!el.ownerSVGElement) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`); }
+    for (const el of box.querySelectorAll(".reviewfacts > div")) { const r = [el.querySelector("b"), el.querySelector("i") || el.querySelector("b")].map((x) => x.getBoundingClientRect()), own = el.getBoundingClientRect(); check(r[0].left >= own.left && r[1].right <= own.right, `"${el.textContent}" is too wide`); }
+    const plot = box.querySelector(".reviewplot"); if (/-/.test(what)) check(plot.clientHeight > 150 && plot.querySelector(".heat"), `chart only ${plot.clientHeight} px high`);
+    const labels = [...box.querySelectorAll(".reviewplot text")].map((el) => el.getBoundingClientRect()); check(!labels.some((a, i) => labels.some((b, k) => k > i && a.left < b.right && b.left < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom)), "labels overlap");
+  });
+
   /* records */
   const GOOD = { temperature: "sensor.t", gust: "sensor.g", rain: "sensor.r", rain_total: "sensor.rt", pressure: "sensor.p" }, dayRow = (days, row) => ({ start: midnightOf(days), ...row });
   const LIVE = { "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.r": [2, { unit_of_measurement: "mm" }], "sensor.rt": 500, "sensor.p": [1010, { unit_of_measurement: "hPa" }] };

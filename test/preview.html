@@ -142,7 +142,7 @@
         const row = { start: d.getTime() };
         if (/wh57_strikes/.test(id)) row.change = /^[4-8]$/.test(d.getMonth()) && !(n % 4) ? (n * 13) % 97 : n % 11 ? 0 : 7;
         else if (/regen/.test(id)) row.change = n % 3 ? 0 : 2 + (n * 7) % 11;
-        else if (id.endsWith("temperatur")) Object.assign(row, { min: 6 + season + wave, max: 14 + 1.2 * season + wave + 2 * Math.sin(n) });
+        else if (id.endsWith("temperatur")) Object.assign(row, { min: 6 + season + wave, max: 14 + 1.2 * season + wave + 2 * Math.sin(n), mean: 9.8 + 1.1 * season + wave + Math.sin(n) + (d.getFullYear() % 2) / 2 });
         else if (id.endsWith("windgeschwindigkeit")) row.mean = 8 + 5 * Math.sin(n / 2.7);
         else if (id.endsWith("windboen")) row.max = 28 + 16 * Math.sin(n / 2.7) + 6 * Math.sin(n);
         else if (/sonnenstrahlung|helligkeit/.test(id)) row.max = (cur > 10000 ? 130 : 1) * (420 + 34 * season + 90 * Math.sin(n / 1.9));
@@ -164,6 +164,10 @@
       if (q.has("rose") && !SCENE && !mode && /wind(geschwindigkeit|boen)$/.test(id)) v = id.endsWith("boen") ? 1.7 * breeze : breeze;
       if (id.endsWith("luftdruck")) v = cur - 9 * Math.sin(h / 28);
       if (/sonnenstrahlung|helligkeit/.test(id)) v = sunny(t, cur);
+      if (/sonnenstrahlung|helligkeit/.test(id) && q.has("review")) { // the light of each season, with sunny and cloudy days
+        const d = new Date(t), n = Math.floor(t / 864e5), tilt = -0.409 * Math.cos(((n % 365.25) + 10) / 58.13), sin = 0.766 * Math.sin(tilt) + 0.643 * Math.cos(tilt) * Math.cos(((d.getUTCHours() + d.getUTCMinutes() / 60 + step / H / 2 - 11.33) / 12) * Math.PI);
+        v = sin > 0 ? (cur > 1000 ? 126.7 : 1) * 1098 * sin * Math.exp(-0.057 / sin) * (0.62 + 0.4 * Math.sin(n / 1.9) + 0.15 * Math.sin(t / 5.1e6)) : 0;
+      }
       rows.push({ start: t, mean: v, max: v + 1 });
     }
     return [id, rows];
@@ -225,11 +229,12 @@
     set hass(h) { this.querySelector("span").textContent = `demo-card, ${Object.keys(h.states).length} states`; }
   });
   const pages = q.has("extra") ? window.extraPages || ["Demo", "Solar", "Heizung", "Garage"].slice(0, +q.get("extra") || 1).map((title) => ({ title, icon: "mdi:solar-power", card: { type: "custom:demo-card", height: 700 } })) : []; // ?extra=3 : three of them
-  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "value_symbols", "wind_rose", "sunshine_hours", "records", "sky_page", "sky_line", "color_scales", "colored_temperature", "night_mode", "label_icons"];
+  const names = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase", "value_symbols", "wind_rose", "sunshine_hours", "records", "review_page", "sky_page", "sky_line", "color_scales", "colored_temperature", "night_mode", "label_icons"];
   const graphics = q.has("all") || q.has("none") ? Object.fromEntries(names.map((n) => [n, q.has("all")])) : {};
   if (q.has("symbols")) graphics.value_symbols = true; // ?symbols : windmill, windsock and so on beside the values
   if (q.has("rose")) graphics.wind_rose = true; // ?page=history&topic=wind&rose : wind rose ; &rose=large : opened
   if (q.has("sky")) graphics.sky_page = graphics.sky_line = true; // ?sky : length of the day and moon in the daylight line ; &page=history&topic=sky : the subpage
+  if (q.has("review")) graphics.review_page = true; // ?page=history&topic=review&review : the year ; &review=2026-7 : a month
   if (q.has("records")) graphics.records = true; // ?page=history&topic=records&records
   if (q.has("sunshine")) graphics.sunshine_hours = true; // ?page=history&topic=sun&sunshine ; &sunshine=bars : the bars opened, with &range
   if (q.has("icons")) graphics.label_icons = true;
@@ -424,8 +429,9 @@
   for (const [id, device] of [["station_batteriespannung", "station"], ["esp_batteriespannung", "receiver"]]) registry[P + id] = { device_id: q.has("onedevice") ? "receiver" : device };
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
-  card.hass = { ...(q.has("sunshine") || q.has("sky") || q.has("all") ? { config: { latitude: 50, longitude: 10 } } : {}), areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, callService, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
+  card.hass = { ...(q.has("sunshine") || q.has("review") || q.has("sky") || q.has("all") ? { config: { latitude: 50, longitude: 10 } } : {}), areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, callService, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"), q.get("topic") || undefined); // ?page=history&topic=rain : subpage (temperature, wind, rain, sun, pressure)
+  if (q.get("review")) card._openReview(q.get("review"));
   if (q.has("scroll")) setTimeout(() => { card.shadowRoot.querySelector(q.has("small") ? "#days" : ".hplot").scrollLeft = +q.get("scroll"); }, 600); // ?scroll=400 : hours of the forecast scrolled by 400 px
   // also with &open=temperature:1 or &room=0
   if (q.has("humid") || q.has("read")) setTimeout(() => { // ?humid : the chart shows the humidity ; ?read=80 : value at a point of the chart (0 to 143)

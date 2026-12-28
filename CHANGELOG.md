@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.56.0 (2026-12-28)
+
+### Added
+- History page: subpage **Review** (`review_page`, off at first). The year shows for each month the range and mean of the temperature, frost days, summer days, rain and
+  strongest gust. Tap a month for its warmest and coldest day, ice days, hot days and tropical nights, rainy days, wettest day, longest dry spell, hours of sunshine, days
+  with a thunderstorm, the comparison with the year before, and a chart with all days. It uses the statistics that Home Assistant already keeps.
+
 ## 1.55.0 (2026-12-28)
 
 ### Added
