@@ -391,6 +391,8 @@
   // ?card=pressure : barometer ; &design=forecast : large forecast ; &only=weather : without a sensor ; &method=extended|trend
   // ?card=lightning&storm : also with &design=compact or rings, &storm=mi or calm, &only=lightning_count
   else if (q.get("card") === "lightning") card.setConfig({ entities: Object.fromEntries((q.get("only") || "lightning_count,lightning_distance,lightning_time").split(",").filter((key) => e[key]).map((key) => [key, e[key]])), ...(q.has("design") ? { design: q.get("design") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
+  // ?card=review&review : this year ; &view=all or month ; &review=2026-7 or all-7 : opened
+  else if (q.get("card") === "review") card.setConfig({ entities: Object.fromEntries((q.get("only") || "temperature,rain_total,rain,gust,pressure,solar_radiation,lightning_count").split(",").filter((key) => e[key]).map((key) => [key, e[key]])), ...(q.has("view") ? { view: q.get("view") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
   else if (q.get("card") === "pressure") card.setConfig({ entities: Object.fromEntries((q.get("only") || "pressure,temperature,humidity,wind,wind_direction,solar_radiation,illuminance").split(",").filter((key) => e[key]).map((key) => [key, e[key]])), ...(q.has("design") ? { design: q.get("design") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}), ...(q.has("theme") ? { theme: q.get("theme") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/" });
   else if (q.has("card")) {
     const pick = (keys) => Object.fromEntries((q.has("only") ? q.get("only").split(",").filter(Boolean) : keys).map((key) => [key, e[key]]));

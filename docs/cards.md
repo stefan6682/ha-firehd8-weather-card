@@ -5,6 +5,7 @@
 - [Small card](#small-card)
 - [Pressure card](#pressure-card)
 - [Lightning card](#lightning-card)
+- [Review card](#review-card)
 - [Indoor cards](#indoor-cards)
 
 ## Small card
@@ -102,6 +103,32 @@ design: history                                      # or compact, rings
 - An hour after the last strike the card becomes one line, "No thunderstorm", with the date and distance of the last strike. While the sensor is unavailable, it says so.
 - The arcs go all the way round because the sensor does not know the direction. `rings` needs `lightning_distance`.
 - Tap the values to open the sensor. How strikes are counted, and what the sensor cannot do, is explained under [Lightning sensor](warnings.md#lightning-sensor).
+
+## Review card
+
+![Review card with the months of a year, and with one month](../images/review_card.jpg)
+
+The [review](history.md#review) of the large card as a card of its own: all years, a year with its months, or a month with its days. Add **Fire HD 8 Review Card** from the card
+picker, or in YAML:
+
+```yaml
+type: custom:firehd8-review-card
+entities:
+  temperature: sensor.your_outdoor_temperature
+  rain_total: sensor.your_total_rain
+  gust: sensor.your_wind_gust
+view: year                       # or month, all
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | – | `temperature`, `rain_total` or `rain` (rain today), and `gust`; one of them is enough. Optional: `pressure` (records), `solar_radiation` or `illuminance` (hours of sunshine), `lightning_count` (storm days) |
+| `view` | `year` | What the card shows first: `month` (this month), `year` (this year) or `all` (all years) |
+| `theme` | `ha` | `ha`, `dark`, `light` or `auto` |
+
+- Tap a year, a month or a record to open it. A minute after the last touch the card returns to `view`; `idle_return: 0` in YAML switches that off, another number sets the seconds.
+- The card is as high as its content, so its height changes when you open another view. In a narrow card a year shows only temperature and rain; tap a month for the rest.
+- The values come from the long-term statistics of Home Assistant, as described under [Review](history.md#review).
 
 ## Indoor cards
 

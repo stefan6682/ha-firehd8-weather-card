@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.59.0";
+const FHD8_VERSION = "1.60.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -39,6 +39,7 @@ const SMALL_FIELDS = ["wind", "gust", "wind_direction", "pressure", "dew_point",
 const MAX_SMALL_FIELDS = 4;
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
 const LIGHTNING = ["lightning_count", "lightning_time", "lightning_distance"]; // the first one there is tells that there was a strike
+const REVIEW_OPTIONS = { theme: "ha", view: "year" }; // or "month", "all": what the review card shows first
 const LIGHTNING_OPTIONS = { theme: "ha", design: "history" }; // or "compact", "rings"
 const STORM_OVER = 60 * 60000; // without a strike for this time the lightning card is one line
 const STRIKE_SHOWN = 30 * 60000; // the line about the last strike disappears after this time
@@ -4423,9 +4424,12 @@ class FireHd8WeatherCard extends HTMLElement {
     return { degrees: difference((x) => this._dayMean(x), false), rain: difference((x) => x.rain, true) };
   }
 
+  /** Whether the review can be seen; the review card shows nothing else. */
+  get _reviewOpen() { return this._page === "history"; }
+
   _drawReview() {
     const el = this._$(".reviewbox");
-    if (!el || el.hidden || this._page !== "history" || !this._hass) return;
+    if (!el || el.hidden || !this._reviewOpen || !this._hass) return;
     const t = TEXT[this._lang], data = this._review, message = (text) => { el._html = ""; el.innerHTML = `<p>${text}</p>`; };
     if (!data || !data.days) return message(data && data.failed ? t.nodata : t.loading);
     if (!data.days.size) return message(t.rv_none);
@@ -4501,7 +4505,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const zero = this._unit("temperature").includes("F"), color = (v) => reviewColor(zero ? ((v - 32) * 5) / 9 : v), at = (v) => (((v - low) / (high - low)) * 100).toFixed(1), unit = (key) => `<small>${esc(this._unit(key))}</small>`;
     const summer = !this._narrow && warm, number = (v, more = "") => `<span class="num${v == null || v === 0 ? " none" : ""}">${v == null || v === 0 ? "–" : v + more}</span>`;
     const columns = `4.6em ${warm ? "minmax(0, 1fr) 7.5em" : ""} ${compared ? (this._narrow ? "4.8em" : "6em") : ""} ${summer ? "8em 9.5em" : ""} ${wet ? (warm ? (this._narrow ? "8em" : "13em") : "minmax(0, 1fr)") : ""} ${windy && !this._narrow ? "8.5em" : ""}`;
-    const head = ["", ...(warm ? [t.rv_range, t.rv_mean] : []), ...(compared ? ["± Ø"] : []), ...(summer ? [t.rv_frost, t.rv_summer] : []), ...(wet ? [this._narrow ? t.rain_sum : t.rv_rain] : []), ...(windy && !this._narrow ? [t.gust] : [])];
+    const head = ["", ...(warm ? [compared && this._narrow ? `${t.rv_low} – ${t.rv_high}` : t.rv_range, t.rv_mean] : []), ...(compared ? ["± Ø"] : []), ...(summer ? [t.rv_frost, t.rv_summer] : []), ...(wet ? [this._narrow ? t.rain_sum : t.rv_rain] : []), ...(windy && !this._narrow ? [t.gust] : [])];
     return `<div class="yearline yearhead" style="grid-template-columns:${columns}">${head.map((text, i) => `<span class="${i > (warm ? 1 : 0) ? "num" : ""}">${text}</span>`).join("")}</div>`
       + (list && `<div class="${list}">`) + [...rows, ...(average ? [{ name: "Ø", m: average }] : [])].map(({ id, name, m }) => {
         const range = m && m.lo && m.hi ? `<span class="span"><i style="left:${at(m.lo.lo)}%;right:${(100 - at(m.hi.hi)).toFixed(1)}%;background:linear-gradient(90deg,${color(m.lo.lo)},${color(m.mean)},${color(m.hi.hi)})"></i><b style="left:${at(m.mean)}%"></b></span>` : "<span></span>";
@@ -4548,7 +4552,7 @@ class FireHd8WeatherCard extends HTMLElement {
     plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="reviewheat" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${warm.length ? y(high) : 0}" y2="${warm.length ? y(low) : 1}">${stops}</linearGradient></defs>${lines.join("")}<rect class="picked" width="${slot}" y="0" height="${base}" style="fill:var(--fg)" opacity=".1" visibility="hidden"/>
       ${warm.map((d) => `<rect class="heat" x="${x(d.d) - wide / 2}" width="${wide}" y="${y(d.hi)}" height="${Math.max(wide, y(d.lo) - y(d.hi))}" rx="${wide / 2}" fill="url(#reviewheat)"/>`).join("")}
       ${m.days.filter((d) => d.rain > 0).map((d) => { const h = Math.max(2, (d.rain / most) * room); return `<rect class="wetday" x="${x(d.d) - 0.36 * slot}" width="${0.72 * slot}" y="${base - h}" height="${h}" rx="2" style="fill:var(--blue)" opacity=".8"/>`; }).join("")}
-      <line x1="${left}" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/>${Array.from({ length: count }, (_, i) => i + 1).filter((d) => d === 1 || (d % 5 === 0 && d < 31)).map((d) => `<text x="${x(d)}" y="${H - 0.6 * em}" text-anchor="middle" font-size="${small}">${d}</text>`).join("")}</svg>`;
+      <line x1="${left}" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/>${Array.from({ length: count }, (_, i) => i + 1).filter((d) => d === 1 || (d % 5 === 0 && d < 31)).map((d) => `<text x="${Math.min(x(d), W - 0.85 * em)}" y="${H - 0.6 * em}" text-anchor="middle" font-size="${small}">${d}</text>`).join("")}</svg>`;
     const picked = plot.querySelector(".picked"), pick = (ev) => {
       const box = plot.getBoundingClientRect(), d = Math.floor((((ev.clientX - box.left) / box.width) * W - left) / slot) + 1, found = m.days.find((v) => v.d === d);
       picked.setAttribute("visibility", found ? "visible" : "hidden"); picked.setAttribute("x", x(d) - slot / 2);
@@ -5857,7 +5861,7 @@ const INDOOR_TEXT = {
     air_now: "Jetzt lüften", keep_closed: "Fenster zu lassen", close_now: "Fenster schließen", drier: "Lüften macht die Luft trockener", damper: "Lüften macht die Luft feuchter", same: "Lüften ändert die Feuchte kaum", inside: "Innen", outside: "außen",
     classes: ["Ausgezeichnet", "Gut", "Leicht belastet", "Mäßig belastet", "Stark belastet", "Sehr stark belastet", "Extrem belastet"],
     indoor_temperature: "Temperatur", indoor_humidity: "Luftfeuchte",
-    select_lightning: "Bitte die Blitzsensoren auswählen", select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
+    select_review: "Bitte die Sensoren auswählen, z. B. Temperatur und Regen", select_lightning: "Bitte die Blitzsensoren auswählen", select_pressure: "Bitte einen Luftdrucksensor auswählen", select_rooms: "Bitte die Temperatursensoren der Räume auswählen", window_open: "Fenster offen", door_open: "Tür offen", signs: { light: "Licht an", tv: "Fernseher an", music: "Musik", water: "Wasser", smoke: "Alarm" }, occupied: "Jemand ist da", since: "seit", close_window: "Fenster schließen, es wird kühl",
     close: "Zurück zur Liste", colder: "Kälter", warmer: "Wärmer", heat_on: "An", heat_off: "Aus", manual: "Manuell", from: "Ab", locked: "Am Thermostat ist die Tastensperre aktiv",
     presets: { comfort: "Komfort", eco: "Eco", boost: "Boost", away: "Abwesend", home: "Zuhause", sleep: "Schlafen", holiday: "Urlaub", summer: "Sommerpause" }, fixed: "Beim Thermostat aktiv, hier nicht änderbar",
   },
@@ -5867,7 +5871,7 @@ const INDOOR_TEXT = {
     air_now: "Air now", keep_closed: "Keep window closed", close_now: "Close window", drier: "Airing makes the air drier", damper: "Airing makes the air more humid", same: "Airing hardly changes the humidity", inside: "Inside", outside: "outside",
     classes: ["Excellent", "Good", "Slightly polluted", "Moderately polluted", "Heavily polluted", "Severely polluted", "Extremely polluted"],
     indoor_temperature: "Temperature", indoor_humidity: "Humidity",
-    select_lightning: "Please select the lightning sensors", select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
+    select_review: "Please select the sensors, such as temperature and rain", select_lightning: "Please select the lightning sensors", select_pressure: "Please select a pressure sensor", select_rooms: "Please select the temperature sensors of the rooms", window_open: "Window open", door_open: "Door open", signs: { light: "Light on", tv: "TV on", music: "Music", water: "Water", smoke: "Alarm" }, occupied: "Somebody is here", since: "since", close_window: "Close window, getting cool",
     close: "Back to the list", colder: "Colder", warmer: "Warmer", heat_on: "On", heat_off: "Off", manual: "Manual", from: "From", locked: "The thermostat is locked",
     presets: { comfort: "Comfort", eco: "Eco", boost: "Boost", away: "Away", home: "Home", sleep: "Sleep", holiday: "Holiday", summer: "Summer break" }, fixed: "Active on the thermostat, cannot be changed here",
   },
@@ -5892,6 +5896,11 @@ const INDOOR_STYLE = `<style>
   .battery { flex: none; display: flex; align-items: center; color: var(--label); height: 1.9em; } .battery span { font-size: 1.3em; margin-left: .35em; white-space: nowrap; }
   .battery svg { width: 1.9em; height: 1.9em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .battery rect { fill: currentColor; stroke: none; }
   .battery.low { color: var(--warn); }
+  /* review: as high as its content */
+  .review_card .reviewhead { height: 3.4em; margin-top: -.7em; } .review_card .yearline:not(.yearhead) { flex: none; height: 3.5em; } .review_card .yearlist { flex: none; overflow: visible; } .review_card .yearlist .yearline:not(.yearhead) { height: 4.2em; }
+  .review_card .reviewbox .yearline:last-child { margin-bottom: -.6em; } .review_card .reviewplot { flex: none; height: 25em; } .review_card .reviewbox > p { padding: 1.5em 0; }
+  .slim .reviewhead { height: auto; min-height: 3.4em; flex-wrap: wrap; } .slim .reviewhead .note { flex-basis: 100%; margin: 0; padding: 0 0 .5em .75em; text-align: left; font-size: 1.5em; } .slim .reviewhead.top strong { line-height: 1.6; } .slim .reviewhead.top .note { padding-left: 0; }
+  .slim .yearline { column-gap: .8em; } .slim .reviewfacts b { font-size: 2.3em; } .slim .reviewfacts span { font-size: 1.3em; } .slim .reviewfacts small { font-size: 1.25em; } .slim .stormhead { font-size: 1.5em; } .slim .reviewplot { height: 22em; }
   /* lightning */
   .bolthead { display: flex; align-items: center; gap: 1.2em; } .bolthead svg, .boltquiet svg { flex: none; fill: var(--sun); } .bolthead svg { width: 4.8em; height: 4.8em; }
   .boltbig { flex: 1; min-width: 0; white-space: nowrap; } .boltbig b { font-weight: 400; font-size: 5.2em; } .boltbig b.words { font-size: 3.2em; } .boltbig i { font-style: normal; font-size: 2.3em; color: var(--unit); margin-left: .25em; }
@@ -6749,6 +6758,94 @@ class FireHd8LightningCard extends FireHd8IndoorCard {
   }
 }
 
+/** Only the review: all years, a year with its months, or a month with its days. */
+class FireHd8ReviewCard extends FireHd8IndoorCard {
+  static getConfigElement() { return newEditor("firehd8-review-card-editor"); }
+  static getConfigForm() { return buildReviewForm(); }
+  static getStubConfig() { return { entities: {}, ...REVIEW_OPTIONS }; }
+
+  getGridOptions() { return { columns: 12, rows: "auto", min_columns: 9 }; }
+
+  get _template() { return `<div class="root review_card"><section data-page="main"><div class="reviewbox"></div></section>${THEME_HOLDER}</div>`; }
+  get _ready() { return ["temperature", "gust", "wind", "rain", "rain_total"].some((key) => this._config.entities[key]); }
+  get _missing() { return "select_review"; }
+  get _reviewOpen() { return true; }
+
+  /** What is open; at first, and again after a minute without a touch (idle_return), what is set. */
+  get _reviewOf() {
+    const now = new Date(), { view } = this._config;
+    return this._reviewed || { year: view === "all" ? null : now.getFullYear(), month: view === "month" ? now.getMonth() : null };
+  }
+
+  _prepare() {
+    this._seen = null;
+    const root = this._$(".root");
+    root.addEventListener("click", (e) => { const to = e.target.closest("[data-review]"); if (to) this._openReview(to.dataset.review); });
+    for (const type of ["pointerdown", "pointermove"]) root.addEventListener(type, () => this._backLater());
+  }
+
+  _backLater() {
+    clearTimeout(this._backTimer);
+    const s = Number(this._config.idle_return);
+    if (s > 0) this._backTimer = setTimeout(() => { this._reviewed = null; this._updateValues(true); }, s * 1000);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._backTimer);
+  }
+
+  /** Home Assistant reports every change of any entity: only those of this card count, and a new minute. */
+  _updateValues(always) {
+    const states = Object.values(this._config.entities).map((id) => this._hass.states[id]), minute = Math.floor(Date.now() / 60000), seen = this._seen;
+    if (!always && seen && seen.minute === minute && states.every((s, i) => s === seen.states[i])) return;
+    this._seen = { minute, states };
+    this._fetchReview();
+    if (this._reviewOf.year == null && this._reviewOf.month == null) this._fetchRecords();
+    this._drawReview();
+  }
+
+  _tick() {
+    super._tick();
+    if (this._hass && this._builtLang && this._ready) this._updateValues();
+  }
+
+  _drawCharts() { this._drawReview(); } // the hours of sunshine have arrived
+
+  _fit() {
+    super._fit();
+    const root = this._$(".root"), w = this.clientWidth;
+    if (!root || !w) return;
+    this._size = Math.min(11, Math.max(8, w / 46));
+    root.style.fontSize = `${this._size}px`;
+    this._narrow = w / this._size < 74;
+    root.classList.toggle("slim", this._narrow); // not "narrow": that is the large card
+    if (this._hass && this._ready) this._drawReview();
+  }
+}
+
+/** Form of the review card: its sensors, what it shows first, and the theme. */
+function buildReviewForm() {
+  const all = buildConfigForm(), l = all.german ? 1 : 0;
+  const find = (list, name) => list.reduce((found, s) => found || (s.name === name ? s : s.schema && find(s.schema, name)), undefined), named = (names) => names.map((name) => find(all.schema, name));
+  return {
+    schema: [
+      { name: "entities", type: "expandable", expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:calendar-month", schema: named(["temperature", "rain_total", "rain", "gust"]) },
+      { name: "entities", type: "expandable", title: l ? "Mehr: Luftdruck, Sonnenstunden, Gewitter" : "More: pressure, sunshine, thunderstorms", icon: "mdi:plus-circle-outline", schema: named(["pressure", "solar_radiation", "illuminance", "lightning_count"]) },
+      { name: "", type: "grid", schema: [
+        { name: "view", selector: { select: { mode: "dropdown", options: [["month", "This month", "Dieser Monat"], ["year", "This year", "Dieses Jahr"], ["all", "All years", "Alle Jahre"]].map(([value, en, de]) => ({ value, label: l ? de : en })) } } },
+        find(all.schema, "theme")] },
+      all.schema[all.schema.length - 1], // version
+    ],
+    computeLabel: (s) => (s.name === "view" ? ["Shows first", "Zeigt zuerst"][l] : all.computeLabel(s)),
+  };
+}
+
+class FireHd8ReviewCardEditor extends FireHd8FormEditor {
+  _makeForm() { return buildReviewForm(); }
+  _setData(config) { this._config = config; this._data = { ...REVIEW_OPTIONS, ...config }; }
+}
+
 /** Form of the lightning card: its sensors, the look and the theme. */
 function buildLightningForm() {
   const all = buildConfigForm(), l = all.german ? 1 : 0;
@@ -6805,6 +6902,8 @@ customElements.define("firehd8-pressure-card-editor", FireHd8PressureCardEditor)
 customElements.define("firehd8-pressure-card", FireHd8PressureCard);
 customElements.define("firehd8-lightning-card-editor", FireHd8LightningCardEditor);
 customElements.define("firehd8-lightning-card", FireHd8LightningCard);
+customElements.define("firehd8-review-card-editor", FireHd8ReviewCardEditor);
+customElements.define("firehd8-review-card", FireHd8ReviewCard);
 customElements.define("firehd8-air-card-editor", FireHd8AirCardEditor);
 customElements.define("firehd8-air-card", FireHd8AirCard);
 
@@ -6843,6 +6942,11 @@ window.customCards.push({
   type: "firehd8-lightning-card",
   name: "Fire HD 8 Lightning Card",
   description: "Last strike, its distance and if a thunderstorm comes closer, from a lightning sensor such as the Ecowitt WH57",
+  preview: false,
+}, {
+  type: "firehd8-review-card",
+  name: "Fire HD 8 Review Card",
+  description: "Months and years in review: temperature, frost and summer days, rain, gusts and records",
   preview: false,
 });
 

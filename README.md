@@ -25,6 +25,7 @@ station display. Black or light background, large values, up to five pages. The 
 | [Small weather card](docs/cards.md#small-card) | Weather with the next days or hours, for any dashboard |
 | [Pressure card](docs/cards.md#pressure-card) | Barometer with forecast |
 | [Lightning card](docs/cards.md#lightning-card) | Last strike and the last 24 hours of a lightning sensor |
+| [Review card](docs/cards.md#review-card) | Months and years in review |
 | [Indoor cards](docs/cards.md#indoor-cards) | One room, all rooms, or the air quality |
 
 ![Small card with days and extra values, with hours, and as one row](images/small.jpg)
@@ -108,7 +109,7 @@ entities:
 | [Forecast](docs/forecast.md) | [Methods](docs/forecast.md#forecast-methods), [weather entity](docs/forecast.md#weather-entity-in-place-of-the-barometer), [weather images](docs/forecast.md#weather-images), [Forecast page](docs/forecast.md#forecast-page), [every rule](WEATHER_RULES.md) |
 | [Warnings](docs/warnings.md) | [Official warnings](docs/warnings.md#weather-warnings), [frost](docs/warnings.md#frost-warning), [lightning sensor](docs/warnings.md#lightning-sensor) |
 | [Design](docs/design.md) | [Your own fields](docs/design.md#your-own-fields), [navigation](docs/design.md#navigation), [light design](docs/design.md#light-design), [graphics](docs/design.md#graphics), [animated background](docs/design.md#animated-background) |
-| [More cards](docs/cards.md) | [Small](docs/cards.md#small-card), [pressure](docs/cards.md#pressure-card), [lightning](docs/cards.md#lightning-card), [indoor](docs/cards.md#indoor-cards) |
+| [More cards](docs/cards.md) | [Small](docs/cards.md#small-card), [pressure](docs/cards.md#pressure-card), [lightning](docs/cards.md#lightning-card), [review](docs/cards.md#review-card), [indoor](docs/cards.md#indoor-cards) |
 | [Testing](docs/development.md) | [Sample page](docs/development.md#testing-without-home-assistant), [automatic tests](docs/development.md#automatic-tests) |
 
 ## Troubleshooting

@@ -795,14 +795,14 @@
 
   /* review of months and years */
   const LY = new Date().getFullYear() - 1, on = (y, m, d, row) => ({ start: new Date(y, m - 1, d).getTime(), ...row }), monthOf = (y, m, row) => Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => on(y, m, i + 1, row(i + 1)));
-  const review = (name, rows, run, { config = {}, states = {}, more = {}, fine } = {}) => test(`review: ${name}`, () => {
+  const review = (name, rows, run, { config = {}, states = {}, more = {}, fine, tag = "firehd8-weather-card", width = 960 } = {}) => test(`review${tag.includes("review") ? " card" : ""}: ${name}`, () => {
     const asked = [];
-    return withCard("firehd8-weather-card", { language: "de", review_page: true, entities: { temperature: "sensor.t", gust: "sensor.g", rain_total: "sensor.rt", ...config.entities }, ...config.options }, makeHass({ "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.rt": [500, { unit_of_measurement: "mm" }], ...states }, { ...more, callWS: async (msg) => {
+    return withCard(tag, { language: "de", review_page: true, entities: { temperature: "sensor.t", gust: "sensor.g", rain_total: "sensor.rt", ...config.entities }, ...config.options }, makeHass({ "sensor.t": [10, { unit_of_measurement: "°C" }], "sensor.g": [20, { unit_of_measurement: "km/h" }], "sensor.rt": [500, { unit_of_measurement: "mm" }], ...states }, { ...more, callWS: async (msg) => {
       if (!msg.type.startsWith("recorder")) return {}; asked.push(msg); if (rows === "fail" || (fine === "fail" && msg.period !== "day")) throw new Error("test"); return msg.period === "day" ? rows : fine ? { [msg.statistic_ids[0]]: fine(msg) } : {};
     } }), async (card) => {
       const $ = (sel) => card.shadowRoot.querySelector(sel), tap = async (sel) => { $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(60); };
-      card.style.width = "960px"; card._fit(); // else the width depends on the content
-      await tap(`[data-goto="history"]`); if ($(`[data-topic="review"]`)) await tap(`[data-topic="review"]`);
+      card.style.width = `${width}px`; card._fit(); // else the width depends on the content
+      if (tag.includes("review")) await wait(60); else await tap(`[data-goto="history"]`); if ($(`[data-topic="review"]`)) await tap(`[data-topic="review"]`);
       const lines = () => [...card.shadowRoot.querySelectorAll(".yearline:not(.yearhead)")].map((el) => [...el.children].map((x) => x.textContent)), known = () => Object.fromEntries([...card.shadowRoot.querySelectorAll(".reviewfacts > div")].map((el) => [el.children[0].textContent, [...el.children].slice(1).map((x) => x.textContent.trim()).join("|")]));
       await run({ card, $, tap, asked, lines, facts: known, title: () => $(".reviewhead strong").textContent, note: () => $(".reviewhead .note").textContent, open: async (text) => { card._openReview(text); await wait(60); } });
     });
@@ -856,6 +856,43 @@
     await tap(`.reviewfacts [data-review="${LY}-7"]`); equal(title(), `Juli ${LY}`); await tap(".pill"); equal(title(), String(LY)); await tap(".pill"); await tap(`.yearlist [data-review="${LY - 1}"]`); equal(title(), String(LY - 1));
   }, PRESSED);
   review("a record of today opens this month", { "sensor.t": Array.from({ length: 10 }, (_, i) => ({ start: midnightOf(-10 - i), min: 5, max: 12, mean: 9 })) }, async ({ open, facts, tap, title }) => { const d = new Date(); await open("all"); equal([facts()["Höchste"], facts()["Tiefste"].split("|")[0]], ["31,5|°C|Heuteneu", "5,0"]); await tap(".reviewfacts [data-review]"); equal(title(), d.toLocaleDateString("de", { month: "long", year: "numeric" })); }, { states: { "sensor.t": [31.5, { unit_of_measurement: "°C" }] } });
+  /* review card */
+  const RC = { tag: "firehd8-review-card" }, firstOf = (view) => ({ ...RC, config: { options: { view } } });
+  for (const [view, expected] of [[undefined, () => String(LY + 1)], ["nonsense", () => String(LY + 1)], ["month", () => MONTH(new Date().getMonth() + 1, new Date().getFullYear())], ["all", () => "Alle Jahre"]]) review(`shows first: ${view}`, YEARS, async ({ title, $ }) => { equal(title(), expected()); check(!$(".select") && !$("nav"), "more than the review is there"); }, firstOf(view));
+  review("from all years to a month and back", YEARS, async ({ tap, title, lines, facts }) => {
+    equal([lines().length, facts()["Höchste"].split("|")[0]], [3, "34,2"]); await tap(`.yearlist [data-review="${LY}"]`); equal([title(), lines().length], [String(LY), 12]); await tap(`[data-review="${LY}-7"]`); equal([title(), facts()["Sommertage"]], [MONTH(7, LY), "12|davon 1 heiß"]);
+    await tap(".pill"); await tap(`[data-review="${LY}-1"]`); await tap(`[data-review="all-1"]`); equal(title(), MONTH(1)); await tap(".pill"); equal(title(), MONTH(1, LY)); await tap(".pill"); equal(title(), String(LY)); await tap(".pill"); equal(title(), "Alle Jahre");
+  }, firstOf("all"));
+  review("back to the start after a while without a touch", YEARS, async ({ card, tap, title, $ }) => { $(".root").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await tap(`[data-review="all"]`); equal(title(), "Alle Jahre"); await wait(500); equal(title(), String(LY + 1)); }, { ...RC, config: { options: { idle_return: 0.3 } } });
+  review("no return with 0", YEARS, async ({ tap, title, $ }) => { $(".root").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await tap(`[data-review="all"]`); await wait(300); equal(title(), "Alle Jahre"); }, { ...RC, config: { options: { idle_return: 0 } } });
+  review("asked once, although other entities change", YEARS, async ({ card, asked }) => {
+    let drawn = 0; const draw = card._drawReview; card._drawReview = function () { drawn++; return draw.call(this); }; card._updateValues(true); drawn = 0; const { minute } = card._seen;
+    for (let i = 0; i < 5; i++) card.hass = { ...card._hass, states: { ...card._hass.states, "sensor.other": { state: String(i), attributes: {} } } };
+    check(drawn === 0 || card._seen.minute !== minute, "drawn again for another entity"); equal(asked.length, 1);
+    card.hass = { ...card._hass, states: { ...card._hass.states, "sensor.t": { state: "40", attributes: { unit_of_measurement: "°C" } } } }; check(drawn > 0, "not drawn for its own sensor");
+  }, RC);
+  review("only rain", { "sensor.rt": YEARS["sensor.rt"] }, async ({ open, lines }) => { await open(String(LY)); equal(lines()[0], ["Jan", "32mm · 16"]); }, { ...RC, config: { entities: { temperature: "", gust: "" } } });
+  review("a request that fails", "fail", async ({ $ }) => { check($(".reviewbox").textContent.trim().length > 10, "nothing tells what is wrong"); failed(); }, RC);
+  review("without sensors it says what is missing", {}, async ({ card, asked }) => { check(/Bitte die Sensoren auswählen/.test(card.shadowRoot.textContent), "no hint"); equal(asked.length, 0); }, { ...RC, config: { entities: { temperature: "", gust: "", rain_total: "" } } });
+  test("review card: editor", async () => {
+    const editor = await customElements.get("firehd8-review-card").getConfigElement(), start = { type: "custom:firehd8-review-card", entities: { temperature: "sensor.t" } };
+    editor.hass = makeHass({ "sensor.t": 10 }); editor.setConfig(start); document.querySelector("#stage").append(editor);
+    try {
+      let saved = null; editor.addEventListener("config-changed", (e) => { saved = e.detail.config; });
+      const form = editor._panels[0], names = (list) => list.flatMap((s) => [s.name, ...(s.schema ? names(s.schema) : [])]).filter((n) => n && n !== "entities");
+      equal(names(form.schema).sort(), ["gust", "illuminance", "lightning_count", "pressure", "rain", "rain_total", "solar_radiation", "temperature", "theme", "view"]);
+      equal(form.data.view, "year"); form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...form.data, view: "all" } } })); equal(saved, { ...start, view: "all" });
+    } finally { editor.remove(); }
+  });
+  for (const width of [940, 700, 490, 350]) for (const open of ["", "=all", "=all-7", "=2026-7"]) for (const more of ["&lang=en&storm", "&hatheme=light"]) for (const font of [null, "Arial"]) view(`card=review&grid&w=${width}&review${open}${more}`, [Math.max(500, width + 20), 800], async (card) => {
+    if (font) { card.shadowRoot.querySelector(".root").style.fontFamily = font; card._fit(); await wait(30); }
+    const box = card.getBoundingClientRect(), all = [...card.shadowRoot.querySelectorAll(".reviewhead strong, .reviewhead .note, .pill, .turn, .yearline > *, .reviewfacts b, .reviewfacts span, .reviewfacts small, .reviewplot text")].filter((el) => el.getClientRects().length);
+    check(all.length > 8, "the card is empty");
+    for (const el of all) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right + 0.5 && r.bottom <= box.bottom, `"${el.textContent}" is cut off`); }
+    const facts = [...card.shadowRoot.querySelectorAll(".reviewfacts > div")]; for (const el of facts) check(el.scrollWidth <= el.clientWidth + 1, `values overlap: ${el.textContent}`);
+    const head = [...card.shadowRoot.querySelectorAll(".reviewhead > *")].map((el) => el.getBoundingClientRect()).filter((r) => r.width); head.forEach((a, i) => head.slice(i + 1).forEach((b) => check(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, "the title overlaps")));
+  });
+
   review("records for all years are asked once, and only there", YEARS, async ({ open, asked }) => { const count = () => asked.filter((m) => m.period === "day" && m.start_time === new Date(2000, 0, 1).toISOString()).length; await open(String(LY)); equal(count(), 1); await open("all"); await open(String(LY)); await open("all"); equal(count(), 2); });
   const JUL = [7, 8].includes(new Date().getMonth() + 1) ? 3 : 7, MONTH = (m, y = "") => new Date(2000, m - 1, 1).toLocaleDateString("de", { month: "long" }) + (y ? ` ${y}` : ""); // a month that is not the present one
   review("a month in all years, with the average from three years on", { "sensor.t": [...[[LY - 2, 18], [LY - 1, 19], [LY, 21.5]].flatMap(([y, v]) => monthOf(y, JUL, () => ({ min: v - 5, max: v + 6, mean: v }))), ...monthOf(LY, JUL + 1, () => ({ min: 10, max: 20, mean: 15 }))], "sensor.rt": monthOf(LY, JUL, (d) => ({ change: d < 4 ? 10 : 0 })) }, async ({ open, tap, lines, title, $, note }) => {

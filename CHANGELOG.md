@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.60.0 (2026-12-28)
+
+### Added
+- New card **Fire HD 8 Review Card**: the review of months and years for any dashboard, without the large card. It shows this month, this year or all years first (`view`), and
+  fits wide and narrow columns. The review on the History page stays as it is.
+
 ## 1.59.0 (2026-12-28)
 
 ### Added
