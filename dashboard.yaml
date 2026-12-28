@@ -42,6 +42,9 @@ views:
         colored_temperature: false              # blue when cold, orange when hot
         feels_like: false                       # what the temperature feels like, if it differs by 3 degrees or more
         frost_warning: false                    # when frost comes in the next 24 hours (needs a weather entity)
+        lightning_line: false                   # last strike of a lightning sensor (entities lightning_count, lightning_distance, lightning_time)
+        lightning_page: false                   # its subpage of the History page
+        lightning_flash: false                  # lightning in the background only when there really was a strike
         night_mode: false                       # dimmed and warm at night
         # night_from: "22:00"                   # own times for night mode; without them sunset and sunrise
         # night_to: "06:30"

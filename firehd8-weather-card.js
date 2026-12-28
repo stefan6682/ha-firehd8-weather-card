@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.53.0";
+const FHD8_VERSION = "1.54.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -24,6 +24,7 @@ const DEFAULT_OPTIONS = {
   tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   frost_warning: false, // "Frost from 02:00, -3°" on the Weather page, from the hourly forecast
   feels_like: false, // below the unit of the temperature, if it differs by 3 degrees or more
+  lightning_line: false, lightning_page: false, lightning_flash: false, // with a lightning sensor: last strike on the Weather page, subpage of the History page, flashes of the background
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
   value_symbols: false, wind_rose: false, sunshine_hours: false, records: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
@@ -36,6 +37,8 @@ const SMALL_OPTIONS = { theme: "ha", days: 6, forecast_view: "days", animated_ba
 const SMALL_FIELDS = ["wind", "gust", "wind_direction", "pressure", "dew_point", "uv_index"]; // values that a weather entity may report
 const MAX_SMALL_FIELDS = 4;
 const RAIN_WINDOW = 10 * 60000; // the rise of the rain counter is measured over this time
+const LIGHTNING = ["lightning_count", "lightning_time", "lightning_distance"]; // the first one there is tells that there was a strike
+const STRIKE_SHOWN = 30 * 60000; // the line about the last strike disappears after this time
 const RAIN_SUMS = ["rain_week", "rain_month", "rain_year"];
 // Number format of the Home Assistant user profile, with the same languages as Home Assistant itself
 const NUMBER_LOCALES = {
@@ -62,6 +65,7 @@ const TEXT = {
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
     sunshine: "Sonnenschein heute", sun_hours: "Sonnenschein", records: "Rekorde", since: "Seit", this_year: "Dieses Jahr", new: "neu",
     sky: "Himmel", sky_rise: "Aufgang", sky_set: "Untergang", sky_top: "Höchststand", sky_length: "Tageslänge", sky_longer: "länger als gestern", sky_shorter: "kürzer als gestern", sky_same: "wie gestern", sky_lit: "beleuchtet", sky_new: "Nächster Neumond", sky_full: "Nächster Vollmond",
+    lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", ago: "vor # min", just_now: "gerade eben",
     sky_place: "In Home Assistant ist kein Standort eingestellt", moon_names: ["Neumond", "Zunehmende Sichel", "Erstes Viertel", "Zunehmender Mond", "Vollmond", "Abnehmender Mond", "Letztes Viertel", "Abnehmende Sichel"],
     warmest: "Höchste Temperatur", coldest: "Tiefste Temperatur", strongest: "Stärkste Böe", wettest: "Regenreichster Tag", high_pressure: "Höchster Luftdruck", low_pressure: "Tiefster Luftdruck",
     rose: "Windrose", rose_dir: "Häufigste Richtung", rose_gust: "Stärkste Böe aus", rose_calm: "Windstill", rose_speed: "Windgeschwindigkeit", over: "über",
@@ -86,6 +90,7 @@ const TEXT = {
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
     sunshine: "Sunshine today", sun_hours: "Sunshine", records: "Records", since: "Since", this_year: "This year", new: "new",
     sky: "Sky", sky_rise: "Rise", sky_set: "Set", sky_top: "Highest point", sky_length: "Day length", sky_longer: "longer than yesterday", sky_shorter: "shorter than yesterday", sky_same: "as yesterday", sky_lit: "lit", sky_new: "Next new moon", sky_full: "Next full moon",
+    lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", ago: "# min ago", just_now: "just now",
     sky_place: "No location is set in Home Assistant", moon_names: ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"],
     warmest: "Highest temperature", coldest: "Lowest temperature", strongest: "Strongest gust", wettest: "Wettest day", high_pressure: "Highest pressure", low_pressure: "Lowest pressure",
     rose: "Wind rose", rose_dir: "Most frequent direction", rose_gust: "Strongest gust from", rose_calm: "Calm", rose_speed: "Wind speed", over: "over",
@@ -166,6 +171,7 @@ const TOPICS = {
   temperature: { label: "temp", chart: "temp", needs: ["temperature"], values: [["temperature", "temp", 1], ["temperature_max", "temp_max", 1], ["temperature_min", "temp_min", 1], ["humidity", "humidity", 0], ["dew_point", "dew", 1]] },
   wind: { label: "wind", chart: "wind", needs: ["wind", "gust"], values: [["wind", "wind", 1], ["gust", "gust", 1], ["wind_direction", "direction"], ["beaufort", "bft"]] },
   rain: { label: "rain_sum", chart: "rain", needs: ["rain", "rain_total"], values: [["rain", "rain", 1], ["rain_rate", "rate", 1], ["rain_week", "week", 1], ["rain_month", "month", 1], ["rain_year", "year", 1]] },
+  lightning: { label: "storm", option: "lightning_page", needs: LIGHTNING, values: [] }, // its own chart
   sun: { label: "sun", chart: "sun", needs: ["solar_radiation", "illuminance"], values: [["illuminance", "lux", 0], ["solar_radiation", "solar", 0], ["sun_max", "sun_max", 0], ["uv_index", "uv", 0]] },
   sky: { label: "sky", option: "sky_page", values: [] }, // calculated, needs no sensor
   pressure: { label: "pressure", chart: "pressure", needs: ["pressure"], values: [["pressure", "pressure", 1], ["change3", "change3", 1], ["change24", "change24", 1]] },
@@ -418,6 +424,7 @@ const CLOUDS = (() => {
     }).join("");
 })();
 
+const STRIKE_LINE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 1.500L4.500 13.500h6L8.500 22.500L19.500 9.500h-6.500z"/></svg><span></span>`;
 const FROST_LINE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500"/></svg><span></span>`;
 const BACKGROUND = `    <div class="bg" id="bg" aria-hidden="true">
       <div class="sunshine"><i></i></div>
@@ -449,6 +456,7 @@ ${BACKGROUND}
         <b class="mscale" id="mscale"><b id="mknob"></b></b>
         <div data-more="temperature_max"><i class="max">▲</i><span data-v="temperature_max" data-d="1"></span><span class="deg">°</span></div>
         <div data-more="temperature_min"><i class="min">▼</i><span data-v="temperature_min" data-d="1"></span><span class="deg">°</span></div>
+        <p class="strike_line" data-more="" hidden>${STRIKE_LINE}</p>
         <p class="frost" data-more="weather" hidden>${FROST_LINE}</p>
       </div>
       <div class="weather" id="weather"></div>
@@ -567,7 +575,8 @@ const FHD8_STYLE = `<style>
   .aside { position: relative; } .feels { position: absolute; left: .6em; bottom: -.5em; text-align: left; line-height: 1.1; color: var(--fg); } .feels[hidden], .frost[hidden] { display: none; }
   .feels i { display: block; font-style: normal; font-size: 1.6em; color: var(--label); } .feels b { display: block; font-weight: normal; font-size: 3.400em; }
   .frost svg { height: 1em; width: 1em; margin-right: .4em; vertical-align: -.12em; fill: none; stroke: #6db3e8; stroke-width: 2; stroke-linecap: round; } .light .frost svg { stroke: ${BLUE}; }
-  .minmax .frost { position: absolute; left: .2em; top: 100%; margin: 0; font-size: 1.8em; line-height: 1.2; white-space: nowrap; } .minmax .frost span { font-size: 1em; }
+  .minmax .frost, .minmax .strike_line { position: absolute; left: .2em; top: 100%; margin: 0; font-size: 1.8em; line-height: 1.2; white-space: nowrap; } .minmax .frost span, .minmax .strike_line span { font-size: 1em; }
+  .strike_line[hidden], .minmax .strike_line:not([hidden]) ~ .frost { display: none; } .minmax .strike_line svg { height: 1em; width: 1em; margin-right: .4em; vertical-align: -.12em; } .root .strike_line svg { fill: var(--sun); }
   .minmax { position: relative; }
   .minmax_scale .minmax { padding-left: 2.6em; }
   .minmax_scale .mscale { display: block; position: absolute; left: .4em; top: .6em; bottom: .6em; width: .8em; border-radius: .4em;
@@ -721,11 +730,18 @@ const FHD8_STYLE = `<style>
   .chead .s { font-size: 2em; margin-left: .55em; } .chead .s small { font-size: .75em; color: var(--label); }
   .chead .s b { display: inline-block; width: .9em; height: .2em; border-radius: .1em; vertical-align: .28em; margin-right: .3em; }
   .hhead { flex: none; display: flex; align-items: center; justify-content: space-between; margin: -.6em 0 .3em; }
-  .range { display: flex; justify-content: center; gap: .6em; }
+  .range { display: flex; justify-content: center; gap: .6em; white-space: nowrap; } .topics.many + .range { gap: 0; }
   .topics { display: flex; margin-left: -1em; } .topics b { font-weight: normal; cursor: pointer; padding: .5em 1em; color: var(--label); white-space: nowrap; } .topics b span { display: block; font-size: 1.7em; line-height: 1.5; border-bottom: 2px solid transparent; }
+  .topics.many { margin-left: -.55em; } .topics.many b { padding: .5em .55em; }
   .topics b.active { color: var(--fg); } .topics b.active span { border-bottom-color: ${BLUE}; } .ha .topics b.active span { border-bottom-color: var(--active); }
   .facts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; height: 11em; border: solid var(--line); border-width: 1px 0; margin-bottom: 1em; } .facts .value { font-size: 4.2em; } .facts .text { font-size: .42em; margin-left: .5em; }
   .facts [data-sunshine] { cursor: pointer; } .facts [data-sunshine] svg { width: .62em; height: .62em; margin-left: .3em; vertical-align: -.02em; fill: none; stroke: var(--label); stroke-width: 3; stroke-linecap: round; } .facts [data-sunshine].active svg { stroke: var(--sun); } .plot .v { fill: var(--fg); }
+  /* subpage Thunderstorm: distance of the strikes, and how many */
+  .stormbox { flex: 1; min-height: 0; display: flex; flex-direction: column; } .stormbox[hidden] { display: none; }
+  .stormfacts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 1.6em 0 1.4em; border-bottom: 1px solid var(--line); text-align: center; }
+  .stormfacts span { display: block; font-size: 1.7em; color: var(--label); white-space: nowrap; } .stormfacts b { font-weight: 400; font-size: 4.2em; line-height: 1.2; white-space: nowrap; } .stormfacts b.words { font-size: 3.4em; line-height: 1.482; } .stormfacts i { font-style: normal; font-size: 1.9em; color: var(--unit); margin-left: .25em; }
+  .stormhead { flex: none; display: flex; justify-content: space-between; font-size: 1.8em; padding: .7em 0 .3em; color: var(--label); } .stormhead span + span { color: var(--fg); }
+  .stormplot { flex: 1; min-height: 0; } .stormplot svg { display: block; width: 100%; height: 100%; } .stormplot text { fill: var(--label); } .stormplot .most { fill: var(--fg); }
   /* subpage Sky: paths of sun and moon, and their times */
   .skybox { flex: 1; min-height: 0; display: flex; flex-direction: column; } .skybox[hidden] { display: none; } .skybox > p { margin: 0; padding-top: 2em; font-size: 1.8em; color: var(--label); text-align: center; }
   .skyplot { flex: 1; min-height: 0; margin-top: 1em; } .skyplot svg { display: block; width: 100%; height: 100%; } .skyplot text { fill: var(--label); }
@@ -807,19 +823,21 @@ const FHD8_STYLE = `<style>
   .narrow .quality { font-size: .38em; margin-left: .4em; } .narrow .compass { height: 8em; } .narrow .cscale { width: 12em; margin-top: .6em; }
   .narrow.alerted [data-page="main"] { grid-template-rows: auto 23em; } .narrow .alert { grid-column: 1 / -1; }
   .narrow .top { grid-column: 1 / -1; height: 21.5em; grid-template: 1fr 5em / minmax(29em, auto) minmax(0, 1fr); }
-  .narrow .big > [data-v] { font-size: 11.5em; } .narrow .big .unit { font-size: 4em; } .narrow .feels { font-size: .8em; } .narrow .minmax .frost { position: static; font-size: 1.6em; align-self: center; }
+  .narrow .big > [data-v] { font-size: 11.5em; } .narrow .big .unit { font-size: 4em; } .narrow .feels { font-size: .8em; } .narrow .minmax .frost, .narrow .minmax .strike_line { position: static; font-size: 1.6em; align-self: center; }
   .narrow .curve { width: 29em; height: 7em; bottom: 5.6em; } .narrow .weather { grid-row: 1; grid-column: 2; }
   .narrow .minmax { grid-row: 2; grid-column: 1 / -1; display: flex; justify-content: center; gap: 3em; padding: 0; } .narrow .minmax > div { font-size: .82em; white-space: nowrap; }
-  .narrow .mscale { display: none; }
+  .narrow .minmax.with_strike { gap: 1.4em; } .narrow .mscale { display: none; }
   .narrow .sunshine { background-position: -44em -2em; background-repeat: no-repeat; background-size: 200em 200em; } .narrow .sunshine i { left: -12em; top: -41em; }
   .narrow .stars .meteor { left: 28em; }
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
   .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
+  .narrow .stormfacts { padding: 1em 0; } .narrow .stormfacts span { font-size: 1.35em; } .narrow .stormfacts b { font-size: 2.7em; } .narrow .stormfacts b.words { font-size: 1.9em; line-height: 1.705; } .narrow .stormfacts i { font-size: 1.4em; } .narrow .stormhead { font-size: 1.6em; }
   .narrow .skycols { gap: 0 2em; } .narrow .skybody { align-items: center; gap: .8em; height: 8em; } .narrow .skybody > svg { width: 4em; height: 4em; } .narrow .skybody b { font-size: 1.9em; } .narrow .skyrow span { font-size: 1.45em; } .narrow .skyrow small { display: none; } .narrow .skyrow b { font-size: 2em; }
   .narrow .range.off { display: none; } .narrow .best strong { font-size: 1.6em; } .narrow .best b { font-size: 2.3em; } .narrow .best i { font-size: 1.4em; }
   .narrow .range b::before { font-size: 1.7em; }
   .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; } .narrow .topics.many b { padding: .5em .4em; } .narrow .topics.many b span { font-size: 1.36em; }
+  .narrow .topics.full { flex-wrap: wrap; justify-content: center; } .narrow .topics.full b { padding: .15em .9em; } .narrow .topics.full b span { font-size: 1.55em; }
   .narrow .facts { height: auto; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.2em 0; padding: 1.2em 0; } .narrow .facts .cell { grid-column: span var(--span, 2); } .narrow .facts .value { font-size: 3.2em; white-space: normal; }
   .narrow .days { flex: 1.9; flex-direction: column; align-items: stretch; justify-content: center; }
   .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
@@ -1466,6 +1484,11 @@ const FORM_GROUPS = [
     rain_total: ["Total rain", "Regen gesamt"],
     raining: ["Rain sensor for the animated background (on while it rains)", "Regensensor für den animierten Hintergrund (an, solange es regnet)"],
   } },
+  { title: ["Lightning sensor, such as Ecowitt WH57", "Blitzsensor, z. B. Ecowitt WH57"], icon: "mdi:weather-lightning", switches: ["lightning_line", "lightning_page", "lightning_flash"], keys: {
+    lightning_count: ["Strikes today", "Blitze heute"],
+    lightning_distance: ["Distance of the last strike", "Entfernung des letzten Blitzes"],
+    lightning_time: ["Time of the last strike (optional)", "Zeit des letzten Blitzes (optional)"],
+  } },
   { title: ["Wind", "Wind"], icon: "mdi:weather-windy", keys: {
     wind: ["Wind speed", "Windgeschwindigkeit"],
     gust: ["Gusts", "Böen"],
@@ -1505,6 +1528,9 @@ const FORM_GROUPS = [
 ];
 const FORM_LABELS = {
   tap_history: ["Tap temperature, wind, rain, sun or pressure to open its History subpage", "Antippen von Temperatur, Wind, Regen, Sonne oder Luftdruck öffnet die Unterseite im Verlauf"],
+  lightning_line: ["Show the last strike for 30 minutes", "Den letzten Blitz 30 Minuten lang anzeigen"],
+  lightning_page: ["Thunderstorm subpage of the History page", "Unterseite Gewitter im Verlauf"],
+  lightning_flash: ["Lightning in the animated background only when there really was a strike", "Blitze im animierten Hintergrund nur bei einem echten Blitz"],
   frost_warning: ["Show when frost comes in the next 24 hours", "Anzeigen, wann in den nächsten 24 Stunden Frost kommt"],
   feels_like: ["Feels like, if it differs by 3 degrees or more", "Gefühlte Temperatur, ab 3 Grad Unterschied"],
   rain_soon: ["Show when it will rain", "Anzeigen, wann es regnet"],
@@ -1573,7 +1599,11 @@ function buildConfigForm(barometer = true) {
   const sensor = (name) => ({ name, selector: { entity: { filter: [{ domain: domains[name] || "sensor" }] } } });
   const options = (list) => ({ select: { mode: "dropdown", options: list.map(([value, en, de]) => ({ value, label: l ? de : en })) } });
   const number = (min, max, unit, step = 1) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
-  const group = (g) => ({ name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor) });
+  const group = (g) => {
+    const sensors = { name: "entities", type: "expandable", title: g.title[l], icon: g.icon, schema: Object.keys(g.keys).map(sensor) };
+    return !g.switches ? sensors : { name: "", type: "expandable", title: g.title[l], icon: g.icon, flatten: true,
+      schema: [{ ...sensors, expanded: true, title: l ? "Sensoren" : "Sensors", icon: "mdi:access-point" }, ...g.switches.map((name) => ({ name, selector: { boolean: {} } }))] };
+  };
   // A named "expandable" edits config[name]; several may share the name "entities"
   const tabs = [
     { title: l ? "Anzeige" : "Display", schema: [
@@ -1837,6 +1867,8 @@ class FireHd8WeatherCard extends HTMLElement {
     this._roses = {}; // hourly wind for the wind rose: 7 days, 30 days and 1 year
     this._suns = {}; // hours of sunshine for each range
     this._records = null;
+    this._bolts = { rows: {}, seen: 0, asked: 0 }; // states of the lightning sensor
+    this._storms = {}; // strikes of the longer ranges
     this._range = "day";
     this._topic = "overview";
     this._today = null;
@@ -2014,6 +2046,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const room = e.target.closest("[data-room]"), heat = e.target.closest("[data-heat]"), mode = e.target.closest("[data-mode]");
       if (range) this._setRange(range.dataset.range);
       else if (topic) this._setTopic(topic.dataset.topic);
+      else if (e.target.closest(".strike_line") && this._$(`[data-topic="lightning"]`)) this._show("history", "lightning");
       else if (e.target.closest("#daylight.opens")) this._show("history", "sky");
       else if (e.target.closest("#rose")) this._openRose(!this._roseLarge);
       else if (e.target.closest("[data-sunshine]")) this._openSunshine();
@@ -2085,7 +2118,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const control = (n) => n.matches && (n.matches("input, select, textarea, [role=slider]") || n.localName.includes("slider"));
     root.addEventListener("touchstart", (e) => {
       // Dragging on a plot reads values, and on the hours scrolls them, so it must not change the page
-      start = e.target.closest(".plot, .past, .hplot.more") || e.composedPath().some(control) ? null : e.touches[0];
+      start = e.target.closest(".plot, .past, .hplot.more, .stormplot") || e.composedPath().some(control) ? null : e.touches[0];
     }, { passive: true });
     root.addEventListener("touchend", (e) => {
       if (!start) return;
@@ -3214,7 +3247,7 @@ class FireHd8WeatherCard extends HTMLElement {
       low, dusk, moon: on("glow") && night && cover && this._moonUp ? Math.round((1 - Math.cos((moonAngle(Date.now()) * Math.PI) / 180)) * (1 - low) * 10) / 20 : 0, // the lit part of the moon
       sun: sun && on("sunny"), stars: stars && on("stars"), few, rain: rain && on(drops ? "raindrops" : "rain"), snow: snow && on("snow"), drops: rain && drops,
       heavy: rain && (rate == null ? sky === "pouring" : rate >= 4),
-      thunder: on("thunderstorm") && (entity ? sky.startsWith("lightning") : wet && !drops && stormForecast),
+      thunder: on("thunderstorm") && !this._ownStrikes && (entity ? sky.startsWith("lightning") : wet && !drops && stormForecast),
       fog: fog && on("fog"),
       wind: on("wind") && beaufort != null && beaufort >= 6,
       clouds: on("clouds") ? cover : 0, night,
@@ -3319,19 +3352,191 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!w.thunder) { clearTimeout(this._strikeTimer); this._strikeTimer = null; }
   }
 
-  /** One flash every 8 to 25 seconds, as a dim double flicker. */
+  /** One flash every 8 to 25 seconds. */
   _nextStrike(ms) {
-    this._strikeTimer = setTimeout(() => {
-      const bg = this._$("#bg");
-      if (bg && this._page === "main" && !document.hidden) {
-        let x = 120 + Math.random() * 720, d = `M${x.toFixed(0)},0`;
-        for (let y = 45; y <= 300 + Math.random() * 160; y += 30 + Math.random() * 30) d += `L${(x += (Math.random() - 0.5) * 80).toFixed(0)},${y.toFixed(0)}`;
-        bg.querySelector("#bolt path").setAttribute("d", d);
-        bg.classList.add("strike");
-        setTimeout(() => bg.classList.remove("strike"), 750);
+    this._strikeTimer = setTimeout(() => { this._flash(); this._nextStrike(8000 + Math.random() * 17000); }, ms);
+  }
+
+  /** A flash as a dim double flicker. */
+  _flash() {
+    const bg = this._$("#bg");
+    if (!bg || this._page !== "main" || document.hidden) return;
+    let x = 120 + Math.random() * 720, d = `M${x.toFixed(0)},0`;
+    for (let y = 45; y <= 300 + Math.random() * 160; y += 30 + Math.random() * 30) d += `L${(x += (Math.random() - 0.5) * 80).toFixed(0)},${y.toFixed(0)}`;
+    bg.querySelector("#bolt path").setAttribute("d", d);
+    bg.classList.add("strike");
+    setTimeout(() => bg.classList.remove("strike"), 750);
+  }
+
+  /* ----- lightning sensor ----- */
+
+  /** The sensor that tells when there was a strike: the number, else the time, else the distance. */
+  get _strikeKey() { return LIGHTNING.find((key) => this._config.entities[key]); }
+  /** Flashes come from the lightning sensor. While it has no value, the weather decides as without one. */
+  get _ownStrikes() { const key = this._config.lightning_flash === true && this._strikeKey; return !!key && this._strikeValue(key, (this._state(key) || {}).state) != null; }
+
+  /** Number, or for the time milliseconds; null = no value. */
+  _strikeValue(key, state) {
+    const v = state == null || state === "" ? NaN : Number(state);
+    if (key !== "lightning_time") return isFinite(v) ? v : null;
+    const t = isFinite(v) ? v * (v < 1e11 ? 1000 : 1) : Date.parse(state);
+    return t > 0 ? t : null;
+  }
+
+  /** Strikes between two states: the number goes up, or starts again at midnight. */
+  _strikesBetween(key, before, v) { return key === "lightning_count" ? Math.round(v > before ? v - before : v < before ? v : 0) : v !== before && (key !== "lightning_time" || v > before) ? 1 : 0; }
+
+  /** Notes each new state of the lightning sensor. When it was changed last does not tell when a strike was: that is new after each start of Home Assistant. */
+  _updateStrikes() {
+    const c = this._config, main = this._strikeKey, log = this._bolts, now = Date.now();
+    if (!main || !this._hass || ![c.lightning_line, c.lightning_page, c.lightning_flash].includes(true)) return;
+    const asleep = now - log.seen > RAIN_WINDOW; // or the first call
+    if ((asleep || !log.loaded) && now - log.asked > 5 * 60000) this._fetchStrikes();
+    log.seen = now;
+    let changed = false;
+    for (const key of LIGHTNING) {
+      const s = this._state(key), v = s ? this._strikeValue(key, s.state) : null, rows = log.rows[key] || (log.rows[key] = []), last = rows[rows.length - 1];
+      if (v == null || (last && last.v === v)) continue;
+      const t = Date.parse(s.last_changed);
+      rows.push({ t: Math.max(last ? last.t : 0, isFinite(t) ? Math.min(t, now) : now), v });
+      changed = true;
+      const n = last && !asleep && key === main && this._ownStrikes && c.background_effect !== "thunderstorm" && c.background_thunderstorm !== false ? this._strikesBetween(key, last.v, v) : 0;
+      for (let i = 0; i < Math.min(3, n); i++) setTimeout(() => this._flash(), i * 1500);
+    }
+    if (changed) { log.list = null; this._drawStorm(); }
+    this._updateStrikeLine();
+  }
+
+  async _fetchStrikes() {
+    const log = this._bolts, e = this._config.entities, keys = LIGHTNING.filter((key) => e[key]), now = Date.now();
+    log.asked = now;
+    try {
+      const res = (await this._hass.callWS({
+        type: "history/history_during_period", start_time: new Date(now - DAY).toISOString(), end_time: new Date(now).toISOString(),
+        entity_ids: keys.map((key) => e[key]), minimal_response: true, no_attributes: true, significant_changes_only: false,
+      })) || {};
+      for (const key of keys) {
+        const rows = (res[e[key]] || []).map((r) => ({ t: r.lu != null ? r.lu * 1000 : Date.parse(r.last_changed), v: this._strikeValue(key, r.s != null ? r.s : r.state) })).filter((r) => r.v != null);
+        const end = rows.length ? rows[rows.length - 1].t : 0;
+        log.rows[key] = [...rows, ...(log.rows[key] || []).filter((r) => r.t > end)].filter((r, i, all) => !i || r.v !== all[i - 1].v);
       }
-      this._nextStrike(8000 + Math.random() * 17000);
-    }, ms);
+      log.loaded = true;
+    } catch (err) {
+      console.warn("firehd8-weather-card: lightning fetch failed", err);
+    }
+    if (log !== this._bolts) return; // other settings meanwhile
+    log.list = null;
+    this._updateStrikeLine();
+    this._drawStorm();
+  }
+
+  /** Strikes since yesterday: [{ t, n: how many, d: distance }]. */
+  get _strikes() {
+    const log = this._bolts, key = this._strikeKey, rows = log.rows[key] || [], distances = log.rows.lightning_distance || [];
+    if (log.list) return log.list;
+    const list = [];
+    for (let i = 1; i < rows.length; i++) {
+      const n = this._strikesBetween(key, rows[i - 1].v, rows[i].v);
+      if (!n) continue;
+      const at = distances.filter((r) => r.t <= rows[i].t + 60000).pop(); // both arrive together; the same distance again is no new state
+      list.push({ t: key === "lightning_time" ? rows[i].v : rows[i].t, n, d: at ? at.v : null });
+    }
+    return (log.list = list);
+  }
+
+  /** Time of the last strike; null if it is not known. */
+  get _lastStrike() {
+    const s = this._state("lightning_time"), t = s ? this._strikeValue("lightning_time", s.state) : null, list = this._strikes;
+    return t != null && t <= Date.now() + 60000 ? t : list.length ? list[list.length - 1].t : null;
+  }
+
+  _strikeAgo(t) { const minutes = Math.floor((Date.now() - t) / 60000), text = TEXT[this._lang]; return minutes < 1 ? text.just_now : text.ago.replace("#", minutes); }
+
+  _updateStrikeLine() {
+    const el = this._$(".strike_line");
+    if (!el) return;
+    const at = this._config.lightning_line === true ? this._lastStrike : null, shown = at != null && Date.now() - at < STRIKE_SHOWN, d = this._num("lightning_distance");
+    el.hidden = !shown;
+    el.parentElement.classList.toggle("with_strike", shown);
+    if (!shown) return;
+    el.dataset.more = this._config.entities.lightning_distance ? "lightning_distance" : this._strikeKey;
+    el.lastElementChild.textContent = `${TEXT[this._lang].lightning}${d == null ? "" : ` ${this._fmt(d, 0)} ${this._unit("lightning_distance") || "km"},`} ${this._strikeAgo(at)}`;
+  }
+
+  /** Strikes for each day, or for each month of a year, from the statistics of Home Assistant. */
+  async _fetchStorm(range) {
+    const id = this._config.entities.lightning_count, storms = this._storms, old = storms[range], midnight = new Date().setHours(0, 0, 0, 0), first = new Date(midnight);
+    if (!id || !this._hass || (old && (old.loading || (old.midnight === midnight && Date.now() - old.fetched < HOUR)))) return;
+    if (range === "year") first.setMonth(first.getMonth() - 11, 1); else first.setDate(first.getDate() - (range === "week" ? 6 : 29));
+    storms[range] = { ...old, loading: true };
+    try {
+      const res = (await this._hass.callWS({ type: "recorder/statistics_during_period", period: "day", start_time: first.toISOString(), end_time: new Date().toISOString(), statistic_ids: [id], types: ["change", "max"] })) || {};
+      const bars = [];
+      for (const d = new Date(first); d <= new Date(midnight); range === "year" ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 1)) bars.push({ t: d.getTime(), n: 0 });
+      for (const r of res[id] || []) {
+        const t = typeof r.start === "number" ? r.start : Date.parse(r.start), bar = bars.filter((b) => b.t <= t).pop();
+        if (bar && t < midnight) bar.n += Math.max(0, Math.round((r.change != null ? r.change : r.max) || 0)); // today is counted live
+      }
+      storms[range] = { midnight, fetched: Date.now(), bars };
+    } catch (err) {
+      console.warn("firehd8-weather-card: statistics fetch failed", err);
+      storms[range] = { ...old, loading: false, failed: true, fetched: 0 };
+    }
+    this._drawStorm();
+  }
+
+  /** Subpage Thunderstorm: the last strike, and the distance and number of the strikes. */
+  _drawStorm() {
+    const el = this._$(".stormbox");
+    if (!el || el.hidden || this._page !== "history" || !this._hass) return;
+    const t = TEXT[this._lang], e = this._config.entities, now = Date.now(), midnight = new Date().setHours(0, 0, 0, 0), em = this._size || 10, day = this._range === "day";
+    const all = this._strikes, today = all.filter((s) => s.t >= midnight), near = today.map((s) => s.d).filter((d) => d != null), last = this._lastStrike, d = this._num("lightning_distance");
+    const unit = esc(this._unit("lightning_distance") || "km"), miles = unit.startsWith("mi"), count = today.reduce((sum, s) => sum + s.n, 0);
+    const fact = (label, value, more = "", words = false) => `<div><span>${label}</span><b${words ? ` class="words"` : ""}>${value}</b>${more ? `<i>${more}</i>` : ""}</div>`, distance = (label, v) => fact(label, v == null ? "–" : this._fmt(v, 0), v == null ? "" : unit);
+    const when = last == null ? "–" : now - last < HOUR ? this._strikeAgo(last) : last >= midnight ? this._time(last) : this._date(last);
+    el.innerHTML = `<div class="stormfacts">${e.lightning_distance ? distance(t.storm_last, d) : ""}${fact(e.lightning_distance ? t.storm_time : t.storm_last, when, "", true)}${e.lightning_count ? fact(t.storm_today, this._fmt(this._bolts.loaded || count ? count : this._num("lightning_count"), 0)) : ""}${e.lightning_distance ? distance(t.storm_near, near.length ? Math.min(...near) : null) : ""}</div>
+      <div class="stormhead"><span></span><span></span></div><div class="stormplot"></div>`;
+    const [title, note] = el.querySelectorAll(".stormhead span"), plot = el.lastElementChild, W = plot.clientWidth, H = plot.clientHeight;
+    const storm = this._storms[this._range], far = day && !!e.lightning_distance, from = new Date().setMinutes(0, 0, 0) - 23 * HOUR;
+    title.textContent = far ? `${t.storm_distance} (${unit}) · ${t.last24}` : day ? t.storm_hours : this._range === "year" ? t.storm_months : t.storm_days;
+    const bars = day ? Array.from({ length: 24 }, (_, i) => ({ t: from + i * HOUR, n: all.filter((s) => s.t >= from + i * HOUR && s.t < from + (i + 1) * HOUR).reduce((sum, s) => sum + s.n, 0) }))
+      : storm && storm.bars ? storm.bars.map((b, i, list) => (i === list.length - 1 ? { ...b, n: b.n + count } : b)) : null;
+    if (!bars || !bars.some((b) => b.n)) {
+      const waiting = day ? !this._bolts.loaded && now - this._bolts.asked < 20000 : !storm || storm.loading;
+      note.textContent = "";
+      plot.innerHTML = `<p class="msg" style="margin:0;padding-top:2em;font-size:1.8em;text-align:center;color:var(--label)">${waiting ? t.loading : !day && storm.failed ? t.nodata : t.storm_none}</p>`;
+      return;
+    }
+    if (!W || H < 40) return;
+    const small = 1.4 * em, left = far ? 3.2 * em : 0, base = H - 2.6 * em, top = far ? 0.62 * base : 0, slot = (W - left) / bars.length, most = Math.max(...bars.map((b) => b.n));
+    const x = (ms) => left + ((ms - from) / DAY) * (W - left), limit = miles ? 25 : 40, y = (v) => 0.6 * em + (Math.min(v, limit) / limit) * (top - 2.6 * em), dots = far ? all.filter((s) => s.t >= from && s.d != null) : [];
+    const lines = far ? (miles ? [0, 5, 10, 15, 20, 25] : [0, 10, 20, 30, 40]).map((v) => `<line x1="${left}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${left - 0.8 * em}" y="${y(v) + 0.5 * em}" font-size="${small}" text-anchor="end">${v}</text>`).join("") : "";
+    const high = base - top - (far ? 2.4 * em : 0) - 2 * em, name = (b, i) => {
+      if (day) return new Date(b.t).getHours() % 6 ? "" : this._time(b.t);
+      if (this._range === "year") return new Date(b.t).toLocaleDateString(this._lang, { month: "short" });
+      return this._range === "week" ? new Date(b.t).toLocaleDateString(this._lang, { weekday: "short" }) : (bars.length - 1 - i) % 5 ? "" : this._date(b.t);
+    };
+    const columns = bars.map((b, i) => {
+      const h = b.n ? Math.max(0.3 * em, (b.n / most) * high) : 0, mid = left + (i + 0.5) * slot, value = this._fmt(b.n, 0), fits = value.length * 0.62 * small <= slot, at = day ? left + i * slot : mid;
+      return `${h ? `<rect x="${mid - 0.4 * slot}" width="${0.8 * slot}" y="${base - h}" height="${h}" rx="${Math.min(0.3 * em, h / 2)}" style="fill:var(--blue)" opacity=".8"/>` : ""}${h && (fits || b.n === most) ? `<text class="most" x="${Math.min(mid, W - 0.31 * value.length * small)}" y="${base - h - 0.5 * em}" font-size="${small}" text-anchor="middle">${value}</text>` : ""}
+        ${name(b, i) ? `<text x="${day ? Math.min(W - 2.2 * em, Math.max(left + 2 * em, at)) : Math.min(at, W - (this._range === "month" ? 1.6 * em : 0))}" y="${H - 0.7 * em}" font-size="${small}" text-anchor="middle">${name(b, i)}</text>` : ""}`;
+    }).join("");
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${far ? `<rect x="${left}" width="${W - left}" y="${y(0)}" height="${y(miles ? 5 : 10) - y(0)}" style="fill:var(--sun)" opacity=".1"/>` : ""}${lines}
+      ${dots.map((s) => `<circle cx="${x(s.t).toFixed(1)}" cy="${y(s.d).toFixed(1)}" r="${0.42 * em}" style="fill:var(--sun)" opacity="${now - s.t < HOUR ? 1 : 0.6}"/>`).join("")}<circle class="picked" r="${0.8 * em}" fill="none" style="stroke:var(--fg)" stroke-width="1.5" visibility="hidden"/>
+      ${far ? `<text x="${left}" y="${top + 0.6 * em}" font-size="${1.5 * em}">${t.storm_hours}</text>` : ""}${columns}<line x1="${left}" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/></svg>`;
+    // Mean distance of the last 15 minutes compared with the half hour before
+    const mean = (a, b) => { const list = dots.filter((s) => s.t > now - a * 60000 && s.t <= now - b * 60000); return list.length ? list.reduce((sum, s) => sum + s.d, 0) / list.length : null; };
+    const fresh = mean(15, 0), before = mean(45, 15), moved = fresh == null || before == null ? 0 : (before - fresh) * (miles ? 1.609 : 1), trend = moved >= 2 ? t.storm_closer : moved <= -2 ? t.storm_away : "";
+    note.textContent = trend;
+    if (!dots.length) return;
+    const picked = plot.querySelector(".picked"), pick = (ev) => {
+      const box = plot.getBoundingClientRect(), at = ((ev.clientX - box.left) / box.width) * W, s = dots.reduce((a, b) => (Math.abs(x(b.t) - at) < Math.abs(x(a.t) - at) ? b : a)), on = Math.abs(x(s.t) - at) < 3 * em;
+      picked.setAttribute("visibility", on ? "visible" : "hidden");
+      picked.setAttribute("cx", x(s.t)); picked.setAttribute("cy", y(s.d));
+      note.textContent = on ? `${this._time(s.t)}  ${this._fmt(s.d, 0)} ${unit}` : trend;
+    };
+    plot.onpointermove = plot.onpointerdown = pick;
+    plot.onpointerleave = () => { picked.setAttribute("visibility", "hidden"); note.textContent = trend; };
   }
 
   get _sunState() { return (this._hass.states["sun.sun"] || {}).state || ""; }
@@ -3714,6 +3919,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("[data-own]").forEach((el) => this._updateOwn(el));
     this._updateAlert();
     this._updateFrost();
+    this._updateStrikes();
     this._updateFeels();
 
     // The arrow points where the wind blows to (NW wind -> arrow to SE)
@@ -3769,8 +3975,8 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!el) return;
     // New day without new sensor data: do not keep showing the values of yesterday
     if (this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) { this._updateToday(); this._updateValues(); }
-    if (this._hass) { this._updateWarning(); this._updateSun(); this._updateFrost(); }
-    if (this._skyMinute !== Math.floor(Date.now() / 60000)) { this._skyMinute = Math.floor(Date.now() / 60000); this._drawSky(); }
+    if (this._hass) { this._updateWarning(); this._updateSun(); this._updateFrost(); this._updateStrikes(); }
+    if (this._skyMinute !== Math.floor(Date.now() / 60000)) { this._skyMinute = Math.floor(Date.now() / 60000); this._drawSky(); this._drawStorm(); }
     // Without the Forecast page nobody else asks again: after 5 minutes
     this._failed = this._config.frost_warning === true && this._fc && this._fc.failed ? (this._failed || 0) + 1 : 0;
     if (this._failed >= 60) { this._dropForecast(); this._subscribeForecast(); }
@@ -3799,11 +4005,12 @@ class FireHd8WeatherCard extends HTMLElement {
     const e = this._config.entities, topics = Object.entries(TOPICS).filter(([, topic]) => (!topic.needs || topic.needs.some((key) => e[key])) && (!topic.option || this._config[topic.option] === true));
     const button = (id, label) => `<b data-topic="${id}" role="button"><span data-t="${label}"></span></b>`;
     this._$(".topics").classList.toggle("many", topics.length > 6);
+    this._$(".topics").classList.toggle("full", topics.length > 7);
     this._$(".topics").innerHTML = topics.length ? button("overview", "overview") + topics.map(([id, topic]) => button(id, topic.label)).join("") : "";
     const known = (key) => e[key] || !(key in FIELDS) || RAIN_SUMS.includes(key); // the others are calculated
     const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`).replace(/<span class="unit".*?<\/span>/, ""),
       beaufort: cell("beaufort", "bft", 0).replace(/<span class="unit".*?<\/span>/, "").replace("</div></div>", `<span class="text" data-text="beaufort_text"></span></div></div>`) };
-    this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => id === "records" ? `<div class="best" data-facts="records" hidden></div>` : id === "sky" ? `<div class="skybox" data-facts="sky" hidden></div>` : `<div class="facts" data-facts="${id}" hidden>${topic.values
+    this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => id === "records" ? `<div class="best" data-facts="records" hidden></div>` : id === "lightning" ? `<div class="stormbox" data-facts="lightning" hidden></div>` : id === "sky" ? `<div class="skybox" data-facts="sky" hidden></div>` : `<div class="facts" data-facts="${id}" hidden>${topic.values
       .map((value) => (value[0] === "sun_max" && this._hasSunshine ? ["sunshine", "sunshine", 1] : value)).filter(([key]) => known(key))
       .map(([key, label, digits]) => special[key] || (key in FIELDS || key.startsWith("temperature") ? cell(key, label, digits).replace(/data-u="temperature_\w+"/, `data-u="temperature"`)
         : cell(key === "sun_max" ? this._sunKey : key === "sunshine" ? key : "pressure", label, digits).replace(`data-more="sunshine"`, `data-sunshine role="button"`).replace(/data-v="\w+"/, `data-fact="${key}"`).replace(/data-u=/, "data-fact-unit="))).join("")}</div>`).join(""));
@@ -3831,7 +4038,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("[data-facts]").forEach((el) => { el.hidden = el.dataset.facts !== this._topic || large; });
     const sunshine = this._topic === "sun" && this._hasSunshine && this._sunBars && !day, chart = sunshine ? "sunshine" : topic && topic.chart;
     if (this._$("[data-sunshine]")) this._$("[data-sunshine]").classList.toggle("active", sunshine);
-    this._$(".range").classList.toggle("off", !!topic && !topic.chart);
+    this._$(".range").classList.toggle("off", !!topic && !topic.chart && !(this._topic === "lightning" && this._config.entities.lightning_count));
     this._$(".charts").hidden = !!topic && !chart;
     this._$(".charts").classList.toggle("one", !!topic);
     this._$$(".chart[data-chart]").forEach((el) => {
@@ -4289,7 +4496,8 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._page === "rooms") return this._fetchRooms();
     if (this._page === "history" && this._topic === "sun" && this._hasSunshine) this._fetchSun("day");
     if (this._page === "history" && this._topic === "records") this._fetchRecords();
-    if (this._page !== "history" || this._range === "day" || ["records", "sky"].includes(this._topic)) return this._fetchDay();
+    if (this._page === "history" && this._topic === "lightning" && this._range !== "day") this._fetchStorm(this._range);
+    if (this._page !== "history" || this._range === "day" || ["records", "sky", "lightning"].includes(this._topic)) return this._fetchDay();
     if (["sun", "pressure"].includes(this._topic)) this._fetchDay(); // for the values at the top
     if (this._sunBars) this._fetchSun(this._range);
     if (this._topic === "wind" && this._hasRose) this._fetchRose(this._range);
@@ -4453,6 +4661,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._updateFacts();
     this._drawRecords();
     this._drawSky();
+    this._drawStorm();
     this._drawRose();
     this._$$(".charts > .chart[data-chart]:not([hidden])").forEach((el) => {
       this._chartHead(el);
@@ -4917,7 +5126,7 @@ ${BACKGROUND}
       </div>
       <div class="weather" id="weather" data-more="weather"></div>
     </div>
-    <div class="weather_lines"><div class="soon frost" data-more="weather" hidden>${FROST_LINE}</div>
+    <div class="weather_lines"><div class="soon strike_line" data-more="" hidden>${STRIKE_LINE}</div><div class="soon frost" data-more="weather" hidden>${FROST_LINE}</div>
     <div class="soon rain_line" data-more="weather" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path
       d="M12 2.5c4.4 5.200 6.800 8.500 6.800 11.900a6.800 6.800 0 0 1-13.600 0c0-3.400 2.400-6.700 6.800-11.900z"/></svg><span></span></div></div>
     <div class="days" id="days" data-more="weather"></div>
@@ -4950,6 +5159,7 @@ function buildSmallForm(extended, barometer = true) {
   const ha = document.querySelector("home-assistant"), states = (ha && ha.hass && ha.hass.states) || {}, text = TEXT[l ? "de" : "en"];
   const values = [...SMALL_FIELDS.map((value) => ({ value, label: text[FIELDS[value][0]] })),
     ...Object.keys(states).filter((id) => /^(binary_)?sensor\./.test(id)).sort().map((value) => ({ value, label: `${states[value].attributes.friendly_name || value} (${value})` }))];
+  const lightning = find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "lightning_line"));
   const background = find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "animated_background")), named = (name) => find(all.schema, (s) => s.name === name);
   const tabs = [
     { title: l ? "Anzeige" : "Display", schema: [
@@ -4964,6 +5174,7 @@ function buildSmallForm(extended, barometer = true) {
       find(all.schema, (s) => s.schema && s.schema.some((x) => x.name === "warning")),
       { name: "entities", type: "expandable", title: l ? "Regensensoren für den Hintergrund" : "Rain sensors for the background", icon: "mdi:weather-rainy",
         schema: [entity("raining", "binary_sensor"), entity("rain_total", "sensor")] },
+      { ...lightning, schema: lightning.schema.filter((s) => s.name !== "lightning_page") }, // there is no History page
       background,
     ] },
     { title: l ? "Vorhersage aus dem Luftdruck" : "Forecast from the pressure", schema: [
@@ -5166,6 +5377,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     this._iconShown();
     this._updateAlert();
     this._updateFrost();
+    this._updateStrikes();
     this._$$("[data-extra]").forEach((el) => this._updateExtra(el));
     if (this._extra.some((key) => RAIN_SUMS.includes(key))) this._fetchRainSums();
     if (this._extra.includes("rain_24h") && !this._state("rain_24h")) this._fetchRain24();
@@ -5234,6 +5446,7 @@ class FireHd8SmallCard extends FireHd8WeatherCard {
     if (!this._hass || !this._builtLang) return;
     this._updateSun();
     if (!this._config.entities.weather) return;
+    this._updateStrikes();
     // Try again after 5 minutes if there was no forecast
     this._failed = this._fc && this._fc.failed ? (this._failed || 0) + 1 : 0;
     if (this._failed >= 60) this._dropForecast();

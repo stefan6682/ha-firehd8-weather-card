@@ -140,7 +140,8 @@
         if (q.has("newstation") && now - d > 3 * 24 * H) continue;
         const season = -10 * Math.cos(((n - 20) / 372) * 2 * Math.PI), wave = 4 * Math.sin(n / 3.1) + 2 * Math.sin(n / 1.3);
         const row = { start: d.getTime() };
-        if (/regen/.test(id)) row.change = n % 3 ? 0 : 2 + (n * 7) % 11;
+        if (/wh57_strikes/.test(id)) row.change = /^[4-8]$/.test(d.getMonth()) && !(n % 4) ? (n * 13) % 97 : n % 11 ? 0 : 7;
+        else if (/regen/.test(id)) row.change = n % 3 ? 0 : 2 + (n * 7) % 11;
         else if (id.endsWith("temperatur")) Object.assign(row, { min: 6 + season + wave, max: 14 + 1.2 * season + wave + 2 * Math.sin(n) });
         else if (id.endsWith("windgeschwindigkeit")) row.mean = 8 + 5 * Math.sin(n / 2.7);
         else if (id.endsWith("windboen")) row.max = 28 + 16 * Math.sin(n / 2.7) + 6 * Math.sin(n);
@@ -167,11 +168,26 @@
     }
     return [id, rows];
   }));
+  // Strikes of the last 24 hours: a few in the night, then a storm that comes from 38 to 8 km
+  const strikes = (from) => {
+    if (q.get("storm") === "calm") return [];
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, list = [];
+    for (let i = 0; i < 74; i++) { const h = 1.6 * Math.pow(random(), 1.25) + 0.04; list.push({ t: now - h * H, d: Math.round(Math.min(39, 7 + h * 20 + (random() - 0.5) * 4)) }); }
+    for (let i = 0; i < 7; i++) list.push({ t: now - (16 + random() * 1.4) * H, d: Math.round(26 + random() * 10) });
+    return list.filter((s) => s.t > from).sort((a, b) => a.t - b.t).map((s) => (q.get("storm") === "mi" ? { ...s, d: Math.round(s.d / 1.609) } : s));
+  };
   const callWS = async (msg) => (msg.type === "recorder/statistics_during_period" ? statistics(msg) : history(msg));
   const history = async ({ entity_ids, start_time }) => Object.fromEntries(entity_ids.map((id) => {
     if (id.endsWith("luftdruck") && q.get("baro") === "new") return [id, []];
     if (id.startsWith("weather.")) { // every hour; the air pressure is an attribute
       return [id, Array.from({ length: 24 }, (_, i) => ({ s: "cloudy", a: { pressure: 1012.6 + 5 * Math.sin((23 - i) / 7) }, lu: (now - (23 - i) * H) / 1000 }))];
+    }
+    if (id.startsWith("sensor.wh57_")) {
+      const start = now - 24 * H, list = strikes(start), key = id.slice(12), midnight = new Date(now).setHours(0, 0, 0, 0);
+      const count = (t) => list.filter((s) => s.t <= t && s.t >= new Date(t).setHours(0, 0, 0, 0)).length;
+      if (key === "strikes") return [id, [{ t: start }, ...list, { t: midnight }].sort((a, b) => a.t - b.t).map(({ t }) => ({ s: String(count(t)), lu: t / 1000 }))];
+      return [id, [{ t: start, d: 31 }, ...list].map((s) => ({ s: key === "time" ? new Date(s.t).toISOString() : String(s.d), lu: s.t / 1000 }))];
     }
     const cur = parseFloat(states[id].state), rows = [];
     if (id.startsWith("climate.")) {
@@ -296,6 +312,14 @@
   // ?frost : when frost comes, both cards; ?feels : what the temperature feels like (large card)
   if (q.has("frost")) days.frost_warning = fx.frost_warning = true;
   if (q.has("feels")) fx.feels_like = true;
+  // ?storm : lightning sensor with a storm that comes closer, both cards ; &page=history&topic=lightning : the subpage, also with &range ; ?storm=mi : in miles ; ?storm=calm : no strikes
+  if (q.has("storm")) {
+    const at = now - 2 * 60000;
+    put("sensor.wh57_distance", (strikes(now - 24 * H).pop() || { d: 31 }).d, q.get("storm") === "mi" ? "mi" : "km"); put("sensor.wh57_strikes", 0, "strikes"); put("sensor.wh57_time", new Date(q.get("storm") === "calm" ? now - 50 * H : at).toISOString());
+    states["sensor.wh57_strikes"].state = String(strikes(now - 24 * H).filter((s) => s.t >= new Date(now).setHours(0, 0, 0, 0)).length);
+    for (const key of ["distance", "strikes", "time"]) entities[`lightning_${key === "strikes" ? "count" : key}`] = `sensor.wh57_${key}`;
+    for (const name of ["line", "page", "flash"]) fx[`lightning_${name}`] = days[`lightning_${name}`] = true;
+  }
   if (q.has("h48")) days.forecast_48h = fx.forecast_48h = true;
   // ?days=0 : one row; ?view=hours ; ?values=wind,pressure,sensor.pool : extra values
   if (q.has("view")) days.forecast_view = q.get("view");
@@ -370,7 +394,7 @@
     if (q.has("window")) { put("binary_sensor.fenster", q.get("window")); states["binary_sensor.fenster"].last_changed = new Date(now - 25 * 60000).toISOString(); chosen.window = "binary_sensor.fenster"; }
     for (const [key, v] of Object.entries(JSON.parse(q.get("set") || "{}"))) states[chosen[key]].state = String(v);
     card.setConfig({ entities: chosen, ...(q.has("title") ? { name: q.get("title") } : {}), ...(q.has("nochart") ? { chart: false } : {}), ...Object.fromEntries((q.get("chart") || "").split(",").filter(Boolean).map((name) => [`chart_${name}`, true])), ...(q.has("theme") ? { theme: q.get("theme") } : {}) });
-  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}),
+  } else if (q.has("small")) card.setConfig({ ...days, ...(small === "none" ? {} : { entities: { weather: e.weather, warning: e.warning, warning_advance: e.warning_advance, ...Object.fromEntries(Object.entries(e).filter(([key]) => key.startsWith("lightning_"))), ...(small === "own" ? { temperature: e.temperature, humidity: e.humidity } : {}),
       ...(q.has("pressure") ? { pressure: entities.pressure, wind: e.wind, wind_direction: e.wind_direction, solar_radiation: e.solar_radiation } : {}) } }), ...(q.has("source") ? { image_source: q.get("source") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}),
     ...(q.has("noimages") ? { weather_icons: "/none/" } : { weather_icons: "/weather_icons/" }), ...(q.has("theme") ? { theme: q.get("theme") } : {}), ...(q.has("fx") ? fx : { animated_background: false }) });
   else card.setConfig({ ...own, ...(q.has("picture") ? { station_image: q.get("picture") } : {}), ...(heated ? { rooms } : {}), ...(q.has("source") ? { image_source: q.get("source") } : {}), ...(q.has("method") ? { forecast_method: q.get("method") } : {}), weather_icons: q.has("noimages") ? "/none/" : "/weather_icons/", pages, entities, navigation: q.get("nav") || "text", theme: q.get("theme") || "dark", ...graphics, ...fx });

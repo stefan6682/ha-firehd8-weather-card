@@ -195,7 +195,7 @@
     const words = frost ? ["▲", "▼"].map((_, i) => card.shadowRoot.querySelectorAll(".minmax > div")[i]) : [$(".minmax > div"), $(".big > [data-v]")];
     for (const other of [...words, $("#daylight"), ...(size === NARROW ? [] : [$(".row")])]) { const r = other.getBoundingClientRect(); check(box.right <= r.left + 1 || box.left >= r.right - 1 || box.bottom <= r.top + 3 || box.top >= r.bottom - 6, `it lies on "${other.textContent.trim()}"`); }
   });
-  for (const width of [490, 240]) view(`small&grid&w=${width}&scene=frost&frost&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".soon")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
+  for (const width of [490, 240]) view(`small&grid&w=${width}&scene=frost&frost&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".soon:not(.strike_line)")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
   view("scene=rain&all&forecast", WIDE); view("scene=rain&none&forecast", WIDE); view("extra&nav=icons_text", WIDE); view("theme=ha&grid&nav=icons", WIDE);
   view("scene=rain&forecast&page=forecast&soon&h48", WIDE); view("scene=rain&forecast&page=forecast&soon&h48", NARROW);
   for (const lang of ["de", "en&theme=light"]) {
@@ -609,6 +609,90 @@
     });
     view(`${more}&sky&forecast&frost`, size, (card) => { const line = card.shadowRoot.querySelector("#daylight"); check(line.scrollWidth <= line.clientWidth + 1 && line.querySelector("i").clientWidth > 120, "no room for the line"); equal(line.classList.contains("by_moon"), /skynight/.test(more)); });
   }
+
+  /* lightning sensor */
+  const MIN = 60000, WH57 = { lightning_count: "sensor.wh_n", lightning_distance: "sensor.wh_d", lightning_time: "sensor.wh_t" };
+  const ALL_ON = { lightning_line: true, lightning_page: true, lightning_flash: true };
+  /** rows: { n: [[minutes ago, state], …], d: …, t: … } for the history, the last one is the present state. */
+  const strikes = (name, rows, run, { config = {}, tag = "firehd8-weather-card", only = "ndt", weather = "sunny", stats = [], fail = false, changed = null } = {}) => test(`lightning (${tag}): ${name}`, async () => {
+    const now = Date.now(), asked = [], id = (key) => `sensor.wh_${key}`, value = (key, v) => (key === "t" && typeof v === "number" ? new Date(now - v * MIN).toISOString() : String(v));
+    const live = (values) => { const hass = makeHass({ "weather.home": [weather, {}], ...Object.fromEntries(Object.entries(values).map(([key, v]) => [id(key), [value(key, v), { unit_of_measurement: { n: "strikes", d: "km" }[key] }]])) }, { callWS });
+      for (const key of Object.keys(values)) hass.states[id(key)].last_changed = new Date(changed != null ? now - changed * MIN : rows[key] && rows[key].length ? now - rows[key][rows[key].length - 1][0] * MIN : now).toISOString(); return hass; };
+    const callWS = async (msg) => {
+      asked.push(msg);
+      if (fail) throw new Error("no recorder");
+      if (msg.type === "recorder/statistics_during_period") return { [id("n")]: stats };
+      return Object.fromEntries(msg.entity_ids.map((x) => [x, (rows[x.slice(-1)] || []).map(([ago, v]) => ({ s: value(x.slice(-1), v), lu: (now - ago * MIN) / 1000 }))]));
+    };
+    const entities = { weather: "weather.home", ...Object.fromEntries(Object.entries(WH57).filter(([, x]) => only.includes(x.slice(-1)))) }, start = Object.fromEntries(Object.entries(rows).filter(([key]) => only.includes(key)).map(([key, list]) => [key, list[list.length - 1][1]]));
+    await withCard(tag, { language: "de", entities, animated_background: true, ...ALL_ON, ...config }, live(start), async (card) => {
+      let flashes = 0; card._flash = () => { flashes++; };
+      const $ = (sel) => card.shadowRoot.querySelector(sel), set = (values) => { card.hass = live({ ...start, ...values }); };
+      await run({ card, $, set, now, asked, flashes: () => flashes, line: () => ($(".strike_line").hidden ? null : $(".strike_line").textContent.trim()) });
+    });
+  });
+  const BOLTS = { n: [[1500, 3], [200, 5], [12.5, 6], [4.5, 9]], d: [[1500, 30], [200, 24], [12.5, 14], [4.5, 8]], t: [[1500, 1600], [200, 200], [12.5, 12.5], [4.5, 4.5]] };
+  for (const tag of ["firehd8-weather-card", "firehd8-weather-card-small"]) {
+    strikes("line about the last strike", BOLTS, ({ line }) => equal(line(), "Blitz 8 km, vor 4 min"), { tag });
+    strikes("the line without the time sensor", BOLTS, ({ line }) => equal(line(), "Blitz 8 km, vor 4 min"), { tag, only: "nd" });
+    strikes("only the number", BOLTS, ({ line }) => equal(line(), "Blitz vor 4 min"), { tag, only: "n" });
+    strikes("only the distance", BOLTS, ({ line }) => equal(line(), "Blitz 8 km, vor 4 min"), { tag, only: "d" });
+    strikes("no line after more than 30 minutes", { n: [[90, 0], [31, 4]], d: [[31, 12]], t: [[31, 31]] }, ({ line }) => equal(line(), null), { tag });
+    strikes("no line after a start of Home Assistant without a strike", { n: [[900, 4], [2, "unavailable"], [1, 4]], d: [[900, 12], [2, "unavailable"], [1, 12]] }, ({ line, card }) => equal([line(), card._strikes.length], [null, 0]), { tag, only: "nd", changed: 1 });
+    strikes("the number starts again at midnight", { n: [[60, 57], [5, 0]], d: [[60, 9]] }, ({ line, card }) => equal([line(), card._strikes.length], [null, 0]), { tag, only: "nd" });
+    strikes("a strike flashes once and shows at once", BOLTS, async ({ set, flashes, line }) => { set({ n: 10, d: 5, t: 0 }); await wait(40); equal([flashes(), line()], [1, "Blitz 5 km, gerade eben"]); set({ n: 10, d: 5, t: 0 }); await wait(40); equal(flashes(), 1); }, { tag });
+    strikes("the sensor was away for a moment", BOLTS, async ({ set, flashes }) => { set({ n: "unavailable" }); set({}); await wait(40); equal(flashes(), 0); set({ n: 0 }); await wait(40); equal(flashes(), 0); }, { tag });
+    strikes("the weather entity does not flash", BOLTS, ({ card }) => equal(card._weatherNow().thunder, false), { tag, weather: "lightning-rainy" });
+    strikes("the weather entity flashes while the sensor has no value", { n: [[5, "unavailable"]] }, ({ card }) => equal(card._weatherNow().thunder, true), { tag, only: "n", weather: "lightning-rainy" });
+    strikes("each switch on its own: only the line", BOLTS, async ({ card, set, flashes, line, $ }) => { set({ n: 12 }); await wait(40); equal([!!line(), flashes(), card._weatherNow().thunder, !!$(`[data-topic="lightning"]`)], [true, 0, true, false]); }, { tag, weather: "lightning", config: { lightning_page: false, lightning_flash: false } });
+    strikes("each switch on its own: only the flashes", BOLTS, async ({ set, flashes, line }) => { set({ n: 12 }); await wait(40); equal([line(), flashes()], [null, 1]); }, { tag, config: { lightning_page: false, lightning_line: false } });
+    strikes("off by default", BOLTS, async ({ set, flashes, line, asked, $, card }) => { set({ n: 12 }); await wait(40); equal([line(), flashes(), !!$(".stormbox"), card._weatherNow().thunder, asked.filter((msg) => (msg.entity_ids || []).includes("sensor.wh_n")).length], [null, 0, false, true, 0]); }, { tag, weather: "lightning", config: { lightning_line: false, lightning_page: false, lightning_flash: false } });
+    strikes("no recorder: only what comes from now on", BOLTS, async ({ set, line }) => { const i = problems.findIndex((text) => /lightning fetch failed/.test(text)); check(i >= 0, "no message in the console"); problems.splice(i, 1); equal(line(), null); set({ n: 10, d: 7 }); equal(line(), "Blitz 7 km, vor 4 min"); }, { tag, only: "nd", fail: true });
+  }
+  const values = ($) => [...$(".stormfacts").children].map((el) => el.textContent);
+  strikes("subpage", BOLTS, ({ card, $, now }) => {
+    card._show("history", "lightning");
+    const today = BOLTS.n.slice(1).map(([ago, n], i) => ({ t: now - ago * MIN, n: n - BOLTS.n[i][1], d: BOLTS.d[i + 1][1] })).filter((s) => s.t >= new Date(now).setHours(0, 0, 0, 0));
+    equal(values($), ["Letzter Blitz8km", "Zeitvor 4 min", `Blitze heute${today.reduce((sum, s) => sum + s.n, 0)}`, `Nächster heute${today.length ? `${Math.min(...today.map((s) => s.d))}km` : "–"}`]);
+    equal([$(".charts").hidden, $(".range").classList.contains("off"), $(".stormplot").querySelectorAll("circle:not(.picked)").length], [true, false, 3]);
+  });
+  for (const [text, before, last] of [["Kommt näher", 20, 9], ["Zieht ab", 9, 20], ["", 12, 13]]) strikes(`trend: ${text || "none"}`, { n: [[300, 0], [30, 1], [5, 2]], d: [[300, 40], [30, before], [5, last]] }, ({ card, $ }) => { card._show("history", "lightning"); equal($(".stormhead").lastElementChild.textContent, text); }, { only: "nd" });
+  strikes("subpage with the number alone", BOLTS, ({ card, $ }) => { card._show("history", "lightning"); equal([values($).length, $(".stormplot").querySelectorAll("circle:not(.picked)").length, $(".stormhead").textContent], [2, 0, "Blitze pro Stunde"]); }, { only: "n" });
+  strikes("subpage without the number has only 24 hours", BOLTS, ({ card, $ }) => { card._show("history", "lightning"); equal([values($).length, $(".range").classList.contains("off")], [3, true]); }, { only: "dt" });
+  strikes("subpage without strikes", { n: [[1500, 0]], d: [[1500, "unknown"]] }, ({ card, $ }) => { card._show("history", "lightning"); equal([values($), $(".stormplot").textContent], [["Letzter Blitz–", "Zeit–", "Blitze heute0", "Nächster heute–"], "Keine Blitze in dieser Zeit"]); }, { only: "nd" });
+  { const dayStart = (ago) => { const d = new Date(new Date().setHours(0, 0, 0, 0)); d.setDate(d.getDate() - ago); return d.getTime(); };
+    for (const [key, name] of [["change", "increase"], ["max", "highest value"]]) strikes(`strikes per day from the ${name}`, { n: [[1500, 4]], d: [[1500, 9]] }, async ({ card, $ }) => {
+      card._show("history", "lightning"); card._setRange("week"); await wait(40);
+      equal(card._storms.week.bars.map((b) => b.n), [0, 0, 0, 0, 23, 0, 0]); equal([$(".stormhead").textContent, $(".stormplot").querySelectorAll("rect").length], ["Blitze pro Tag", 1]);
+      card._setRange("year"); await wait(40); equal([card._storms.year.bars.length, card._storms.year.bars.reduce((sum, b) => sum + b.n, 0)], [12, 23]);
+    }, { only: "nd", stats: [{ start: dayStart(2), [key]: 23 }, { start: dayStart(0), [key]: 99 }] }); }
+  strikes("a tap on the line opens the subpage", BOLTS, ({ card, $ }) => { $(".strike_line span").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal([card._page, card._topic], ["history", "lightning"]); });
+  strikes("a touch in the chart shows the strike", BOLTS, async ({ card, $ }) => {
+    card._show("history", "lightning"); await wait(30); const dot = $(".stormplot").querySelector("circle:not(.picked)").getBoundingClientRect();
+    $(".stormplot").dispatchEvent(new PointerEvent("pointerdown", { clientX: dot.left + dot.width / 2, clientY: dot.top })); check(/ 24 km$/.test($(".stormhead").lastElementChild.textContent), $(".stormhead").textContent);
+  });
+  test("lightning: section in both editors", async () => {
+    for (const [tag, names] of [["firehd8-weather-card", ["lightning_line", "lightning_page", "lightning_flash"]], ["firehd8-weather-card-small", ["lightning_line", "lightning_flash"]]]) {
+      const { schema, computeLabel } = customElements.get(tag).getConfigForm(), box = schema.find((s) => s.schema && s.schema.some((x) => x.name === "lightning_line"));
+      equal(box.schema.slice(1).map((s) => s.name), names); equal([box.schema[0].name, box.schema[0].schema.map((s) => s.name).sort()], ["entities", Object.keys(WH57).sort()]);
+      for (const s of [...box.schema.slice(1), ...box.schema[0].schema]) check(computeLabel(s), `no label for ${s.name}`);
+    }
+  });
+  for (const size of [WIDE, [1280, 800], NARROW]) {
+    for (const more of ["", "&sky&records", "&records&lang=en", "&lang=en&theme=light&range=month&sky&records", "&storm=mi&range=year", "&storm=calm&range=week&records"]) view(`scene=thunderstorm&forecast&page=history&topic=lightning${more.includes("storm=") ? "" : "&storm"}${more}`, size, (card) => {
+      const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], box = card.getBoundingClientRect();
+      check($$(".stormplot svg")[0].getBoundingClientRect().height > 150, "the chart is missing or too small");
+      for (const el of $$(".topics b, .range b, .stormfacts b, .stormfacts span, .stormplot text")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom, `"${el.textContent || el.dataset.label}" is cut off`); }
+      for (const el of $$(".range b")) check(el.getBoundingClientRect().height < (size === NARROW ? 45 : box.width / 21), "a button has two lines");
+      equal($$(".stormfacts > div").length, 4);
+      for (const text of [null, "59 min ago", "gerade eben", "12:45 PM"]) { if (text) $$(".stormfacts .words")[0].textContent = text; check($$(".stormfacts > div").every((el) => el.scrollWidth <= el.clientWidth + 1), `values overlap: ${text}`); }
+    });
+    for (const more of ["", "&lang=en&frost", "&lang=en&theme=light&warn=3"]) view(`scene=thunderstorm&forecast&storm&fx=auto${more}`, size, (card) => {
+      const el = card.shadowRoot.querySelector(".strike_line"), r = el.getBoundingClientRect(), all = card.getBoundingClientRect(), next = card.shadowRoot.querySelector("#daylight").getBoundingClientRect();
+      check(r.width > 50 && r.left > all.left && r.right < all.right - 2 && r.bottom <= next.top + 3, "the line is missing, cut off or covered"); equal(getComputedStyle(card.shadowRoot.querySelector(".frost")).display, "none");
+    });
+  }
+  for (const width of [490, 240]) view(`small&grid&w=${width}&scene=thunderstorm&storm&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".strike_line, .rain_line")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
 
   /* records */
   const GOOD = { temperature: "sensor.t", gust: "sensor.g", rain: "sensor.r", rain_total: "sensor.rt", pressure: "sensor.p" }, dayRow = (days, row) => ({ start: midnightOf(days), ...row });

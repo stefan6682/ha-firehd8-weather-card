@@ -113,6 +113,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Rain | Today, last 24 hours, per hour, week, month, year and total, rain sensor for the animated background |
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Pressure | Pressure sensor for the weather image, the forecast text and the pressure chart |
+| Lightning sensor | Strikes, distance and time of a [lightning sensor](#lightning-sensor), and what the card shows of it |
 | Sun and UV | UV index, brightness, solar radiation, hours of sunshine |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Station page | Batteries, solar storage, reception |
@@ -222,6 +223,7 @@ To edit the dashboard afterwards, open it with `?disable_km` at the end of the U
 | `receiver_name` | – | Model of the receiver on the Station page; empty = the model Home Assistant knows |
 | `battery_low` | `2.4` | Warns below this station battery voltage; `0` = off |
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
+| `lightning_line`, `lightning_page`, `lightning_flash` | `false` | What the card shows of a [lightning sensor](#lightning-sensor) |
 | Graphics | see below | Thirteen switches, see [Graphics](#graphics) |
 | `rooms` | – | Rooms with their thermostats and sensors, see [Rooms page](#rooms-page) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](#extra-pages) (YAML only) |
@@ -495,6 +497,7 @@ entities:
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
 | `frost_warning` | `false` | One line that says when frost comes and how cold it gets, see [Frost warning](#frost-warning) |
+| `lightning_line`, `lightning_flash` | `false` | One line about the last strike, and flashes of the background, with a [lightning sensor](#lightning-sensor) |
 | `rain_soon` | `false` | One line that says when the next rain comes and how much, as on the [Forecast page](#forecast-page) |
 | `forecast_48h` | `false` | 48 hours instead of 24, if the weather entity has them |
 | `forecast_method` | `zambretti` | With a sensor for `pressure` under `entities`, image and text show the forecast for the next 12 hours: `trend`, `zambretti` or `extended`, see [Forecast methods](#forecast-methods) |
@@ -777,6 +780,38 @@ In the visual editor it is under **Forecast & warnings → Warnings**, on the sm
 
 ![Weather page at night with the line about the coming frost](images/frost_warning.jpg)
 
+### Lightning sensor
+
+![Subpage Storm with distance and number of the strikes](images/storm.jpg)
+
+With a lightning sensor such as the Ecowitt WH57, select its sensors in the visual editor under **Sensors → Lightning sensor** (small card: **Display**), and switch on what you like:
+
+| Switch | Default | Shows |
+|---|---|---|
+| `lightning_line` | `false` | "Lightning 8 km, 2 min ago" on the Weather page and on the small card, until 30 minutes after the last strike |
+| `lightning_page` | `false` | A subpage **Storm** on the History page (large card only) |
+| `lightning_flash` | `false` | Lightning in the [animated background](#animated-background) only when there really was a strike, in place of the weather entity |
+
+```yaml
+lightning_line: true
+lightning_page: true
+lightning_flash: true
+entities:
+  lightning_count: sensor.your_lightning_strikes
+  lightning_distance: sensor.your_lightning_strike_distance
+  lightning_time: sensor.your_last_lightning_strike   # optional
+```
+
+![Weather page with the line about the last strike](images/lightning_line.jpg)
+
+- On the subpage each dot is a strike: the higher, the nearer. The coloured strip is the zone below 10 km. "Coming closer" or "Moving away" compares the
+  last 15 minutes with the half hour before. Touch the chart to read time and distance. 7 days, 30 days and 1 year show how many strikes there were.
+- A tap on the line opens the subpage, or without it the details of the sensor in Home Assistant. If a frost line is due at the same time, the lightning goes first.
+- The strikes are counted when the number goes up. Without `lightning_count`, a new time or another distance counts as one strike; then there are only 24 hours.
+- The sensor reports only the last strike with each update. In a strong storm there are fewer dots than strikes, but the number is right. It does not know the direction.
+- While the sensor is unavailable, the background follows the weather entity again. `animated_background` and `background_thunderstorm` have to be on.
+- Do not rely on the card for your safety: the sensor can miss strikes, and the display is delayed.
+
 ### Feels-like temperature
 
 With `feels_like: true`, the large card shows below the unit of the temperature what it feels like, but only if that differs by 3 degrees or more.
@@ -809,13 +844,13 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 | A few raindrops on the window | `background_raindrops` | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
 | Falling rain and drops running down the window | `background_rain` | The rain sensor is wet and the counter has risen. More of both from about 4 mm/h; the falling rain is slanted by the wind |
 | Snow | `background_snow` | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow. Slanted by the wind |
-| Thunderstorm | `background_thunderstorm` | The weather entity reports lightning. Without a weather entity: it rains and the forecast image shows a thunderstorm |
+| Thunderstorm | `background_thunderstorm` | The weather entity reports lightning, or your [lightning sensor](#lightning-sensor) a strike. Without a weather entity: it rains and the forecast image shows a thunderstorm |
 | Fog | `background_fog` | Dry, and the humidity is at least `fog_humidity` (95 %), or the weather entity reports fog |
 | Storm | `background_wind` | Wind force 6 or more |
 
 - All conditions are on when the background is on. To leave one out, set its switch to `false`, for example
   `background_fog: false`.
-- The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
+- The WS90 cannot detect lightning. With a [lightning sensor](#lightning-sensor) and `lightning_flash: true`, every real strike flashes. Otherwise select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
 - To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
   `fog` or `wind`. Set it back to `auto` afterwards.
@@ -851,6 +886,7 @@ Tap a topic at the top left of the History page. **Overview** shows all charts t
 | **Temperature** | Now, highest and lowest today, humidity, dew point | Temperature | `temperature` |
 | **Wind** | Wind, gusts, direction, wind force | Wind and gusts | `wind` or `gust` |
 | **Rain** | Today, per hour, this week, month and year | Rain, with the total of the period | `rain` or `rain_total` |
+| **Storm** | Last strike, time, strikes and nearest today | Distance and number of the strikes | A [lightning sensor](#lightning-sensor), with `lightning_page` |
 | **Sun** | Brightness, solar radiation, highest today, UV index | Solar radiation, or brightness without that sensor | `solar_radiation` or `illuminance` |
 | **Air pressure** | Now, change in 3 and 24 hours | Air pressure | `pressure` |
 
@@ -1014,6 +1050,9 @@ has the matching names.
 | `voc` | VOC equivalent |
 | `pressure` | Air pressure at sea level (else set `altitude`). For the weather image and the forecast; without it the weather entity takes its place |
 | `raining` | Rain sensor, a `binary_sensor` (for the animated background) |
+| `lightning_count` | Strikes today, of a [lightning sensor](#lightning-sensor) |
+| `lightning_distance` | Distance of the last strike, in km or miles |
+| `lightning_time` | Time of the last strike (optional) |
 | `warning`, `warning_advance` | Official [weather warnings](#weather-warnings) and early warnings |
 | `weather` | Weather entity (optional, for the Forecast page, the animated background and [in place of the barometer](#weather-entity-in-place-of-the-barometer)) |
 | `uv_index` | UV index |
@@ -1054,7 +1093,7 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&frost`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?frost` and `?feels` (frost warning and feels-like temperature, with `&scene=frost` and `&scene=chill`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`, `&topic=lightning&storm`), `?storm` (lightning sensor, both cards; `=mi` in miles, `=calm` without strikes), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
 `?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `skyday`, `skynight`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests

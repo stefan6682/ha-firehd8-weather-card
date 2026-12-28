@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.54.0 (2026-12-28)
+
+### Added
+- Lightning sensor, such as the Ecowitt WH57: sensors `lightning_count`, `lightning_distance` and `lightning_time`, and three switches, all off at first:
+  - `lightning_line`: distance and time of the last strike on the Weather page and on the small card, for 30 minutes.
+  - `lightning_page`: subpage **Storm** of the History page with the distance of each strike, strikes per hour, day or month, and if the storm comes closer.
+  - `lightning_flash`: lightning in the animated background only when there really was a strike.
+
 ## 1.53.0 (2026-12-28)
 
 ### Added
