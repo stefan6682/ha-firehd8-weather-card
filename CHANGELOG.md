@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.52.0 (2026-12-28)
+
+### Added
+- Large and small card: option `frost_warning`, which shows when frost comes in the next 24 hours and how cold it gets, for example "Frost from 02:00, −3°".
+  It needs a weather entity with an hourly forecast.
+- Large card: option `feels_like`, which shows what the temperature feels like, if it differs by 3 degrees or more. From your own sensor
+  (`apparent_temperature`), or calculated from wind and humidity.
+- Animated background: a warm glow around sunrise and sunset that also colours the clouds, and moonlight behind the clouds at night, stronger at full moon.
+  Own switch `background_glow`, on when the animated background is on.
+
 ## 1.51.0 (2026-12-28)
 
 ### Added

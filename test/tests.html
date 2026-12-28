@@ -112,7 +112,7 @@
       const win = frame.contentWindow;
       await wait(900); // forecast, history and charts
       await run(win.card, win);
-      const wrong = win.problems.filter((text) => !(/forecast=error/.test(query) && /^firehd8-weather-card: forecast/.test(text))); // this one is wanted
+      const wrong = win.problems.filter((text) => !(/forecast=error/.test(query) && /^firehd8-weather-card: forecast/.test(text)) && !(/scene=frost/.test(query) && /moon phase not possible no image/.test(text))); // the first is wanted, the second comes at night without an image folder
       check(!wrong.length, `message in the console: ${wrong[0]}`);
       frame.remove();
     } catch (e) {
@@ -188,7 +188,14 @@
   for (const size of [WIDE, NARROW]) for (const more of ["method=extended", "method=extended&lang=en&case=extreme", "method=trend&lang=en&theme=light", "method=extended&case=missing"]) for (const page of ["history", "main"]) view(`scene=rain&${more}&page=${page}`.replace(/scene=rain&(.*case)/, "$1"), size);
   view("case=missing&page=history&topic=rain", WIDE); view("case=extreme&page=history&topic=sun", WIDE); view("case=extreme&page=history&topic=rain", NARROW); view("case=extreme&page=history&topic=temperature&icons", NARROW);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
-  for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"]) view(`scene=rain&fx=${fx}`, WIDE);
+  for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind", "dawn", "dusk", "moonlight"]) view(`scene=rain&fx=${fx}`, WIDE);
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["scene=frost&frost", "scene=frost&frost&lang=en&warn=3", "scene=frost&frost&lang=en&theme=light", "scene=chill&feels", "scene=chill&feels&lang=en&warn=1"]) view(`${more}&forecast`, size, (card) => {
+    const $ = (sel) => card.shadowRoot.querySelector(sel), frost = more.includes("&frost"), el = $(frost ? ".frost" : ".feels"), box = el.getBoundingClientRect(), all = card.getBoundingClientRect();
+    check(box.width > 20 && box.right <= all.right && box.left >= all.left, "not shown, or cut off");
+    const words = frost ? ["▲", "▼"].map((_, i) => card.shadowRoot.querySelectorAll(".minmax > div")[i]) : [$(".minmax > div"), $(".big > [data-v]")];
+    for (const other of [...words, $("#daylight"), ...(size === NARROW ? [] : [$(".row")])]) { const r = other.getBoundingClientRect(); check(box.right <= r.left + 1 || box.left >= r.right - 1 || box.bottom <= r.top + 3 || box.top >= r.bottom - 6, `it lies on "${other.textContent.trim()}"`); }
+  });
+  for (const width of [490, 240]) view(`small&grid&w=${width}&scene=frost&frost&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".soon")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
   view("scene=rain&all&forecast", WIDE); view("scene=rain&none&forecast", WIDE); view("extra&nav=icons_text", WIDE); view("theme=ha&grid&nav=icons", WIDE);
   view("scene=rain&forecast&page=forecast&soon&h48", WIDE); view("scene=rain&forecast&page=forecast&soon&h48", NARROW);
   for (const lang of ["de", "en&theme=light"]) {
@@ -246,6 +253,53 @@
   test("rain line and warnings are off at first", () => withCard("firehd8-weather-card-small", small(), withForecast({ 2: 1 }), (card) => {
     equal(card._rainSoon(), ""); check(card.shadowRoot.querySelector(".soon").hidden && card.shadowRoot.querySelector(".alert").hidden, "something new is shown without being chosen");
   }));
+  /* frost line, large and small card */
+  const clock = (hours) => new Date(iso(hours)).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" });
+  for (const tag of ["firehd8-weather-card", "firehd8-weather-card-small"]) {
+    const frost = (name, temps, want, { own, unit = "°C", ownUnit = unit, on = true } = {}) => test(`frost line (${tag}): ${name}`, () => {
+      const hass = withForecast({}, (i) => ({ temperature: temps[i] != null ? temps[i] : unit === "°F" ? 45 : 5 }));
+      hass.states["weather.home"].attributes.temperature_unit = unit; hass.states["weather.home"].attributes.temperature = unit === "°F" ? 45 : 5;
+      if (own != null) hass.states["sensor.t"] = state("sensor.t", own, { unit_of_measurement: ownUnit });
+      return withCard(tag, { entities: { weather: "weather.home", ...(own != null ? { temperature: "sensor.t" } : {}) }, ...(on ? { frost_warning: true } : {}) }, hass, (card) => {
+        const el = card.shadowRoot.querySelector(".frost"); equal([el.hidden, el.textContent.trim()], [!want, want ? want() : ""]);
+      });
+    });
+    frost("in the night", { 5: 0, 6: -3.4, 7: -1 }, () => `Frost ab ${clock(5)}, −3°`);
+    frost("exactly 0 degrees", { 4: 0 }, () => `Frost ab ${clock(4)}, 0°`);
+    frost("none", { 4: 0.4 }, null);
+    frost("only after more than 24 hours", { 30: -5 }, null);
+    frost("it freezes already", { 0: -1, 1: -2, 2: -3 }, null, { own: -0.5 });
+    frost("the forecast freezes already, the own sensor does not", { 0: -1, 1: -2 }, () => `Frost ab ${clock(1)}, −2°`, { own: 1.2 });
+    frost("in Fahrenheit", { 3: 32, 4: 27.6 }, () => `Frost ab ${clock(3)}, 28°`, { unit: "°F" });
+    frost("own sensor in Celsius, forecast in Fahrenheit", { 3: 30 }, () => `Frost ab ${clock(3)}, 30°`, { unit: "°F", own: 4, ownUnit: "°C" });
+    frost("off at first", { 3: -5 }, null, { on: false });
+  }
+  test("frost line: the forecast is only fetched if it is wanted", async () => {
+    for (const [more, want] of [[{}, 0], [{ frost_warning: true }, 2]]) {
+      const hass = withForecast({}), real = hass.connection.subscribeMessage; let asked = 0;
+      hass.connection.subscribeMessage = (...a) => { asked++; return real(...a); };
+      await withCard("firehd8-weather-card", { entities: { weather: "weather.home" }, ...more }, hass, () => equal(asked, want));
+    }
+  });
+
+  /* what the temperature feels like */
+  const feels = (name, { t, wind, humidity, own, unit = "°C", speed = "km/h", on = true }, want) => test(`feels like: ${name}`, () => {
+    const all = { "sensor.t": [t, { unit_of_measurement: unit }], ...(wind != null ? { "sensor.w": [wind, { unit_of_measurement: speed }] } : {}), ...(humidity != null ? { "sensor.h": [humidity, { unit_of_measurement: "%" }] } : {}), ...(own != null ? { "sensor.f": [own, { unit_of_measurement: unit }] } : {}) };
+    const ids = { temperature: "sensor.t", wind: "sensor.w", humidity: "sensor.h", apparent_temperature: "sensor.f" };
+    return withCard("firehd8-weather-card", { entities: Object.fromEntries(Object.entries(ids).filter(([, id]) => id in all)), ...(on ? { feels_like: true } : {}) }, makeHass(all), (card) => {
+      const el = card.shadowRoot.querySelector(".feels"); equal(el.hidden ? null : [el.textContent, el.dataset.more], want && [`gefühlt${want}`, own != null && own !== "unavailable" ? "apparent_temperature" : "temperature"]);
+    });
+  });
+  // Tables of the National Weather Service and of Environment Canada
+  feels("-10 °C and 30 km/h", { t: -10, wind: 30 }, "−20°"); feels("0 °C and 20 km/h", { t: 0, wind: 20 }, "−5°"); feels("wind in m/s", { t: -10, wind: 8.333, speed: "m/s" }, "−20°");
+  feels("0 °F and 15 mph", { t: 0, wind: 15, unit: "°F", speed: "mph" }, "−19°"); feels("90 °F and 70 %", { t: 90, humidity: 70, unit: "°F" }, "106°"); feels("32 °C and 70 %", { t: 32, humidity: 70 }, "40°");
+  feels("little difference", { t: 8, wind: 8 }, null); feels("calm", { t: -10, wind: 3 }, null); feels("mild", { t: 18, wind: 40, humidity: 90 }, null); feels("hot but dry", { t: 34, humidity: 20 }, null); feels("without wind and humidity", { t: -10 }, null);
+  feels("own sensor", { t: 18, own: 12.4 }, "12°"); feels("own sensor before the calculation", { t: -10, wind: 30, own: -14 }, "−14°"); feels("own sensor, little difference", { t: -10, wind: 30, own: -11 }, null); feels("own sensor unavailable", { t: -10, wind: 30, own: "unavailable" }, "−20°");
+  feels("off at first", { t: -10, wind: 30, on: false }, null);
+  test("feels like: it does not come and go with every gust", () => withCard("firehd8-weather-card", { feels_like: true, entities: { temperature: "sensor.t", apparent_temperature: "sensor.f" } }, makeHass({ "sensor.t": 10, "sensor.f": 10 }), (card) => {
+    equal([7.5, 7, 7.5, 8, 8.5, 7.5].map((v) => { card.hass = { ...card._hass, states: { ...card._hass.states, "sensor.f": state("sensor.f", v) } }; return !card.shadowRoot.querySelector(".feels").hidden; }), [false, true, true, true, false, false]);
+  }));
+
   for (const [more, hours] of [[{}, 24], [{ forecast_48h: true }, 48]]) {
     test(`hourly forecast: ${hours} hours`, () => withCard("firehd8-weather-card-small", small({ forecast_view: "hours", ...more }), withForecast({}), (card) => equal(card._hourRows().length, hours)));
   }
@@ -706,6 +760,26 @@
     card._updateBackground(); await Promise.all(moves.map((m) => m.ready));
     equal([moves.length, [...new Set(moves.map((m) => m.playbackRate.toFixed(1)))], moves.every((m) => m.playState === "running")], [7, [rate.toFixed(1)], true]);
   });
+
+  /* light at dawn and dusk, moonlight. minutes: from sunrise or sunset to now */
+  const light = (name, { minutes, at = "rise", moon = 180, ...options }, want) => clouds(`light, ${name}`, options, ({ card, bg, shown }) => {
+    const real = Date.now, month = 29.530588 * 24 * H, full = Date.UTC(2026, 0, 3, 10, 3); // a full moon
+    const shift = full + Math.ceil((real() - full) / month) * month + ((moon - 180) / 360) * month - real(); // to the next time the moon has this phase
+    const T = real() + shift, t = minutes == null ? null : T - minutes * 60000;
+    card._sunTimes = () => (t == null ? { rise: T - 6 * H, set: T + 6 * H } : at === "rise" ? { rise: t, set: t + 10 * H } : { rise: t - 10 * H, set: t });
+    Date.now = () => real() + shift;
+    try { card._updateBackground(); } finally { Date.now = real; }
+    equal([shown(".twilight") ? Number(bg.style.getPropertyValue("--low")) : 0, bg.classList.contains("dusk"), shown(".moonlight") ? Math.round(bg.style.getPropertyValue("--moon") * 2) / 2 : 0], want);
+  });
+  const PARTLY = { sky: "partlycloudy" }, PARTLY_NIGHT = { ...PARTLY, sun: -20 };
+  light("at sunrise", { ...PARTLY, minutes: 0 }, [1, false, 0]); light("15 minutes before sunrise", { ...PARTLY, sun: -2, moon: 0, minutes: -15 }, [0.5, false, 0]); light("15 minutes after sunset", { ...PARTLY, sun: -2, moon: 0, minutes: 15, at: "set" }, [0.5, true, 0]);
+  light("31 minutes after sunrise", { ...PARTLY, minutes: 31 }, [0, false, 0]); light("clear sky", { sky: "sunny", minutes: 0, at: "set" }, [1, true, 0]);
+  for (const sky of ["rainy", "snowy", "fog"]) light(`not with ${sky}`, { sky, minutes: 0 }, [0, false, 0]);
+  light("switched off", { ...PARTLY, minutes: 0, more: { background_glow: false } }, [0, false, 0]);
+  light("full moon", PARTLY_NIGHT, [0, false, 1]); light("half moon", { ...PARTLY_NIGHT, moon: 90 }, [0, false, 0.5]); light("new moon", { ...PARTLY_NIGHT, moon: 0 }, [0, false, 0]);
+  light("full moon, overcast", { ...PARTLY_NIGHT, sky: "cloudy" }, [0, false, 1]); light("full moon, clear night", { ...PARTLY_NIGHT, sky: "clear-night" }, [0, false, 0]); light("full moon, rain", { ...PARTLY_NIGHT, sky: "rainy" }, [0, false, 0]);
+  light("full moon by day", PARTLY, [0, false, 0]); light("moonlight switched off", { ...PARTLY_NIGHT, more: { background_glow: false } }, [0, false, 0]);
+  for (const [fx, want] of [["dawn", [1, false, 0]], ["dusk", [1, true, 0]], ["moonlight", [0, false, 1]]]) light(`to try out: ${fx}`, { sky: "rainy", more: { background_effect: fx } }, want);
 
   /* the chart below the forecast, and the pressure card */
   const falling = (change = -4, now = 1015) => async (msg) => (msg.type.startsWith("history") ? Object.fromEntries(msg.entity_ids.map((id) => [id, id === "sensor.p" ? Array.from({ length: 49 }, (_, i) => ({ s: String(now - change * (48 - i) / 48), lu: Date.now() / 1000 - (48 - i) * 1800 })) : []])) : {});

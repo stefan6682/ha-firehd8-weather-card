@@ -494,6 +494,7 @@ entities:
 | `fields` | – | Up to 4 extra values beside the humidity. From the weather entity: `wind`, `gust`, `wind_direction`, `pressure`, `dew_point`, `uv_index`, as far as it reports them. Or any other entity, such as `sensor.pool` |
 | `days` | `6` | Days in the forecast, 1 to 7. A narrower card shows fewer. `0`: no forecast, the card is one low row |
 | `forecast_view` | `days` | What the forecast shows first: `days` or `hours` |
+| `frost_warning` | `false` | One line that says when frost comes and how cold it gets, see [Frost warning](#frost-warning) |
 | `rain_soon` | `false` | One line that says when the next rain comes and how much, as on the [Forecast page](#forecast-page) |
 | `forecast_48h` | `false` | 48 hours instead of 24, if the weather entity has them |
 | `forecast_method` | `zambretti` | With a sensor for `pressure` under `entities`, image and text show the forecast for the next 12 hours: `trend`, `zambretti` or `extended`, see [Forecast methods](#forecast-methods) |
@@ -731,6 +732,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `records` | `false` | A subpage with [records](#records) on the History page |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
+| `feels_like` | `false` | What the temperature [feels like](#feels-like-temperature), below its unit |
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
 | `night_from` | sunset | Night mode starts at this time, e.g. `"22:00"` |
 | `night_to` | sunrise | Night mode ends at this time, e.g. `"06:30"` |
@@ -761,6 +763,27 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
   moon is almost hidden and stays full. Other image sets are not changed. The moon in the drawn images is always a crescent.
 - Night mode darkens the picture, not the backlight of the tablet.
 
+### Frost warning
+
+With `frost_warning: true`, one line shows when frost comes in the next 24 hours and how cold it gets, for example "Frost from 02:00, −3°".
+On the large card it stands below the highest and lowest temperature of the Weather page, on the small card above the forecast.
+In the visual editor it is under **Forecast & warnings → Warnings**, on the small card under **Display**.
+
+- It needs a weather entity (`weather`) with an hourly forecast. Frost means 0 °C or below in this forecast.
+- There is no line if no frost is expected, or while it freezes already.
+- For official warnings, see [Weather warnings](#weather-warnings).
+
+![Weather page at night with the line about the coming frost](images/frost_warning.jpg)
+
+### Feels-like temperature
+
+With `feels_like: true`, the large card shows below the unit of the temperature what it feels like, but only if that differs by 3 degrees or more.
+
+- If you have a sensor for it, select it as `apparent_temperature`. Without one, the card calculates the value.
+- At 10 °C or below it uses the wind (`wind`, wind chill), from 27 °C on the humidity (`humidity`, heat index). In between there is no calculated value.
+
+![Weather page on a cold and windy day](images/feels_like.jpg)
+
 ### Animated background
 
 | Sunshine | Heavy rain | Thunderstorm |
@@ -770,6 +793,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | ![Falling snowflakes](images/snow.jpg) | ![Drifting fog](images/fog.jpg) | ![Starry sky](images/stars.jpg) |
 | **Clouds** | **Clouds at night** | |
 | ![Drifting clouds by day](images/clouds.jpg) | ![Dark clouds at night](images/clouds_night.jpg) | |
+| **Dawn** | **Dusk** | **Moonlight** |
+| ![Warm glow on the left before sunrise](images/dawn.jpg) | ![Warm glow on the right before sunset](images/dusk.jpg) | ![Pale glow behind the clouds](images/moonlight.jpg) |
 
 Switch it on with `animated_background: true`. It follows the weather at your station:
 
@@ -778,6 +803,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 | Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
 | Stars, now and then a shooting star | `background_stars` | At night, instead of the sun, when the sky is clear; fewer stars when partly cloudy. The weather entity decides, without one the forecast image |
 | Drifting clouds | `background_clouds` | Dry, and neither sunshine, a clear night nor fog. The weather entity decides if there are a few clouds (`partlycloudy`) or many; without one the brightness sensor by day, and the forecast image. Darker at night. They follow the wind, faster when it is stronger |
+| Glow at dawn and dusk, moonlight | `background_glow` | From half an hour before to half an hour after sunrise and sunset, strongest at that moment; clouds take on the colour. At night the moon shines behind the clouds, brighter the fuller it is, and not at new moon. Neither in rain, snow nor fog |
 | A few raindrops on the window | `background_raindrops` | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
 | Falling rain and drops running down the window | `background_rain` | The rain sensor is wet and the counter has risen. More of both from about 4 mm/h; the falling rain is slanted by the wind |
 | Snow | `background_snow` | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow. Slanted by the wind |
@@ -789,12 +815,13 @@ Switch it on with `animated_background: true`. It follows the weather at your st
   `background_fog: false`.
 - The WS90 cannot detect lightning. For real thunderstorms, select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
-- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `clouds`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
+- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
   `fog` or `wind`. Set it back to `auto` afterwards.
 - The WS90 cannot see clouds in the dark. For stars that match the real sky, select a weather entity as `weather`.
 - Night mode puts its warm colour over the stars too. For white stars, leave `night_mode` off.
 - Sunshine needs the `sun.sun` entity for the height of the sun and is not shown below 3°. If the station stands in the
   shade, it stays off.
+- The glow needs `sun.sun` too. The moonlight only follows the phase of the moon, not whether the moon has already risen. The light design does not show it.
 - If the station sends no data, sunshine, rain and snow come from the weather entity only.
 - It runs only while the Weather page is visible, and not at all if the device asks for reduced motion. If the tablet
   becomes slow, switch it off.
@@ -950,6 +977,7 @@ has the matching names.
 | `rain` | Rain today (daily total) |
 | `rain_24h` | Rain in the last 24 hours (optional helper, see [Rain totals](#rain-totals)) |
 | `dew_point` | Dew point |
+| `apparent_temperature` | [Feels-like temperature](#feels-like-temperature) (optional; if missing, calculated) |
 | `absolute_humidity` | Absolute humidity outdoors |
 | `wind` | Wind speed |
 | `gust` | Gusts |
@@ -1003,10 +1031,10 @@ has the matching names.
 `ha-firehd8-weather-card` over HTTP, with the weather images at `/weather_icons/`, and open `/ha-firehd8-weather-card/test/preview.html`.
 
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
-`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
+`?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&frost`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?frost` and `?feels` (frost warning and feels-like temperature, with `&scene=frost` and `&scene=chill`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
-`?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `thunderstorm`, `snow`, `fog`, `stars`).
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests
 

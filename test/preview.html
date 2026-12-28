@@ -32,6 +32,10 @@
   const SCENE = ({
     fair: ["2026-05-20T15:24", "05:28", "21:02", "fair", 21.4, 54, 9.4, 17.3, "SW", 2, "Leichte Brise", null, 5, 22.6],
     sunny: ["2026-07-12T14:10", "05:21", "21:19", "sunny", 27.8, 41, 7.2, 13.0, "SO", 2, "Leichte Brise", 0, 7, 24.3],
+    frost: ["2026-11-20T21:40", "07:29", "16:26", "clear-night", 3.4, 82, 4.0, 7.6, "NO", 1, "Leiser Zug", 0, 0, 21.4],
+    chill: ["2026-01-17T11:20", "07:58", "16:46", "cloudy", -2.3, 74, 28.0, 44.1, "NO", 4, "Mäßige Brise", 0, 0, 21.2],
+    dawn: ["2026-10-02T07:05", "07:13", "18:49", "partly-cloudy", 6.1, 88, 3.0, 5.6, "O", 1, "Leiser Zug", 0, 0, 20.9],
+    dusk: ["2026-10-02T18:40", "07:13", "18:49", "partly-cloudy", 13.8, 66, 6.0, 11.6, "W", 1, "Leiser Zug", 0, 0, 22.0],
     cloudy: ["2026-10-02T13:20", "07:13", "18:49", "cloudy", 14.2, 68, 9.0, 17.3, "W", 2, "Leichte Brise", 0, 1, 21.8],
     cloudy_night: ["2026-10-02T22:15", "07:13", "18:49", "cloudy-night", 8.6, 81, 4.0, 7.6, "SW", 1, "Leiser Zug", 0, 0, 21.8],
     rain: ["2026-10-08T16:42", "07:22", "18:36", "rain", 11.6, 94, 21.6, 38.5, "W", 4, "Mäßige Brise", 9.3, 0, 21.8],
@@ -111,7 +115,7 @@
     states["sensor.buro_ts0201_temperature"].state = String(indoor);
     const time = (hm) => new Date(`${at.slice(0, 10)}T${hm}`).getTime(), dark = now < time(rise) || now > time(set);
     states["sun.sun"].state = dark ? "below_horizon" : "above_horizon";
-    states["sun.sun"].attributes = { next_rising: next(time(rise)), next_setting: next(time(set)), elevation: dark ? -20 : 30 };
+    states["sun.sun"].attributes = { next_rising: next(time(rise)), next_setting: next(time(set)), elevation: Math.min(...[rise, set].map((hm) => Math.abs(now - time(hm)))) < H ? (dark ? -2 : 2) : dark ? -20 : 30 };
   }
 
   // Scenes: warmest at 15:00, difference to the current time
@@ -286,6 +290,9 @@
   const e = entities, days = q.has("days") ? { days: +q.get("days") } : {};
   // ?soon : when it will rain; ?h48 : 48 hours, both cards
   if (q.has("soon")) days.rain_soon = fx.rain_soon = true;
+  // ?frost : when frost comes, both cards; ?feels : what the temperature feels like (large card)
+  if (q.has("frost")) days.frost_warning = fx.frost_warning = true;
+  if (q.has("feels")) fx.feels_like = true;
   if (q.has("h48")) days.forecast_48h = fx.forecast_48h = true;
   // ?days=0 : one row; ?view=hours ; ?values=wind,pressure,sensor.pool : extra values
   if (q.has("view")) days.forecast_view = q.get("view");
