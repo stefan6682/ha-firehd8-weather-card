@@ -605,7 +605,7 @@
     view(`${more}&sky&forecast&page=history&topic=sky`, size, (card) => {
       const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], box = $$(".skybox")[0].getBoundingClientRect();
       check($$(".skyplot svg")[0].getBoundingClientRect().height > 120 && $$(".skyplot path").length >= 6, "the chart is missing or too small");
-      for (const el of $$(".topics, .skyrow, .skyrow span, .skybody b, .skybody small")) { const r = el.getBoundingClientRect(); check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`); if (!el.matches(".topics")) check(r.bottom <= box.bottom + 1 && r.top >= box.top - 1, `"${el.textContent}" is outside of the page`); }
+      for (const el of $$(".topics:not(.more), .skyrow, .skyrow span, .skybody b, .skybody small")) { const r = el.getBoundingClientRect(); check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`); if (!el.matches(".topics")) check(r.bottom <= box.bottom + 1 && r.top >= box.top - 1, `"${el.textContent}" is outside of the page`); }
     });
     view(`${more}&sky&forecast&frost`, size, (card) => { const line = card.shadowRoot.querySelector("#daylight"); check(line.scrollWidth <= line.clientWidth + 1 && line.querySelector("i").clientWidth > 120, "no room for the line"); equal(line.classList.contains("by_moon"), /skynight/.test(more)); });
   }
@@ -682,7 +682,7 @@
     for (const more of ["", "&sky&records", "&records&lang=en", "&lang=en&theme=light&range=month&sky&records", "&storm=mi&range=year", "&storm=calm&range=week&records"]) view(`scene=thunderstorm&forecast&page=history&topic=lightning${more.includes("storm=") ? "" : "&storm"}${more}`, size, (card) => {
       const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], box = card.getBoundingClientRect();
       check($$(".stormplot svg")[0].getBoundingClientRect().height > 150, "the chart is missing or too small");
-      for (const el of $$(".topics b, .range b, .stormfacts b, .stormfacts span, .stormplot text")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom, `"${el.textContent || el.dataset.label}" is cut off`); }
+      for (const el of $$(".topics:not(.more) b, .topics.more, .topics .active, .range b, .stormfacts b, .stormfacts span, .stormplot text")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom, `"${el.textContent || el.dataset.label}" is cut off`); }
       for (const el of $$(".range b")) check(el.getBoundingClientRect().height < (size === NARROW ? 45 : box.width / 21), "a button has two lines");
       equal($$(".stormfacts > div").length, 4);
       for (const text of [null, "59 min ago", "gerade eben", "12:45 PM"]) { if (text) $$(".stormfacts .words")[0].textContent = text; check($$(".stormfacts > div").every((el) => el.scrollWidth <= el.clientWidth + 1), `values overlap: ${text}`); }
@@ -695,7 +695,7 @@
   // Another font of the device
   for (const font of ["Verdana", "Arial", "Courier New"]) for (const size of [WIDE, NARROW]) for (const more of ["&sky&records", "&records&lang=en", ""]) view(`scene=thunderstorm&forecast&page=history&topic=lightning&storm${more}`, size, (card) => {
     card.shadowRoot.querySelector(".root").style.fontFamily = `"${font}"`; card._drawCharts(); const box = card.getBoundingClientRect();
-    for (const el of card.shadowRoot.querySelectorAll(".topics b, .range b")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right, `${font}: "${el.textContent || el.dataset.label}" is cut off`); }
+    for (const el of card.shadowRoot.querySelectorAll(".topics:not(.more) b, .topics.more, .topics .active, .range b")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right, `${font}: "${el.textContent || el.dataset.label}" is cut off`); }
   });
   for (const width of [490, 240]) view(`small&grid&w=${width}&scene=thunderstorm&storm&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".strike_line, .rain_line")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
 
@@ -740,6 +740,34 @@
     const parts = [".boltbig", ".boltnow"].map((sel) => card.shadowRoot.querySelector(sel)); if (parts[0]) check(parts[0].scrollWidth <= parts[0].clientWidth + 1, "distance and time overlap");
     check(card.offsetHeight < (/calm/.test(more) ? 90 : 450), `${card.offsetHeight} px high`);
   });
+
+  /* the row of subpages scrolls */
+  const TEN = "scene=skyday&page=history&records&review&sky&storm", rowOf = (card) => { const el = card.shadowRoot.querySelector(".topics"); return { el, box: el.getBoundingClientRect(), names: [...el.children], active: el.querySelector(".active").getBoundingClientRect(), range: card.shadowRoot.querySelector(".range").getBoundingClientRect() }; };
+  for (const size of [WIDE, NARROW]) for (const font of [null, "Arial", "Verdana"]) for (const topic of ["overview", "temperature", "lightning", "review"]) for (const lang of ["de", "en"]) view(`${TEN}&topic=${topic}&lang=${lang}${font ? `&hatheme=${font}` : ""}`, size, (card) => {
+    if (font) { card.shadowRoot.querySelector(".root").style.fontFamily = font; card._drawCharts(); }
+    const { el, box, names, active, range } = rowOf(card), tops = new Set(names.map((b) => Math.round(b.getBoundingClientRect().top)));
+    equal([names.length, tops.size], [10, 1]); check(active.left >= box.left - 1 && active.right <= box.right + 1, "the open subpage is not in view");
+    if (size === WIDE) check(box.right < range.left, "names and periods overlap"); check(range.right <= card.getBoundingClientRect().right, "the periods are cut off");
+    check(parseFloat(getComputedStyle(names[0].firstChild).fontSize) >= (size === WIDE ? 1.7 : 1.55) * parseFloat(getComputedStyle(el).fontSize) - 0.1 && el.style.fontSize === "", "the names are smaller");
+    const wide = el.scrollWidth > el.clientWidth + 1; equal([el.classList.contains("more"), el.classList.contains("before"), el.classList.contains("after")], [wide, wide && el.scrollLeft > 2, wide && el.scrollLeft < el.scrollWidth - el.clientWidth - 2]);
+  });
+  view(`${TEN}&topic=overview`, NARROW, async (card) => {
+    const { el } = rowOf(card), at = () => [el.classList.contains("before"), el.classList.contains("after")]; equal([at(), el.scrollLeft], [[false, true], 0]);
+    el.scrollLeft = 5000; await wait(80); equal(at(), [true, false]); const left = el.scrollLeft; card._drawCharts(); await wait(80); equal(el.scrollLeft, left); // new values do not move the row
+    el.querySelector(`[data-topic="review"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); await wait(700); const { box, active } = rowOf(card); equal(card._topic, "review"); check(active.right <= box.right + 1, "not in view");
+    card._setTopic("temperature"); await wait(700); const now = rowOf(card); check(now.active.left >= now.box.left - 1, "the row does not go back");
+  });
+  view(`${TEN}&topic=overview&theme=light`, NARROW, async (card) => { // with the mouse
+    const { el, box } = rowOf(card), send = (type, x, buttons) => el.children[4].dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: box.top + 5 }));
+    const click = () => el.children[4].dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    send("pointerdown", 300, 1); send("pointermove", 200, 1); send("pointerup", 200, 0); click(); equal([el.scrollLeft, card._topic], [100, "overview"]); // dragged
+    send("pointerdown", 200, 1); send("pointerup", 200, 0); click(); equal(card._topic, el.children[4].dataset.topic); // clicked
+  });
+  view(`${TEN}&topic=overview&theme=auto`, NARROW, (card) => { // a finger on the row does not change the page
+    const swipe = (el) => { const touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 20 }); el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, composed: true, touches: [touch(300)], changedTouches: [touch(300)] })); el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, composed: true, touches: [], changedTouches: [touch(100)] })); return card._page; };
+    equal(swipe(card.shadowRoot.querySelector(".topics b")), "history"); check(swipe(card.shadowRoot.querySelector(".range")) !== "history", "swiping elsewhere does not change the page");
+  });
+  for (const size of [WIDE, NARROW]) view("scene=skyday&page=history&topic=wind", size, (card) => { const { el, names } = rowOf(card); equal([names.length, el.className, el.scrollWidth <= el.clientWidth + 1], [6, "topics", true]); });
 
   /* review of months and years */
   const LY = new Date().getFullYear() - 1, on = (y, m, d, row) => ({ start: new Date(y, m - 1, d).getTime(), ...row }), monthOf = (y, m, row) => Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => on(y, m, i + 1, row(i + 1)));
@@ -839,7 +867,7 @@
   records("asked once, and the charts come back", { "sensor.t": past(20) }, async ({ $, tap, asked }) => { await tap(`[data-topic="temperature"]`); equal([$(".charts").hidden, $(".range").classList.contains("off"), $(".best").hidden], [false, false, true]); await tap(`[data-topic="records"]`); equal(asked.length, 1); });
   records("off by default", {}, ({ $, asked }) => equal([!!$(`[data-topic="records"]`), asked.length], [false, 0]), { config: { records: false } });
   for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&lang=en&theme=light&icons", "&case=extreme"]) view(`page=history&topic=records&records&scene=fair${more}`, size, (card) => {
-    const lines = [...card.shadowRoot.querySelectorAll(".best > div")]; equal(lines.length, 7); for (const el of card.shadowRoot.querySelectorAll(".topics, .best > div, .best span, .best strong")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`);
+    const lines = [...card.shadowRoot.querySelectorAll(".best > div")]; equal(lines.length, 7); for (const el of card.shadowRoot.querySelectorAll(".topics:not(.more), .best > div, .best span, .best strong")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`);
   });
   for (const size of [WIDE, [1280, 800], NARROW]) for (const [i, range] of ["day", "week", "month", "year"].entries()) for (const bars of ["", "=bars"]) view(`scene=fair&page=history&topic=sun&sunshine${bars}&range=${range}${i % 2 ? "&lang=en&theme=light" : "&icons&records"}`, size, (card) => {
     const chart = card.shadowRoot.querySelector(".charts > .chart:not([hidden])"), head = chart.querySelector(".chead"); check(chart.querySelector("svg") && head.scrollWidth <= head.clientWidth + 1, `"${head.textContent}" is cut off, or no chart`);
@@ -1424,11 +1452,20 @@
     const card = (await file("firehd8-weather-card.js")).match(/FHD8_VERSION = "([\d.]+)"/)[1], log = (await file("CHANGELOG.md")).match(/^## ([\d.]+) \(\d{4}-\d\d-\d\d\)/m)[1];
     equal(card, log, "version of the card");
   });
-  test("README: pictures and links inside the page exist", async () => {
-    const text = await file("README.md");
-    for (const [, picture] of text.matchAll(/!\[[^\]]*\]\((images\/[^)]+)\)/g)) await file(picture);
-    const anchors = [...text.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ /g, "-"));
-    for (const [, link] of text.matchAll(/\]\(#([^)]+)\)/g)) check(anchors.includes(link), `the link #${link} leads nowhere`);
+  test("documentation: all pictures and links lead somewhere", async () => {
+    const pages = {}, plain = (text) => text.replace(/^```[^]*?^```/gm, ""), readme = plain(await file("README.md")), load = async (name) => pages[name] || (pages[name] = plain(await file(name)));
+    const names = ["README.md", "WEATHER_RULES.md", ...new Set([...readme.matchAll(/\]\((docs\/\w+\.md)/g)].map((m) => m[1]))]; equal(names.length, 11);
+    const anchors = (text) => [...text.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ /g, "-")), wrong = [], seen = new Set();
+    for (const name of names) {
+      const text = await load(name), own = anchors(text); equal([...own].sort(), [...new Set(own)].sort(), `${name}: two headings with the same name`);
+      for (const [, a, b] of text.matchAll(/\]\(([^)\s]+)\)|(?:src|href)="([^"]+)"/g)) {
+        const link = a || b; if (/^(https?:|\/)/.test(link)) continue;
+        const [path, anchor] = link.split("#"), target = path ? new URL(path, `http://x/${name}`).pathname.slice(1) : name;
+        if (!/\.md$/.test(target)) { if (!seen.has(target)) { seen.add(target); const r = await fetch(`../${target}`, { method: "HEAD" }); if (!r.ok) wrong.push(`${name}: ${link}`); } continue; }
+        const there = await load(target).catch(() => null); if (there == null || (anchor && !anchors(there).includes(anchor))) wrong.push(`${name}: ${link}`);
+      }
+    }
+    equal(wrong, []); check(readme.split("\n").length < 200, "the readme is long again");
   });
   test("hacs.json names the file of the card", async () => { await file(JSON.parse(await file("hacs.json")).filename); });
 

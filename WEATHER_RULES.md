@@ -1,7 +1,7 @@
 # Weather rules
 
 How the cards find the forecast and the weather image, rule by rule. The tables are made from the code of version 1.50.6.
-How to set all this up is in the [readme](README.md#forecast-methods).
+How to set all this up is in the [documentation](docs/forecast.md#forecast-methods).
 
 - [Which source is used](#which-source-is-used)
 - [Pressure and trend](#pressure-and-trend)

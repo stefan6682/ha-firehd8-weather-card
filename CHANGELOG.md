@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.57.0 (2026-12-28)
+
+### Changed
+- History page: with many subpages their names no longer get smaller or need two lines. The row scrolls sideways, with a finger or by dragging it with the mouse, and fades
+  out where it goes on. The open subpage is always in view. If all names fit, nothing changes.
+- The readme is a short start page now. The details are in the folder [docs](docs), one file per topic.
+
 ## 1.56.0 (2026-12-28)
 
 ### Added

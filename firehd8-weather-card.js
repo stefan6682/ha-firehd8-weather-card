@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.56.0";
+const FHD8_VERSION = "1.57.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -743,9 +743,12 @@ const FHD8_STYLE = `<style>
   .chead .s { font-size: 2em; margin-left: .55em; } .chead .s small { font-size: .75em; color: var(--label); }
   .chead .s b { display: inline-block; width: .9em; height: .2em; border-radius: .1em; vertical-align: .28em; margin-right: .3em; }
   .hhead { flex: none; display: flex; align-items: center; justify-content: space-between; margin: -.6em 0 .3em; }
-  .range { display: flex; justify-content: center; gap: .6em; white-space: nowrap; } .topics.many + .range { gap: 0; }
-  .topics { display: flex; margin-left: -1em; } .topics b { font-weight: normal; cursor: pointer; padding: .5em 1em; color: var(--label); white-space: nowrap; } .topics b span { display: block; font-size: 1.7em; line-height: 1.5; border-bottom: 2px solid transparent; }
-  .topics.many { margin-left: -.55em; } .topics.many b { padding: .5em .55em; }
+  .range { display: flex; justify-content: center; gap: .6em; white-space: nowrap; } .hhead .range { flex: none; }
+  .topics { display: flex; margin: 0 .8em 0 -1em; flex: 0 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .topics::-webkit-scrollbar { display: none; } .topics b { flex: none; font-weight: normal; cursor: pointer; padding: .5em 1em; color: var(--label); white-space: nowrap; } .topics b span { display: block; font-size: 1.7em; line-height: 1.5; border-bottom: 2px solid transparent; }
+  .topics.tight { margin-left: -.55em; } .topics.tight b { padding: .5em .55em; }
+  /* more names than room: the row scrolls, and fades out where it goes on */
+  .topics.more { --l: 0px; --r: 0px; cursor: grab; margin-right: 1.2em; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+  .topics.more.before { --l: 5em; } .topics.more.after { --r: 5em; }
   .topics b.active { color: var(--fg); } .topics b.active span { border-bottom-color: ${BLUE}; } .ha .topics b.active span { border-bottom-color: var(--active); }
   .facts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; height: 11em; border: solid var(--line); border-width: 1px 0; margin-bottom: 1em; } .facts .value { font-size: 4.2em; } .facts .text { font-size: .42em; margin-left: .5em; }
   .facts [data-sunshine] { cursor: pointer; } .facts [data-sunshine] svg { width: .62em; height: .62em; margin-left: .3em; vertical-align: -.02em; fill: none; stroke: var(--label); stroke-width: 3; stroke-linecap: round; } .facts [data-sunshine].active svg { stroke: var(--sun); } .plot .v { fill: var(--fg); }
@@ -862,8 +865,7 @@ const FHD8_STYLE = `<style>
   .narrow .skycols { gap: 0 2em; } .narrow .skybody { align-items: center; gap: .8em; height: 8em; } .narrow .skybody > svg { width: 4em; height: 4em; } .narrow .skybody b { font-size: 1.9em; } .narrow .skyrow span { font-size: 1.45em; } .narrow .skyrow small { display: none; } .narrow .skyrow b { font-size: 2em; }
   .narrow .range.off { display: none; } .narrow .best strong { font-size: 1.6em; } .narrow .best b { font-size: 2.3em; } .narrow .best i { font-size: 1.4em; }
   .narrow .range b::before { font-size: 1.7em; }
-  .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; } .narrow .topics.many b { padding: .5em .4em; } .narrow .topics.many b span { font-size: 1.36em; }
-  .narrow .topics.full { flex-wrap: wrap; justify-content: center; } .narrow .topics.full b { padding: .15em .9em; } .narrow .topics.full b span { font-size: 1.55em; }
+  .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; } .narrow .topics.tight b { padding: .5em .4em; } .narrow .topics.more { justify-content: flex-start; margin-right: -.5em; } .narrow .topics.more b { padding: .5em .8em; }
   .narrow .facts { height: auto; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.2em 0; padding: 1.2em 0; } .narrow .facts .cell { grid-column: span var(--span, 2); } .narrow .facts .value { font-size: 3.2em; white-space: normal; }
   .narrow .days { flex: 1.9; flex-direction: column; align-items: stretch; justify-content: center; }
   .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
@@ -2074,6 +2076,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const range = e.target.closest("[data-range]"), topic = e.target.closest("[data-topic]");
       const room = e.target.closest("[data-room]"), heat = e.target.closest("[data-heat]"), mode = e.target.closest("[data-mode]");
       if (range) this._setRange(range.dataset.range);
+      else if (topic && this._scrolled) this._scrolled = false; // dragged with the mouse, not clicked
       else if (topic) this._setTopic(topic.dataset.topic);
       else if (e.target.closest(".strike_line") && this._$(`[data-topic="lightning"]`)) this._show("history", "lightning");
       else if (e.target.closest("[data-review]")) this._openReview(e.target.closest("[data-review]").dataset.review);
@@ -2095,6 +2098,8 @@ class FireHd8WeatherCard extends HTMLElement {
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
     this._bindSwipe(root);
     if (this._$(".hplot")) this._bindScroll(this._$(".hplot")); // no Forecast page without a weather entity
+    this._bindScroll(this._$(".topics"));
+    this._$(".topics").addEventListener("scroll", () => this._fadeTopics(), { passive: true });
     this._$$(".chart[data-chart]").forEach((el) => this._bindChart(el));
 
     this._embedded = [];
@@ -2149,7 +2154,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const control = (n) => n.matches && (n.matches("input, select, textarea, [role=slider]") || n.localName.includes("slider"));
     root.addEventListener("touchstart", (e) => {
       // Dragging on a plot reads values, and on the hours scrolls them, so it must not change the page
-      start = e.target.closest(".plot, .past, .hplot.more, .stormplot, .reviewplot") || e.composedPath().some(control) ? null : e.touches[0];
+      start = e.target.closest(".plot, .past, .hplot.more, .topics.more, .stormplot, .reviewplot") || e.composedPath().some(control) ? null : e.touches[0];
     }, { passive: true });
     root.addEventListener("touchend", (e) => {
       if (!start) return;
@@ -4054,8 +4059,6 @@ class FireHd8WeatherCard extends HTMLElement {
   _buildTopics() {
     const e = this._config.entities, topics = Object.entries(TOPICS).filter(([, topic]) => (!topic.needs || topic.needs.some((key) => e[key])) && (!topic.option || this._config[topic.option] === true));
     const button = (id, label) => `<b data-topic="${id}" role="button"><span data-t="${label}"></span></b>`;
-    this._$(".topics").classList.toggle("many", topics.length > 6);
-    this._$(".topics").classList.toggle("full", topics.length > 7);
     this._$(".topics").innerHTML = topics.length ? button("overview", "overview") + topics.map(([id, topic]) => button(id, topic.label)).join("") : "";
     const known = (key) => e[key] || !(key in FIELDS) || RAIN_SUMS.includes(key); // the others are calculated
     const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`).replace(/<span class="unit".*?<\/span>/, ""),
@@ -4874,13 +4877,33 @@ class FireHd8WeatherCard extends HTMLElement {
     return this._isLong && c.long ? "" : this._seriesOf(c).filter((s) => s.label).map((s) => `<span class="s"><b style="background:${s.color}"></b><small>${TEXT[this._lang][s.label]}</small></span>`).join("");
   }
 
-  /** The buttons of the History page a little smaller if they do not fit: that depends on their number, the language and the font of the device. */
+  /** The names of the subpages: closer together if they do not fit, or else scrolled sideways. That depends on their number, the language and the font of the device. */
   _fitTopics() {
-    const head = this._$(".hhead"), topics = this._$(".topics");
-    if (!head || !head.clientWidth) return;
-    for (const el of [head, topics]) el.style.fontSize = "";
-    const el = this._narrow ? topics : head;
-    for (let i = 0, size = 1; i < 3 && el.scrollWidth > el.clientWidth + 1; i++) el.style.fontSize = `${(size = Math.floor(size * (el.clientWidth / el.scrollWidth) * 100) / 100)}em`;
+    const el = this._$(".topics"), room = el ? el.parentElement.clientWidth : 0;
+    if (!room) return;
+    const key = `${room} ${getComputedStyle(el).fontFamily} ${el.textContent}`, same = el._for === key;
+    if (!same) {
+      const left = el.scrollLeft, wide = () => el.scrollWidth > el.clientWidth + 1;
+      el._for = key;
+      el.classList.remove("tight", "more");
+      if (wide()) el.classList.add("tight"); // closer together, if that is enough
+      if (wide()) { el.classList.remove("tight"); el.classList.add("more"); }
+      el.scrollLeft = left;
+    }
+    if (el.classList.contains("more") && (!same || el._at !== this._topic)) {
+      // The open subpage into the middle. Only when it changes, so that it does not work against the finger
+      const open = el.querySelector(".active"), box = el.getBoundingClientRect(), b = open && open.getBoundingClientRect(), scale = box.width / el.offsetWidth || 1;
+      if (b) el.scrollTo({ left: el.scrollLeft + (b.left + b.width / 2 - box.left - box.width / 2) / scale, behavior: same && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    }
+    el._at = this._topic;
+    this._fadeTopics();
+  }
+
+  /** Fades out the ends of the row behind which there are more names. */
+  _fadeTopics() {
+    const el = this._$(".topics"), left = el.scrollLeft;
+    el.classList.toggle("before", left > 2);
+    el.classList.toggle("after", left < el.scrollWidth - el.clientWidth - 2);
   }
 
   _drawCharts() {

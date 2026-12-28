@@ -1,0 +1,142 @@
+# Pages
+
+[← Back to the readme](../README.md)
+
+- [Rooms page](#rooms-page)
+- [Symbols from the area](#symbols-from-the-area)
+- [Station page](#station-page)
+- [Extra pages](#extra-pages)
+
+| Page | Shows |
+|---|---|
+| **Weather** (main) | Outdoor temperature with today's min/max, weather image, wind, gusts, direction, wind force, rain today or in the last 24 h, humidity, absolute humidity, dew point, indoor temperature and humidity, UV index, air quality |
+| **Forecast** (optional) | The next 7 days and 24 hours from a weather entity, see [Forecast page](forecast.md#forecast-page) |
+| **Rooms** (optional) | All rooms with temperature, humidity and thermostat in a list. Tap a room to see it large and to change its heating, see [Rooms page](#rooms-page) |
+| **Air** | IAQ index on a colour scale, CO₂ and VOC equivalent, indoor climate |
+| **History** | Last 24 h of temperature, wind/gusts and rain, plus the forecast text with the pressure curve. Switch to 7 days, 30 days or 1 year, with rain per day or month and pressure. A [subpage for each topic](history.md#subpages-of-the-history-page) has a large chart |
+| **Station** | Batteries, solar storage and reception of the station |
+
+- You can add pages of your own with any other card, see [Extra pages](#extra-pages).
+- Switch pages with the buttons at the bottom or by swiping.
+- The card returns to the main page after 60 s without a touch (adjustable).
+- Tap a value to open its Home Assistant history, or with `tap_history: true` its History subpage in the card. Tap the weather image to open the History page.
+- **24 h**, **7 days**, **30 days** and **1 year** at the top of the History page switch the period of all charts, see
+  [7-day history](history.md#7-day-history) and [30 days and 1 year](history.md#30-days-and-1-year).
+- Touch a chart to read the values at that time.
+- An official [weather warning](warnings.md#weather-warnings) appears at the top of the Weather page.
+- A warning appears at the bottom left if the station battery is low or no data arrives. Tap it to open the Station page.
+- "Updated" is the last time an outdoor temperature, humidity or wind value changed.
+
+The layout is designed for 960 × 600 (Fire HD 8 in landscape) and scales to other screen sizes.
+
+## Rooms page
+
+![List of the rooms, and one room large with the controls of its thermostat](../images/rooms.jpg)
+
+The page appears once you have added a room. In the visual editor open the **Rooms** tab and select one entity for each room: its thermostat
+or, without one, its temperature sensor. Each room then gets a section of its own for the other sensors. If the device of the thermostat
+also has a battery or a window sensor, it is filled in; you can change or clear it. In YAML:
+
+```yaml
+rooms:
+  - climate: climate.office                 # thermostat
+    temperature: sensor.office_temperature  # optional, like the rest; without it the thermostat measures
+    humidity: sensor.office_humidity
+    window: binary_sensor.office_window
+    battery: sensor.office_battery
+    presence: binary_sensor.office_presence
+  - climate: climate.bedroom
+    name: Bedroom
+    temperature_from: 16                    # this room may be cooler
+  - temperature: sensor.basement_temperature # a room without a thermostat
+```
+
+- The list shows the last 24 hours, humidity, temperature and what the thermostat is set to. With more than six rooms it can be scrolled.
+- The coloured dot, the comfortable range (`temperature_from`, `temperature_to`, `humidity_from`, `humidity_to`) and the symbols for presence, an
+  open window and a low battery are those of the [card for all rooms](cards.md#indoor-cards). `battery_warning` can be set in YAML too.
+- Tap a room to see it large. **−** and **+** change the temperature; several taps are sent as one change. The buttons below choose the mode.
+  Drag along the chart, or point with a mouse, to read time and value. Tap a value or the chart to open its details in Home Assistant. The cross or the **Rooms** button leads back to the list.
+- Any thermostat with a target temperature works. For thermostats of the **FRITZ!SmartHome** integration the card also shows the next change of
+  the schedule. During holidays, the summer break or while the thermostat is locked it shows no buttons, because Home Assistant cannot change it then.
+- Home Assistant does not know whether a FRITZ! radiator is heating right now, so the card does not show it.
+
+## Symbols from the area
+
+![Rooms with symbols for lights, TV, presence and an open window](../images/rooms_area.jpg)
+
+Select the Home Assistant **area** of a room, and the Rooms page and the [card for all rooms](cards.md#indoor-cards) find its lights, windows and other devices themselves.
+Temperature and humidity stay your choice. In YAML:
+
+```yaml
+rooms:
+  - climate: climate.living_room
+    temperature: sensor.living_room_temperature
+    area: living_room                       # ID of the area
+    hide:                                   # optional: leave these out
+      - light.living_room_status
+area_media: false                           # optional: no symbol for TV and music in any room
+```
+
+| Symbol | Appears when | Switch off with |
+|---|---|---|
+| Light | A light is on. The number shows how many | `area_lights: false` |
+| Window or door | A binary sensor for a window, door or opening is on | `area_openings: false` |
+| Person | A sensor for presence, occupancy or motion is on | `area_presence: false` |
+| TV or music | A TV is on, or another media player is playing | `area_media: false` |
+| Drop or triangle | An alarm for water, or for smoke, gas or carbon monoxide. Always first and in orange | `area_alarms: false` |
+
+- Nothing appears while everything is off and closed. New devices are added as soon as they belong to the area.
+- In the large view of a room you see the names; tap one to open it in Home Assistant. In the card for all rooms, tap a symbol; with several lights the first one opens.
+- The visual editor fills in what is still empty when you select an area: temperature and humidity, if they are set in the area, and the thermostat, if there is
+  exactly one. You can change or clear them. Without a `name`, the room is called like the area.
+- A part of a device, such as one channel of a switch, belongs to the area of the device unless it has an area of its own.
+- Every lamp of the area that is on counts. A group of lights only counts while none of its lamps in the area is on.
+- Entities that are hidden or only for diagnostics or settings are left out. If a light is missing, open the room in the visual editor: **Leave out** lists everything the card found in the area. Sockets are not shown,
+  because the card cannot know what is connected.
+- Do not rely on the card alone for alarms: it shows nothing while a sensor is unavailable.
+
+## Station page
+
+![Station page](../images/station.jpg)
+
+Above the values, the Station page shows the station and its receiver. There is nothing to set up; a line without information is left out.
+
+- **Station:** connected or no data (after the time in `data_timeout`; 10 minutes if that is `0`), model, firmware (`station_firmware`), and the time of the last data (needs `last_packet`).
+- **Receiver:** online, or offline if none of its sensors is available, with model and firmware.
+- Model and firmware come from the devices your sensors belong to in Home Assistant. If station and receiver are one device there, it counts as the receiver. Enter the model of the station yourself then (`station_name`). `receiver_name` does the same for the receiver.
+- In the drawing, the waves follow the signal strength (`signal`) and turn orange without data. A weak battery is marked in red.
+- To show a photo of your station, copy it to the `www` folder of Home Assistant and enter its address, e.g. `/local/station.jpg`. If it cannot be loaded, the drawing appears.
+
+These options are in the editor under **Display → Station page: picture and models**, the sensor for the firmware under **Sensors → Station page**.
+
+## Extra pages
+
+Add pages with one Home Assistant card each, built-in or custom.
+
+In the visual editor open the **Extra pages** tab, enter a text for the button and an icon, and choose the card. The page is
+saved as soon as it has a card. The arrows change the order of the pages.
+
+In YAML each entry in `pages` adds a button and a page:
+
+```yaml
+pages:
+  - title: Solar
+    icon: mdi:solar-power
+    card:
+      type: custom:balcony-solar-card-overengineered
+      widescreen: true
+      compact_header: true
+      # ...the other settings of that card
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `title` | number | Text on the button; keep it short |
+| `icon` | – | Icon for the navigation, e.g. `mdi:solar-power`; used with `navigation: icons_text` or `icons` |
+| `card` | required | The configuration of the card, as in any dashboard |
+| `width` | `928` | Width in px the card is laid out with. The card is then scaled to fit the page. A smaller width makes a narrow card larger |
+
+- The card is always shown completely. A very tall card therefore becomes small.
+- For several cards on one page, use a `vertical-stack`, `horizontal-stack` or `grid` card.
+- Custom cards must be installed in Home Assistant.
+- Swiping works on these pages too, except when you start on a slider or an input field.
