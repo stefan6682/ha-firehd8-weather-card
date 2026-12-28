@@ -692,6 +692,11 @@
       check(r.width > 50 && r.left > all.left && r.right < all.right - 2 && r.bottom <= next.top + 3, "the line is missing, cut off or covered"); equal(getComputedStyle(card.shadowRoot.querySelector(".frost")).display, "none");
     });
   }
+  // Another font of the device
+  for (const font of ["Verdana", "Arial", "Courier New"]) for (const size of [WIDE, NARROW]) for (const more of ["&sky&records", "&records&lang=en", ""]) view(`scene=thunderstorm&forecast&page=history&topic=lightning&storm${more}`, size, (card) => {
+    card.shadowRoot.querySelector(".root").style.fontFamily = `"${font}"`; card._drawCharts(); const box = card.getBoundingClientRect();
+    for (const el of card.shadowRoot.querySelectorAll(".topics b, .range b")) { const r = el.getBoundingClientRect(); check(r.left >= box.left && r.right <= box.right, `${font}: "${el.textContent || el.dataset.label}" is cut off`); }
+  });
   for (const width of [490, 240]) view(`small&grid&w=${width}&scene=thunderstorm&storm&soon&lang=en`, [500, 700], (card) => { for (const el of card.shadowRoot.querySelectorAll(".strike_line, .rain_line")) check(el.getClientRects().length && el.getBoundingClientRect().right <= card.getBoundingClientRect().right, "a line is missing or cut off"); });
 
   /* records */

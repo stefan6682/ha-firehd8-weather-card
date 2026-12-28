@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.54.0";
+const FHD8_VERSION = "1.54.1";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -832,7 +832,7 @@ const FHD8_STYLE = `<style>
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
   .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
-  .narrow .stormfacts { padding: 1em 0; } .narrow .stormfacts span { font-size: 1.35em; } .narrow .stormfacts b { font-size: 2.7em; } .narrow .stormfacts b.words { font-size: 1.9em; line-height: 1.705; } .narrow .stormfacts i { font-size: 1.4em; } .narrow .stormhead { font-size: 1.6em; }
+  .narrow .stormfacts { padding: 1em 0; } .narrow .stormfacts span { font-size: 1.35em; } .narrow .stormfacts b { font-size: 2.7em; } .narrow .stormfacts b.words { font-size: 1.6em; line-height: 2.025; } .narrow .stormfacts i { font-size: 1.4em; } .narrow .stormhead { font-size: 1.6em; }
   .narrow .skycols { gap: 0 2em; } .narrow .skybody { align-items: center; gap: .8em; height: 8em; } .narrow .skybody > svg { width: 4em; height: 4em; } .narrow .skybody b { font-size: 1.9em; } .narrow .skyrow span { font-size: 1.45em; } .narrow .skyrow small { display: none; } .narrow .skyrow b { font-size: 2em; }
   .narrow .range.off { display: none; } .narrow .best strong { font-size: 1.6em; } .narrow .best b { font-size: 2.3em; } .narrow .best i { font-size: 1.4em; }
   .narrow .range b::before { font-size: 1.7em; }
@@ -4647,7 +4647,17 @@ class FireHd8WeatherCard extends HTMLElement {
     return this._isLong && c.long ? "" : this._seriesOf(c).filter((s) => s.label).map((s) => `<span class="s"><b style="background:${s.color}"></b><small>${TEXT[this._lang][s.label]}</small></span>`).join("");
   }
 
+  /** The buttons of the History page a little smaller if they do not fit: that depends on their number, the language and the font of the device. */
+  _fitTopics() {
+    const head = this._$(".hhead"), topics = this._$(".topics");
+    if (!head || !head.clientWidth) return;
+    for (const el of [head, topics]) el.style.fontSize = "";
+    const el = this._narrow ? topics : head;
+    for (let i = 0, size = 1; i < 3 && el.scrollWidth > el.clientWidth + 1; i++) el.style.fontSize = `${(size = Math.floor(size * (el.clientWidth / el.scrollWidth) * 100) / 100)}em`;
+  }
+
   _drawCharts() {
+    this._fitTopics();
     if (this._page !== "history" || !this._builtLang) return;
     // Today is not over, and the statistics are up to an hour behind
     const long = this._isLong && this._shown;
