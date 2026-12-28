@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.52.1";
+const FHD8_VERSION = "1.53.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -25,7 +25,7 @@ const DEFAULT_OPTIONS = {
   frost_warning: false, // "Frost from 02:00, -3°" on the Weather page, from the hourly forecast
   feels_like: false, // below the unit of the temperature, if it differs by 3 degrees or more
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
-  value_symbols: false, wind_rose: false, sunshine_hours: false, records: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  value_symbols: false, wind_rose: false, sunshine_hours: false, records: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_clouds: true, background_glow: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
@@ -44,7 +44,7 @@ const NUMBER_LOCALES = {
 const EFFECTS = ["sunny", "stars", "clouds", "dawn", "dusk", "moonlight", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "clouds", "glow", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
-  "value_symbols", "wind_rose", "sunshine_hours", "records", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
+  "value_symbols", "wind_rose", "sunshine_hours", "records", "sky_page", "sky_line", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
@@ -61,6 +61,8 @@ const TEXT = {
     battery: "Batterie Station", storage: "Solarspeicher", signal: "Signalstärke", last: "Letztes Paket vor",
     overview: "Überblick", sun: "Sonne", temp_max: "Höchste heute", temp_min: "Tiefste heute", sun_max: "Höchste heute", change3: "Änderung 3 h", change24: "Änderung 24 h",
     sunshine: "Sonnenschein heute", sun_hours: "Sonnenschein", records: "Rekorde", since: "Seit", this_year: "Dieses Jahr", new: "neu",
+    sky: "Himmel", sky_rise: "Aufgang", sky_set: "Untergang", sky_top: "Höchststand", sky_length: "Tageslänge", sky_longer: "länger als gestern", sky_shorter: "kürzer als gestern", sky_same: "wie gestern", sky_lit: "beleuchtet", sky_new: "Nächster Neumond", sky_full: "Nächster Vollmond",
+    sky_place: "In Home Assistant ist kein Standort eingestellt", moon_names: ["Neumond", "Zunehmende Sichel", "Erstes Viertel", "Zunehmender Mond", "Vollmond", "Abnehmender Mond", "Letztes Viertel", "Abnehmende Sichel"],
     warmest: "Höchste Temperatur", coldest: "Tiefste Temperatur", strongest: "Stärkste Böe", wettest: "Regenreichster Tag", high_pressure: "Höchster Luftdruck", low_pressure: "Tiefster Luftdruck",
     rose: "Windrose", rose_dir: "Häufigste Richtung", rose_gust: "Stärkste Böe aus", rose_calm: "Windstill", rose_speed: "Windgeschwindigkeit", over: "über",
     rose_angle: "Für diesen Zeitraum braucht der Richtungssensor Grad und state_class: measurement_angle",
@@ -83,6 +85,8 @@ const TEXT = {
     battery: "Station battery", storage: "Solar storage", signal: "Signal strength", last: "Last packet",
     overview: "Overview", sun: "Sun", temp_max: "Highest today", temp_min: "Lowest today", sun_max: "Highest today", change3: "Change in 3 h", change24: "Change in 24 h",
     sunshine: "Sunshine today", sun_hours: "Sunshine", records: "Records", since: "Since", this_year: "This year", new: "new",
+    sky: "Sky", sky_rise: "Rise", sky_set: "Set", sky_top: "Highest point", sky_length: "Day length", sky_longer: "longer than yesterday", sky_shorter: "shorter than yesterday", sky_same: "as yesterday", sky_lit: "lit", sky_new: "Next new moon", sky_full: "Next full moon",
+    sky_place: "No location is set in Home Assistant", moon_names: ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"],
     warmest: "Highest temperature", coldest: "Lowest temperature", strongest: "Strongest gust", wettest: "Wettest day", high_pressure: "Highest pressure", low_pressure: "Lowest pressure",
     rose: "Wind rose", rose_dir: "Most frequent direction", rose_gust: "Strongest gust from", rose_calm: "Calm", rose_speed: "Wind speed", over: "over",
     rose_angle: "For this period, the direction sensor needs degrees and state_class: measurement_angle",
@@ -163,8 +167,9 @@ const TOPICS = {
   wind: { label: "wind", chart: "wind", needs: ["wind", "gust"], values: [["wind", "wind", 1], ["gust", "gust", 1], ["wind_direction", "direction"], ["beaufort", "bft"]] },
   rain: { label: "rain_sum", chart: "rain", needs: ["rain", "rain_total"], values: [["rain", "rain", 1], ["rain_rate", "rate", 1], ["rain_week", "week", 1], ["rain_month", "month", 1], ["rain_year", "year", 1]] },
   sun: { label: "sun", chart: "sun", needs: ["solar_radiation", "illuminance"], values: [["illuminance", "lux", 0], ["solar_radiation", "solar", 0], ["sun_max", "sun_max", 0], ["uv_index", "uv", 0]] },
+  sky: { label: "sky", option: "sky_page", values: [] }, // calculated, needs no sensor
   pressure: { label: "pressure", chart: "pressure", needs: ["pressure"], values: [["pressure", "pressure", 1], ["change3", "change3", 1], ["change24", "change24", 1]] },
-  records: { label: "records", needs: ["temperature", "wind", "gust", "rain", "rain_total", "pressure"], values: [] }, // a list in place of a chart
+  records: { label: "records", option: "records", needs: ["temperature", "wind", "gust", "rain", "rain_total", "pressure"], values: [] }, // a list in place of a chart
 };
 // Records: text key, value, 1 = highest or -1 = lowest
 const RECORDS = [["warmest", "temperature", 1], ["coldest", "temperature", -1], ["strongest", "gust", 1], ["wettest", "rain", 1], ["high_pressure", "pressure", 1], ["low_pressure", "pressure", -1]];
@@ -447,7 +452,7 @@ ${BACKGROUND}
         <p class="frost" data-more="weather" hidden>${FROST_LINE}</p>
       </div>
       <div class="weather" id="weather"></div>
-      <div class="daylight" id="daylight"><span></span><i><b></b></i><span></span></div>
+      <div class="daylight" id="daylight"><svg class="moonsign" viewBox="-11 -11 22 22" aria-hidden="true" hidden></svg><span></span><i><b></b></i><span></span><em></em></div>
     </div>
   </section>
 
@@ -573,6 +578,10 @@ const FHD8_STYLE = `<style>
   .daylight span { font-size: 1.6em; color: var(--label); } .daylight i { flex: 1; height: .3em; margin: 0 1em; background: var(--dim); position: relative; border-radius: .15em; }
   .daylight b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--sun); border-radius: .15em; }
   .daylight_on .top + .row { border-top-color: transparent; }
+  .daylight em { font-style: normal; font-size: 1.6em; margin-left: .8em; white-space: nowrap; } .daylight em:empty, .moonsign[hidden] { display: none; }
+  .moonsign { --lit: #dfe6f2; --shade: #2b3340; flex: none; width: 2.4em; height: 2.4em; } .light .moonsign { --lit: #fff; --shade: #7f8fa9; } .daylight .moonsign { margin-right: .6em; }
+  .daylight.by_moon b { background: #a9b8d3; } .light .daylight.by_moon b { background: #6f82a3; }
+  .daylight.opens { cursor: pointer; } .daylight.opens::before { content: ""; position: absolute; inset: -1.2em 0; }
   .compass { height: 9.8em; margin: 0 auto; } .compass_on .plain { display: none; }
   .compass circle { fill: none; stroke: var(--dim); stroke-width: 3; stroke-dasharray: 38.83 24; stroke-dashoffset: -12; } .compass path { fill: var(--mark); }
   .compass text { fill: var(--label); font-size: 17px; text-anchor: middle; }
@@ -717,6 +726,12 @@ const FHD8_STYLE = `<style>
   .topics b.active { color: var(--fg); } .topics b.active span { border-bottom-color: ${BLUE}; } .ha .topics b.active span { border-bottom-color: var(--active); }
   .facts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; height: 11em; border: solid var(--line); border-width: 1px 0; margin-bottom: 1em; } .facts .value { font-size: 4.2em; } .facts .text { font-size: .42em; margin-left: .5em; }
   .facts [data-sunshine] { cursor: pointer; } .facts [data-sunshine] svg { width: .62em; height: .62em; margin-left: .3em; vertical-align: -.02em; fill: none; stroke: var(--label); stroke-width: 3; stroke-linecap: round; } .facts [data-sunshine].active svg { stroke: var(--sun); } .plot .v { fill: var(--fg); }
+  /* subpage Sky: paths of sun and moon, and their times */
+  .skybox { flex: 1; min-height: 0; display: flex; flex-direction: column; } .skybox[hidden] { display: none; } .skybox > p { margin: 0; padding-top: 2em; font-size: 1.8em; color: var(--label); text-align: center; }
+  .skyplot { flex: 1; min-height: 0; margin-top: 1em; } .skyplot svg { display: block; width: 100%; height: 100%; } .skyplot text { fill: var(--label); }
+  .skycols { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 4em; padding: .6em 0 .4em; }
+  .skybody { display: flex; align-items: center; gap: 1.2em; height: 7em; } .skybody > svg { flex: none; width: 5em; height: 5em; } .skybody b { display: block; font-weight: 400; font-size: 2.3em; line-height: 1.2; } .skybody small { display: block; font-size: 1.5em; line-height: 1.2; color: var(--label); }
+  .skyrow { display: flex; align-items: baseline; border-top: 1px solid var(--line); height: 4.3em; line-height: 4.3em; } .skyrow span { flex: 1; min-width: 0; font-size: 1.7em; color: var(--label); white-space: nowrap; } .skyrow small { font-size: 1.5em; color: var(--label); margin-right: .7em; } .skyrow b { font-weight: 400; font-size: 2.3em; white-space: nowrap; }
   .range.off { visibility: hidden; } .best { flex: 1; min-height: 0; display: flex; flex-direction: column; } .best > p { margin: 0; padding-top: 2em; font-size: 1.8em; color: var(--label); text-align: center; }
   .best > div { flex: 1; min-height: 0; display: flex; align-items: center; border-top: 1px solid var(--line); } .best > div:first-child { flex: none; height: 3.6em; color: var(--label); font-size: 1em; }
   .best strong { flex: 1.3; min-width: 0; font-size: 2em; font-weight: 400; } .best span { flex: 1; min-width: 0; } .best strong + span:last-child { flex: 2; } .best > div:first-child span { font-size: 1.6em; }
@@ -801,9 +816,10 @@ const FHD8_STYLE = `<style>
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
   .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
+  .narrow .skycols { gap: 0 2em; } .narrow .skybody { align-items: center; gap: .8em; height: 8em; } .narrow .skybody > svg { width: 4em; height: 4em; } .narrow .skybody b { font-size: 1.9em; } .narrow .skyrow span { font-size: 1.45em; } .narrow .skyrow small { display: none; } .narrow .skyrow b { font-size: 2em; }
   .narrow .range.off { display: none; } .narrow .best strong { font-size: 1.6em; } .narrow .best b { font-size: 2.3em; } .narrow .best i { font-size: 1.4em; }
   .narrow .range b::before { font-size: 1.7em; }
-  .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; }
+  .narrow .hhead { flex-direction: column; align-items: stretch; } .narrow .topics { justify-content: space-between; margin: 0 -.5em; } .narrow .topics b { padding: .5em; } .narrow .topics b span { font-size: 1.55em; } .narrow .topics.many b { padding: .5em .4em; } .narrow .topics.many b span { font-size: 1.36em; }
   .narrow .facts { height: auto; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.2em 0; padding: 1.2em 0; } .narrow .facts .cell { grid-column: span var(--span, 2); } .narrow .facts .value { font-size: 3.2em; white-space: normal; }
   .narrow .days { flex: 1.9; flex-direction: column; align-items: stretch; justify-content: center; }
   .narrow .day { flex: 1; max-height: 8.5em; min-height: 0; display: grid; grid-template: 1fr 1fr / 8.5em 7.5em minmax(0, 1fr) auto; column-gap: 1em; text-align: left; } .narrow .day + .day { border-left: 0; border-top: 1px solid var(--line); }
@@ -1529,6 +1545,8 @@ const FORM_LABELS = {
   night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
   value_symbols: ["Moving symbols beside wind, gusts, rain, humidity and indoor temperature", "Bewegte Symbole neben Wind, Böen, Regen, Luftfeuchte und Innentemperatur"],
+  sky_page: ["Sky subpage of the History page: sun and moon today", "Unterseite Himmel im Verlauf: Sonne und Mond heute"],
+  sky_line: ["Daylight line: length of the day, and the moon at night", "Tageslichtlinie: Tageslänge, und nachts der Mond"],
   sunshine_hours: ["Hours of sunshine on the Sun subpage of the History page", "Sonnenstunden auf der Unterseite Sonne im Verlauf"],
   records: ["Records as a subpage of the History page", "Rekorde als Unterseite im Verlauf"],
   wind_rose: ["Wind rose on the Wind subpage of the History page", "Windrose auf der Unterseite Wind im Verlauf"],
@@ -1625,6 +1643,52 @@ function moonAngle(ms) {
   const D = 297.8502 + 445267.1114 * T, M = 357.5291 + 35999.0503 * T, N = 134.9634 + 477198.8675 * T; // Meeus, main terms
   const angle = D + 6.289 * sin(N) - 2.1 * sin(M) + 1.274 * sin(2 * D - N) + 0.658 * sin(2 * D) + 0.214 * sin(2 * N) + 0.11 * sin(D);
   return ((angle % 360) + 360) % 360;
+}
+
+/** Height of the moon above the horizon in degrees, as seen from this place on the surface of the earth (Meeus, main terms). */
+function moonHeight(ms, latitude, longitude) {
+  const { lon, lat } = moonPlace(ms), rad = Math.PI / 180, d = ms / DAY - 10957.5, tilt = 23.439 * rad, l = lon * rad, b = lat * rad, y = latitude * rad;
+  const declination = Math.asin(Math.sin(b) * Math.cos(tilt) + Math.cos(b) * Math.sin(tilt) * Math.sin(l));
+  const hour = (280.46062 + 360.98564737 * d + longitude) * rad - Math.atan2(Math.sin(l) * Math.cos(tilt) - Math.tan(b) * Math.sin(tilt), Math.cos(l));
+  const height = Math.asin(Math.sin(y) * Math.sin(declination) + Math.cos(y) * Math.cos(declination) * Math.cos(hour));
+  return height / rad - 0.95 * Math.cos(height); // it is so near that the place on the earth matters
+}
+/** Ecliptic longitude and latitude of the moon in degrees. */
+function moonPlace(ms) {
+  const T = (ms / DAY - 10957.5) / 36525, sin = (deg) => Math.sin((deg * Math.PI) / 180);
+  const L = 218.3165 + 481267.8813 * T, D = 297.8502 + 445267.1114 * T, M = 357.5291 + 35999.0503 * T, N = 134.9634 + 477198.8675 * T, F = 93.2721 + 483202.0175 * T;
+  return {
+    lon: L + 6.289 * sin(N) + 1.274 * sin(2 * D - N) + 0.658 * sin(2 * D) + 0.214 * sin(2 * N) - 0.185 * sin(M) - 0.114 * sin(2 * F) + 0.059 * sin(2 * D - 2 * N) + 0.057 * sin(2 * D - M - N) + 0.053 * sin(2 * D + N) + 0.046 * sin(2 * D - M) - 0.041 * sin(M - N) - 0.035 * sin(D) - 0.03 * sin(M + N),
+    lat: 5.128 * sin(F) + 0.281 * sin(N + F) + 0.278 * sin(N - F) + 0.173 * sin(2 * D - F) + 0.055 * sin(2 * D - N + F) + 0.046 * sin(2 * D - N - F) + 0.033 * sin(2 * D + F),
+  };
+}
+
+/** When a body passes the limit in this time: [{ t, up }]. */
+function crossings(height, from, to, limit) {
+  const list = [], step = 10 * 60000;
+  for (let t = from, before = height(from) >= limit; t < to; t += step) {
+    const end = Math.min(to, t + step), after = height(end) >= limit;
+    if (after !== before) {
+      let a = t, b = end;
+      while (b - a > 1000) { const middle = (a + b) / 2; if (height(middle) >= limit === before) a = middle; else b = middle; }
+      list.push({ t: b, up: after });
+    }
+    before = after;
+  }
+  return list;
+}
+
+/** Next time the moon has this angle to the sun: 0 new, 180 full. */
+function nextMoon(from, angle) {
+  let t = from + (((angle - moonAngle(from) + 360) % 360) / 12.19) * DAY;
+  for (let i = 0; i < 6; i++) t += ((((angle - moonAngle(t) + 540) % 360) - 180) / 12.19) * DAY;
+  return t < from ? nextMoon(from + DAY, angle) : t;
+}
+
+/** The moon with its lit part, as SVG. In the south it stands upside down. */
+function moonShape(r, angle, south) {
+  const k = Math.cos((angle * Math.PI) / 180), right = angle < 180;
+  return `<g${south ? ` transform="rotate(180)"` : ""}><circle r="${r}" style="fill:var(--shade);stroke:var(--shade)" stroke-width="${r / 12}"/><path d="M0,${-r}A${r},${r} 0 0 ${right ? 1 : 0} 0,${r}A${(Math.abs(k) * r).toFixed(2)},${r} 0 0 ${k > 0 === right ? 0 : 1} 0,${-r}Z" style="fill:var(--lit)"/></g>`;
 }
 
 // Night images with the moon at the same place; position for a width of 175
@@ -1950,6 +2014,7 @@ class FireHd8WeatherCard extends HTMLElement {
       const room = e.target.closest("[data-room]"), heat = e.target.closest("[data-heat]"), mode = e.target.closest("[data-mode]");
       if (range) this._setRange(range.dataset.range);
       else if (topic) this._setTopic(topic.dataset.topic);
+      else if (e.target.closest("#daylight.opens")) this._show("history", "sky");
       else if (e.target.closest("#rose")) this._openRose(!this._roseLarge);
       else if (e.target.closest("[data-sunshine]")) this._openSunshine();
       else if (heat) this._changeTarget(Number(heat.dataset.heat));
@@ -2979,6 +3044,81 @@ class FireHd8WeatherCard extends HTMLElement {
     return rise != null && set != null && set > rise ? { rise, set } : null;
   }
 
+  /** Location of Home Assistant, and the height at which sun and moon rise there: with refraction, and as in Home Assistant with its altitude. */
+  get _place() {
+    const { latitude, longitude, elevation } = (this._hass && this._hass.config) || {}, R = 6371000;
+    return latitude == null || longitude == null ? null : { latitude, longitude, limit: -0.833 - (elevation > 0 ? (Math.acos(R / (R + elevation)) * 180) / Math.PI : 0) };
+  }
+
+  /** Sun and moon of today: { from, to, rise, set, length, change (to yesterday), top, moonRise, moonSet }; null for what does not happen today. Null without a location. */
+  _skyDay() {
+    const place = this._place, from = new Date().setHours(0, 0, 0, 0), day = (n) => { const d = new Date(from); d.setDate(d.getDate() + n); return d.getTime(); };
+    if (!place) return null;
+    const { latitude, longitude, limit } = place, key = [from, latitude, longitude, limit].join();
+    if (this._sky && this._sky.key === key) return this._sky;
+    const sun = (t) => sunHeight(t, latitude, longitude), first = (list, up) => (list.find((x) => x.up === up) || { t: null }).t;
+    const bright = (a, b) => { // time with the sun above the horizon
+      let sum = 0, last = a, up = sun(a) >= limit;
+      for (const x of [...crossings(sun, a, b, limit), { t: b, up: false }]) { if (up) sum += x.t - last; last = x.t; up = x.up; }
+      return sum;
+    };
+    const to = day(1), suns = crossings(sun, from, to, limit), moons = crossings((t) => moonHeight(t, latitude, longitude), from, to, limit), length = bright(from, to);
+    let top = from;
+    for (let t = from; t < to; t += 60000) if (sun(t) > sun(top)) top = t;
+    const rise = first(suns, true), set = first(suns, false), minute = (x) => Math.floor(x / 60000) * 60000;
+    // The length as the difference of the two times that are shown
+    return (this._sky = { key, from, to, rise, set, length: rise && set > rise ? minute(set) - minute(rise) : length, change: Math.round((length - bright(day(-1), from)) / 60000), top, height: sun(top), moonRise: first(moons, true), moonSet: first(moons, false) });
+  }
+
+  get _moonUp() { const p = this._place; return !p || moonHeight(Date.now(), p.latitude, p.longitude) >= p.limit; }
+
+  /** The moon is in the sky: { rise, set }, which may be yesterday and tomorrow. Null if not. */
+  _moonPass() {
+    const p = this._place, now = Date.now(), key = p && [p.latitude, p.longitude, p.limit].join(), old = this._pass;
+    if (!p) return null;
+    if (old && old.key === key && now >= old.from && now < old.until) return old.rise ? old : null;
+    const list = crossings((t) => moonHeight(t, p.latitude, p.longitude), now - 26 * HOUR, now + 26 * HOUR, p.limit), next = list.find((x) => x.t > now), last = list.filter((x) => x.t <= now).pop();
+    const pass = next && last && last.up && !next.up ? { rise: last.t, set: next.t } : {};
+    this._pass = { key, from: now, until: next ? next.t : now + HOUR, ...pass };
+    return pass.rise ? this._pass : null;
+  }
+
+  _duration(ms) { const minutes = Math.round(ms / 60000); return `${Math.floor(minutes / 60)} h ${minutes % 60} min`; }
+
+  /** Subpage Sky: the paths of sun and moon today, and their times. */
+  _drawSky() {
+    const el = this._$(".skybox");
+    if (!el || el.hidden || this._page !== "history" || !this._hass) return;
+    const t = TEXT[this._lang], day = this._skyDay();
+    if (!day) { el.innerHTML = `<p>${t.sky_place}</p>`; return; }
+    const { latitude, longitude, limit } = this._place, now = Date.now(), south = latitude < 0, angle = moonAngle(now), em = this._size || 10;
+    const time = (ms) => (ms == null ? "–" : this._time(ms)), row = (label, value, more = "") => `<div class="skyrow"><span>${label}</span>${more ? `<small>${more}</small>` : ""}<b>${value}</b></div>`;
+    const ahead = [["sky_new", nextMoon(now, 0)], ["sky_full", nextMoon(now, 180)]].sort((a, b) => a[1] - b[1])[0], quarter = Math.round(angle / 90) * 90;
+    const name = t.moon_names[Math.abs(angle - quarter) <= 6 ? (quarter / 45) % 8 : Math.floor(angle / 90) * 2 + 1];
+    el.innerHTML = `<div class="skyplot"></div><div class="skycols"><div><div class="skybody"><svg viewBox="-22 -22 44 44" aria-hidden="true"><g style="fill:var(--sun);stroke:var(--sun)" stroke-width="3.500" stroke-linecap="round"><circle r="9" stroke="none"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((g) => `<path d="M0,-15V-19" transform="rotate(${g})"/>`).join("")}</g></svg>
+        <div><b>${this._duration(day.length)}</b><small>${t.sky_length}, ${day.change ? `${Math.abs(day.change)} min ${t[day.change > 0 ? "sky_longer" : "sky_shorter"]}` : t.sky_same}</small></div></div>
+        ${row(t.sky_rise, time(day.rise))}${row(t.sky_set, time(day.set))}${row(t.sky_top, time(day.top), `${this._fmt(day.height, 0)}°`)}</div>
+      <div><div class="skybody"><svg class="moonsign" viewBox="-22 -22 44 44" aria-hidden="true">${moonShape(20, angle, south)}</svg><div><b>${name}</b><small>${this._fmt((1 - Math.cos((angle * Math.PI) / 180)) * 50, 0)} % ${t.sky_lit}</small></div></div>
+        ${row(t.sky_rise, time(day.moonRise))}${row(t.sky_set, time(day.moonSet))}${row(t[ahead[0]], this._date(ahead[1]))}</div></div>`;
+    const plot = el.firstElementChild, W = plot.clientWidth, H = plot.clientHeight;
+    if (!W || H < 40) return;
+    const paths = [[(ms) => moonHeight(ms, latitude, longitude), "#a9b8d3", 0.12], [(ms) => sunHeight(ms, latitude, longitude), "var(--sun)", 0.14]].map(([height, color, fill]) => {
+      const points = [];
+      for (let ms = day.from; ms <= day.to; ms += 5 * 60000) points.push([ms, height(ms)]);
+      return { height, color, fill, points };
+    });
+    const most = Math.max(45, ...paths.flatMap((p) => p.points.map((x) => x[1]))), base = H - 2.6 * em, x = (ms) => ((ms - day.from) / (day.to - day.from)) * W, y = (v) => base - (Math.max(0, v) / most) * (base - 1.4 * em);
+    const lines = paths.map(({ color, fill, points }) => {
+      const runs = [];
+      points.forEach(([ms, v], i) => { if (v < limit) return; if (!i || points[i - 1][1] < limit) runs.push([]); runs[runs.length - 1].push(`${x(ms).toFixed(1)},${y(v).toFixed(1)}`); });
+      return runs.map((run) => `<path d="M${run.join("L")}V${base}H${run[0].split(",")[0]}Z" style="fill:${color}" opacity="${fill}"/><path d="M${run.join("L")}" fill="none" style="stroke:${color}" stroke-width="2.5" stroke-linejoin="round"/>`).join("");
+    }).join("");
+    const [moon, sun] = paths.map((p) => p.height(now)), at = x(now).toFixed(1), hours = [0, 6, 12, 18, 24];
+    plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${lines}<line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--dim)"/><line x1="${at}" x2="${at}" y1="0" y2="${base}" style="stroke:var(--label)" stroke-dasharray="3 4" opacity=".6"/>
+      ${moon >= limit ? `<g class="moonsign" transform="translate(${at} ${y(moon).toFixed(1)})">${moonShape(em, angle, south)}</g>` : ""}${sun >= limit ? `<circle cx="${at}" cy="${y(sun).toFixed(1)}" r="${0.9 * em}" style="fill:var(--sun)"/>` : ""}
+      ${hours.map((h, i) => { const ms = h === 24 ? day.to : new Date(day.from).setHours(h); return `<text x="${x(ms)}" y="${H - 0.7 * em}" font-size="${1.5 * em}" text-anchor="${i ? (h === 24 ? "end" : "middle") : "start"}">${this._time(ms)}</text>`; }).join("")}</svg>`;
+  }
+
   /** What the background shows: { sun, stars, few, rain, drops, heavy, snow, thunder, fog, wind }. */
   /** Is it wet, only with single drops, and how much rain falls? */
   _rainNow(sky) {
@@ -3071,7 +3211,7 @@ class FireHd8WeatherCard extends HTMLElement {
     const night = !!s && s.state === "below_horizon", cover = wet || snow || fog || sun ? 0 : this._cloudCover(sky, reported, picture);
     const { low, dusk } = on("glow") && !wet && !snow && !fog ? this._twilight() : { low: 0, dusk: false };
     return {
-      low, dusk, moon: on("glow") && night && cover ? Math.round((1 - Math.cos((moonAngle(Date.now()) * Math.PI) / 180)) * (1 - low) * 10) / 20 : 0, // the lit part of the moon
+      low, dusk, moon: on("glow") && night && cover && this._moonUp ? Math.round((1 - Math.cos((moonAngle(Date.now()) * Math.PI) / 180)) * (1 - low) * 10) / 20 : 0, // the lit part of the moon
       sun: sun && on("sunny"), stars: stars && on("stars"), few, rain: rain && on(drops ? "raindrops" : "rain"), snow: snow && on("snow"), drops: rain && drops,
       heavy: rain && (rate == null ? sky === "pouring" : rate >= 4),
       thunder: on("thunderstorm") && (entity ? sky.startsWith("lightning") : wet && !drops && stormForecast),
@@ -3282,9 +3422,16 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$(".root").classList.toggle("dark", this._dimmed);
     this._updateTheme();
     if (c.daylight !== true) return;
-    const el = this._$("#daylight"), times = this._sunTimes();
+    const el = this._$("#daylight"), today = c.sky_line === true ? this._skyDay() : null, place = this._place, now = Date.now();
+    const pass = today && sunHeight(now, place.latitude, place.longitude) < place.limit ? this._moonPass() : null; // at night the moon, if it is up
+    const times = pass || (today && today.rise && today.set > today.rise ? today : this._sunTimes());
     this._$(".root").classList.toggle("daylight_on", !!times);
     if (!times) return;
+    const moon = el.querySelector(".moonsign"), angle = pass ? String(Math.round(moonAngle(now))) : "";
+    el.classList.toggle("by_moon", !!pass);
+    el.classList.toggle("opens", !!this._$(`[data-topic="sky"]`));
+    if (moon.dataset.angle !== angle) { moon.dataset.angle = angle; moon.toggleAttribute("hidden", !pass); moon.innerHTML = pass ? moonShape(10, Number(angle), place.latitude < 0) : ""; }
+    el.querySelector("em").textContent = today && !pass ? this._duration(today.length) : "";
     const f = (Date.now() - times.rise) / (times.set - times.rise);
     const hm = (t) => this._time(t);
     const [from, to] = el.querySelectorAll("span");
@@ -3623,6 +3770,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // New day without new sensor data: do not keep showing the values of yesterday
     if (this._today && this._today.midnight !== new Date().setHours(0, 0, 0, 0)) { this._updateToday(); this._updateValues(); }
     if (this._hass) { this._updateWarning(); this._updateSun(); this._updateFrost(); }
+    if (this._skyMinute !== Math.floor(Date.now() / 60000)) { this._skyMinute = Math.floor(Date.now() / 60000); this._drawSky(); }
     // Without the Forecast page nobody else asks again: after 5 minutes
     this._failed = this._config.frost_warning === true && this._fc && this._fc.failed ? (this._failed || 0) + 1 : 0;
     if (this._failed >= 60) { this._dropForecast(); this._subscribeForecast(); }
@@ -3648,13 +3796,14 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /** Buttons and values of the subpages for which there is a sensor. */
   _buildTopics() {
-    const e = this._config.entities, topics = Object.entries(TOPICS).filter(([id, topic]) => topic.needs.some((key) => e[key]) && (id !== "records" || this._config.records === true));
+    const e = this._config.entities, topics = Object.entries(TOPICS).filter(([, topic]) => (!topic.needs || topic.needs.some((key) => e[key])) && (!topic.option || this._config[topic.option] === true));
     const button = (id, label) => `<b data-topic="${id}" role="button"><span data-t="${label}"></span></b>`;
+    this._$(".topics").classList.toggle("many", topics.length > 6);
     this._$(".topics").innerHTML = topics.length ? button("overview", "overview") + topics.map(([id, topic]) => button(id, topic.label)).join("") : "";
     const known = (key) => e[key] || !(key in FIELDS) || RAIN_SUMS.includes(key); // the others are calculated
     const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`).replace(/<span class="unit".*?<\/span>/, ""),
       beaufort: cell("beaufort", "bft", 0).replace(/<span class="unit".*?<\/span>/, "").replace("</div></div>", `<span class="text" data-text="beaufort_text"></span></div></div>`) };
-    this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => id === "records" ? `<div class="best" data-facts="records" hidden></div>` : `<div class="facts" data-facts="${id}" hidden>${topic.values
+    this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => id === "records" ? `<div class="best" data-facts="records" hidden></div>` : id === "sky" ? `<div class="skybox" data-facts="sky" hidden></div>` : `<div class="facts" data-facts="${id}" hidden>${topic.values
       .map((value) => (value[0] === "sun_max" && this._hasSunshine ? ["sunshine", "sunshine", 1] : value)).filter(([key]) => known(key))
       .map(([key, label, digits]) => special[key] || (key in FIELDS || key.startsWith("temperature") ? cell(key, label, digits).replace(/data-u="temperature_\w+"/, `data-u="temperature"`)
         : cell(key === "sun_max" ? this._sunKey : key === "sunshine" ? key : "pressure", label, digits).replace(`data-more="sunshine"`, `data-sunshine role="button"`).replace(/data-v="\w+"/, `data-fact="${key}"`).replace(/data-u=/, "data-fact-unit="))).join("")}</div>`).join(""));
@@ -3682,7 +3831,7 @@ class FireHd8WeatherCard extends HTMLElement {
     this._$$("[data-facts]").forEach((el) => { el.hidden = el.dataset.facts !== this._topic || large; });
     const sunshine = this._topic === "sun" && this._hasSunshine && this._sunBars && !day, chart = sunshine ? "sunshine" : topic && topic.chart;
     if (this._$("[data-sunshine]")) this._$("[data-sunshine]").classList.toggle("active", sunshine);
-    this._$(".range").classList.toggle("off", this._topic === "records");
+    this._$(".range").classList.toggle("off", !!topic && !topic.chart);
     this._$(".charts").hidden = !!topic && !chart;
     this._$(".charts").classList.toggle("one", !!topic);
     this._$$(".chart[data-chart]").forEach((el) => {
@@ -4140,7 +4289,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._page === "rooms") return this._fetchRooms();
     if (this._page === "history" && this._topic === "sun" && this._hasSunshine) this._fetchSun("day");
     if (this._page === "history" && this._topic === "records") this._fetchRecords();
-    if (this._page !== "history" || this._range === "day" || this._topic === "records") return this._fetchDay();
+    if (this._page !== "history" || this._range === "day" || ["records", "sky"].includes(this._topic)) return this._fetchDay();
     if (["sun", "pressure"].includes(this._topic)) this._fetchDay(); // for the values at the top
     if (this._sunBars) this._fetchSun(this._range);
     if (this._topic === "wind" && this._hasRose) this._fetchRose(this._range);
@@ -4303,6 +4452,7 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     this._updateFacts();
     this._drawRecords();
+    this._drawSky();
     this._drawRose();
     this._$$(".charts > .chart[data-chart]:not([hidden])").forEach((el) => {
       this._chartHead(el);

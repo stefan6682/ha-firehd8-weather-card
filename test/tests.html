@@ -112,7 +112,7 @@
       const win = frame.contentWindow;
       await wait(900); // forecast, history and charts
       await run(win.card, win);
-      const wrong = win.problems.filter((text) => !(/forecast=error/.test(query) && /^firehd8-weather-card: forecast/.test(text)) && !(/scene=frost/.test(query) && /moon phase not possible no image/.test(text))); // the first is wanted, the second comes at night without an image folder
+      const wrong = win.problems.filter((text) => !(/forecast=error/.test(query) && /^firehd8-weather-card: forecast/.test(text)) && !(/scene=(frost|skynight)/.test(query) && /moon phase not possible no image/.test(text))); // the first is wanted, the second comes at night without an image folder
       check(!wrong.length, `message in the console: ${wrong[0]}`);
       frame.remove();
     } catch (e) {
@@ -566,6 +566,49 @@
   sunshine("brightness in klx", { config: { entities: { solar_radiation: undefined, illuminance: "sensor.klx" } }, states: { "sensor.klx": [20, { unit_of_measurement: "klx" }] }, light: 600 }, async ({ tap, bars }) => { await tap("[data-sunshine]"); check(bars()[4] > 5, `${bars()}`); });
   sunshine("off by default", { config: { options: { sunshine_hours: false } } }, ({ $, asked }) => { equal([!!$("[data-sunshine]"), !!$(`[data-fact="sun_max"]`), asked.filter((msg) => msg.period === "5minute").length], [false, true, 0]); });
   sunshine("the statistics fail", { more: { ...PLACE, connection: { subscribeMessage: async () => () => {} } }, stats: { get "sensor.sun"() { throw new Error("test"); } } }, async ({ $, tap, hours }) => { equal(hours(), "–"); await tap("[data-sunshine]"); equal($(`[data-chart="sunshine"] .plot`).textContent, "Keine Daten"); failed(); });
+
+  /* sun and moon */
+  const source = await (await fetch("../firehd8-weather-card.js")).text(), cut = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+  const astro = new Function("DAY", `${cut("function sunHeight", "const HPA")}${cut("function moonAngle", "// Night images with")}return { sunHeight, moonHeight, moonPlace, moonAngle, nextMoon };`)(24 * H);
+  const near = (got, want, by, text) => check(Math.abs(got - want) <= by, `${text}: got ${got}, expected ${want}`);
+  test("moon: place on 12 April 1992, the example of Meeus", () => { const { lon, lat } = astro.moonPlace(Date.UTC(1992, 3, 12) - 59000); near(((lon % 360) + 360) % 360, 133.163, 0.15, "longitude"); near(lat, -3.229, 0.1, "latitude"); });
+  test("sun and moon: at the same place in the eclipse of 12 August 2026 in northern Spain", () => { const at = Date.UTC(2026, 7, 12, 18, 28), sun = astro.sunHeight(at, 43.36, -8.41); near(sun, 12, 1, "height of the sun"); near(astro.moonHeight(at, 43.36, -8.41), sun, 0.25, "height of the moon"); });
+  for (const [angle, ...date] of [[180, 2026, 0, 3, 10, 3], [0, 2026, 0, 18, 19, 52], [0, 2026, 7, 12, 17, 37], [180, 2026, 11, 24, 1, 28]]) for (const before of [1, 20, 29]) test(`moon: ${angle ? "full" : "new"} moon on ${date[2]}.${date[1] + 1}.${date[0]}, seen ${before} days before`, () => near((astro.nextMoon(Date.UTC(...date) - before * 24 * H, angle) - Date.UTC(...date)) / H, 0, 1, "hours apart"));
+  /** At a fixed time of this place; HTML of the subpage and the line. */
+  const skyAt = (name, [iso8601, latitude, longitude, elevation = 0], run, more = {}) => test(`sky: ${name}`, async () => {
+    const real = Date.now, RealDate = window.Date, at = iso8601 ? RealDate.parse(iso8601) : real();
+    return withCard("firehd8-weather-card", { language: "de", sky_page: true, sky_line: true, ...more }, makeHass({ "sun.sun": ["above_horizon", {}] }, latitude == null ? {} : { config: { latitude, longitude, elevation } }), async (card) => {
+      window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } };
+      try {
+        const $ = (sel) => card.shadowRoot.querySelector(sel); card._pass = null; card._updateSun(); await run({ card, $, line: () => $("#daylight"), day: card._skyDay() });
+      } finally { window.Date = RealDate; }
+    });
+  });
+  // The day of the browser: times around local noon and midnight fit to a longitude in its own time zone
+  const zone = (month) => -new Date(2026, month, 21).getTimezoneOffset() / 4, local = (month, date, hour) => new Date(2026, month, date, hour).toISOString();
+  for (const [month, hours, change] of [[2, 12.2, 1], [5, 16.4, 0], [8, 12.2, -1], [11, 8.1, 0]]) skyAt(`length of the day on 21.${month + 1}.`, [local(month, 21, 12), 50, zone(month)], ({ day }) => {
+    near(day.length / H, hours, 0.12, "hours"); equal(Math.sign(Math.abs(day.change) > 1 ? day.change : 0), change); equal(Math.floor(day.set / 60000) - Math.floor(day.rise / 60000), day.length / 60000); near((day.top - new Date(2026, month, 21, 12).getTime()) / 60000, 0, 20, "noon");
+  });
+  skyAt("the altitude of the place makes the day longer", [local(2, 21, 12), 50, zone(2), 500], ({ card, day }) => { const high = day.length; card._hass.config.elevation = 0; near((high - card._skyDay().length) / 60000, 9, 2, "minutes"); });
+  skyAt("the sun does not set in the far north", [local(5, 21, 12), 75, zone(5)], ({ card, $, day }) => { equal([day.rise, day.set, day.length / H], [null, null, 24]); card._show("history", "sky"); check(/24 h 0 min/.test($(".skybox").textContent) && /Aufgang–/.test($(".skybox").textContent), $(".skybox").textContent); });
+  skyAt("the sun does not rise in the far north", [local(11, 21, 12), 75, zone(11)], ({ day }) => equal([day.rise, day.length], [null, 0]));
+  skyAt("line by day", [local(5, 21, 12), 50, zone(5)], ({ line, $, card, day }) => { equal([line().classList.contains("by_moon"), $(".moonsign").hasAttribute("hidden"), line().querySelector("em").textContent, card.shadowRoot.querySelector(".root").classList.contains("daylight_on")], [false, true, card._duration(day.length), true]); near(parseFloat(line().querySelector("b").style.width), 50, 3, "the part that has passed"); });
+  // Full moon on 24 December 2026: up all night. New moon on 9 December: not in the sky at midnight
+  skyAt("line in a night with full moon", [local(11, 24, 0), 50, zone(11)], ({ line, card }) => { equal([line().classList.contains("by_moon"), line().querySelector("em").textContent, card._moonUp], [true, "", true]); near(parseFloat(line().querySelector("b").style.width), 50, 8, "the part that has passed"); });
+  skyAt("line in a night with new moon", [local(11, 9, 0), 50, zone(11)], ({ line, card }) => equal([line().classList.contains("by_moon"), card._moonUp, line().querySelector("em").textContent !== ""], [false, false, true]));
+  skyAt("the moon passes into the next pass", [local(11, 24, 0), 50, zone(11)], ({ card }) => { const pass = card._moonPass(); check(pass.rise < Date.now() && pass.set > Date.now() && pass.set - pass.rise < 18 * H, "wrong times"); check(card._moonPass() === pass, "calculated again"); });
+  skyAt("a tap on the line opens the subpage", [local(5, 21, 12), 50, zone(5)], ({ card, $, line }) => { line().querySelector("i").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal([card._page, card._topic, $(".skybox").hidden, $(".charts").hidden, $(".range").classList.contains("off"), $(".skybox").querySelectorAll(".skyrow").length], ["history", "sky", false, true, true, 6]); });
+  skyAt("names and next moon", [local(11, 20, 12), 50, zone(11)], ({ card, $ }) => { card._show("history", "sky"); const text = $(".skybox").textContent; check(/Zunehmender Mond/.test(text) && /Nächster Vollmond24\.12\./.test(text), text); });
+  skyAt("without a location", [null], ({ card, $, line }) => { equal([card._skyDay(), card._moonUp, line().querySelector("em").textContent], [null, true, ""]); card._show("history", "sky"); equal($(".skybox").textContent, "In Home Assistant ist kein Standort eingestellt"); });
+  skyAt("off by default", [local(5, 21, 12), 50, zone(5)], ({ $, line }) => equal([!!$(`[data-topic="sky"]`), !!$(".skybox"), line().querySelector("em").textContent, line().classList.contains("opens")], [false, false, "", false]), { sky_page: false, sky_line: false });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["scene=skyday", "scene=skynight&lang=en&theme=light&records", "scene=skyday&icons&records"]) {
+    view(`${more}&sky&forecast&page=history&topic=sky`, size, (card) => {
+      const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], box = $$(".skybox")[0].getBoundingClientRect();
+      check($$(".skyplot svg")[0].getBoundingClientRect().height > 120 && $$(".skyplot path").length >= 6, "the chart is missing or too small");
+      for (const el of $$(".topics, .skyrow, .skyrow span, .skybody b, .skybody small")) { const r = el.getBoundingClientRect(); check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" does not fit`); if (!el.matches(".topics")) check(r.bottom <= box.bottom + 1 && r.top >= box.top - 1, `"${el.textContent}" is outside of the page`); }
+    });
+    view(`${more}&sky&forecast&frost`, size, (card) => { const line = card.shadowRoot.querySelector("#daylight"); check(line.scrollWidth <= line.clientWidth + 1 && line.querySelector("i").clientWidth > 120, "no room for the line"); equal(line.classList.contains("by_moon"), /skynight/.test(more)); });
+  }
 
   /* records */
   const GOOD = { temperature: "sensor.t", gust: "sensor.g", rain: "sensor.r", rain_total: "sensor.rt", pressure: "sensor.p" }, dayRow = (days, row) => ({ start: midnightOf(days), ...row });

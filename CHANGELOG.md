@@ -5,6 +5,16 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.53.0 (2026-12-28)
+
+### Added
+- History page: subpage **Sky** (`sky_page`) with the paths of sun and moon across today's sky, the length of the day, the times of rise and set,
+  the phase of the moon and the next new or full moon. It needs no sensor.
+- Daylight line (`sky_line`): the length of the day beside the sunset, and at night the moon from rise to set, while it is up. A tap on the line opens the subpage Sky.
+
+### Changed
+- Animated background: the moonlight only shines while the moon is up.
+
 ## 1.52.1 (2026-12-28)
 
 ### Fixed

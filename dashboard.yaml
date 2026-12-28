@@ -36,6 +36,8 @@ views:
         station_symbols: true                   # battery and signal symbols (Station page)
         value_symbols: false                    # windmill, windsock, rain gauge, drops and thermometer beside the values
         wind_rose: false                        # wind rose beside the wind chart (History page, subpage Wind)
+        sky_page: false                         # sun and moon as a subpage of the History page
+        sky_line: false                         # daylight line: length of the day, and the moon at night
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         feels_like: false                       # what the temperature feels like, if it differs by 3 degrees or more

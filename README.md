@@ -730,6 +730,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `wind_rose` | `false` | A [wind rose](#wind-rose) on the Wind subpage of the History page |
 | `sunshine_hours` | `false` | [Hours of sunshine](#hours-of-sunshine) on the Sun subpage of the History page |
 | `records` | `false` | A subpage with [records](#records) on the History page |
+| `sky_page` | `false` | A subpage with [sun and moon](#sun-and-moon) on the History page |
+| `sky_line` | `false` | In the daylight line the length of the day, and at night the [moon](#sun-and-moon) |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `feels_like` | `false` | What the temperature [feels like](#feels-like-temperature), below its unit |
@@ -803,7 +805,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 | Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
 | Stars, now and then a shooting star | `background_stars` | At night, instead of the sun, when the sky is clear; fewer stars when partly cloudy. The weather entity decides, without one the forecast image |
 | Drifting clouds | `background_clouds` | Dry, and neither sunshine, a clear night nor fog. The weather entity decides if there are a few clouds (`partlycloudy`) or many; without one the brightness sensor by day, and the forecast image. Darker at night. They follow the wind, faster when it is stronger |
-| Glow at dawn and dusk, moonlight | `background_glow` | From half an hour before to half an hour after sunrise and sunset, strongest at that moment; clouds take on the colour. At night the moon shines behind the clouds, brighter the fuller it is, and not at new moon. Neither in rain, snow nor fog |
+| Glow at dawn and dusk, moonlight | `background_glow` | From half an hour before to half an hour after sunrise and sunset, strongest at that moment; clouds take on the colour. While the moon is up at night, it shines behind the clouds, brighter the fuller it is. Neither in rain, snow nor fog |
 | A few raindrops on the window | `background_raindrops` | The rain sensor (`raining`) is wet, but the rain counter (`rain_total`) has not risen in the last 10 minutes |
 | Falling rain and drops running down the window | `background_rain` | The rain sensor is wet and the counter has risen. More of both from about 4 mm/h; the falling rain is slanted by the wind |
 | Snow | `background_snow` | The rain sensor is wet at 1 °C or below (up to 0 °C only snow, above that mixed with rain), or the weather entity reports snow. Slanted by the wind |
@@ -821,7 +823,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 - Night mode puts its warm colour over the stars too. For white stars, leave `night_mode` off.
 - Sunshine needs the `sun.sun` entity for the height of the sun and is not shown below 3°. If the station stands in the
   shade, it stays off.
-- The glow needs `sun.sun` too. The moonlight only follows the phase of the moon, not whether the moon has already risen. The light design does not show it.
+- The glow needs `sun.sun` too. The moonlight follows the phase of the moon and only shines while the moon is up. The light design does not show it.
 - If the station sends no data, sunshine, rain and snow come from the weather entity only.
 - It runs only while the Weather page is visible, and not at all if the device asks for reduced motion. If the tablet
   becomes slow, switch it off.
@@ -885,6 +887,25 @@ highest value, and a yellow strip below the 24-hour chart shows when the sun was
 - It counts as sunshine when the sensor measures clearly more light than under clouds at that height of the sun. The first and last minutes of the day, with the sun below 3°, do not count.
 - Home Assistant keeps the 5-minute values this needs for about 10 days. Older days are estimated from hourly means, which is less exact on days with quickly changing clouds.
 - If you have a helper that counts the hours of today, such as **History stats**, select it as `sunshine`. The card then shows its values, in hours or minutes, wherever it has some.
+
+### Sun and moon
+
+![Subpage Sky with the paths of sun and moon](images/sky.jpg)
+
+With `sky_page: true` (in the editor under **Display → Graphics**), the History page has a subpage **Sky**:
+
+- The paths of sun and moon across today's sky, from midnight to midnight. The higher the line, the higher they stand; the dashed line is now.
+- Sun: length of the day and the difference to yesterday, sunrise, sunset, and when and how high it stands at its highest point.
+- Moon: its present shape, how much of it is lit, today's rise and set, and the date of the next new or full moon. About once a month the moon
+  does not rise or does not set on a day; then "–" is shown.
+
+![Daylight line at night with the moon](images/sky_line.jpg)
+
+With `sky_line: true`, the [daylight line](#graphics) (`daylight`) also shows the length of the day. At night it shows the moon from rise to set while it is up,
+otherwise the sun as before. A tap on the line opens the subpage Sky if that is switched on.
+
+No sensor is needed. The card calculates everything itself from the date and the location that is set in Home Assistant; the location is not sent anywhere.
+Like in Home Assistant, a higher altitude makes the sun rise a little earlier. Mountains and houses are not taken into account.
 
 ### Records
 
@@ -1033,8 +1054,8 @@ has the matching names.
 URL options: `?case=extreme` (very long values), `?case=missing` (unavailable sensors),
 `?card=room`, `?card=rooms` and `?card=air` (the indoor cards, also with `&nochart`, `&window=on`, `&rooms=3`, `&open=temperature:1` (chart of a room), `&presence`, `&title=Office`, `&battery=87`, `&chart=values,comfort,humidity`, `&only=iaq,co2`), `?small` (the small card, also `?small=own` with own sensors; add `&grid&w=490`, `&view=hours`, `&soon`, `&frost`, `&h48`, `&scroll=400` (also for the Forecast page), `&days=0`, `&values=wind,sensor.pool`, `&pressure` (with a pressure sensor)), `?frost` and `?feels` (frost warning and feels-like temperature, with `&scene=frost` and `&scene=chill`), `?noimages` (the drawn weather images), `?w=440` (width of the card), `?lang=en`, `?header` (with a Home Assistant header), `?page=air`, `history` or `station`,
 `?warn=3,1` and `?advance=2` (weather warnings by level, both weather cards), `?extra` (extra page with a demo card), `?all` or `?none` (all graphics on or off), `?night` (after sunset),
-`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
-`?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `thunderstorm`, `snow`, `fog`, `stars`).
+`?page=rooms` (with `&rooms=9`, `&room=0` (one room large), `&heat=none`, `only`, `holiday` or `lock`, `&presence`), `?page=history&range=week` (also `month`, `year`, and `&topic=rain` for a subpage, `&topic=wind&rose` or `&rose=large` for the wind rose, `&topic=sun&sunshine` or `&sunshine=bars`, `&topic=records&records`, `&topic=sky&sky`), `?sky` (daylight line with length of the day and moon), `?method=extended` or `trend` (forecast method), `?page=station` (with `&onedevice` or `&picture=/local/station.jpg`), `?page=forecast` (with `&forecast=daily`, `hourly`, `twice_daily`, `chance` or `error`), `?fields=wind,rain,sensor.pool` (own fields), `?fx=rain` (animated background, also `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `heavy_rain`, `snow`, `thunderstorm`, `fog`, `wind`),
+`?scene=rain` (matching sample weather as in the pictures, also `fair`, `sunny`, `cloudy`, `cloudy_night`, `dawn`, `dusk`, `frost`, `chill`, `skyday`, `skynight`, `thunderstorm`, `snow`, `fog`, `stars`).
 
 ### Automatic tests
 
