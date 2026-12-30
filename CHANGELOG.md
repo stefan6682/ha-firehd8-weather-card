@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.61.0 (2026-12-30)
+
+### Added
+- Station page: a lightning sensor such as the Ecowitt WH57, in the drawing and with its own block: connected or no data, status, model, battery, last data and number of
+  strikes. It appears once one of the new entities `lightning_status`, `lightning_battery` or `lightning_packet` is set (editor: **Sensors → Station page**).
+- Station page: with `label_icons: true` the lines about station and receiver have symbols too.
+
 ## 1.60.0 (2026-12-28)
 
 ### Added

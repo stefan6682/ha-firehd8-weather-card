@@ -71,6 +71,7 @@ entities:
 - A tap on the line opens the subpage, or without it the details of the sensor in Home Assistant. If a frost line is due at the same time, the lightning goes first.
 - The strikes are counted when the number goes up. Without `lightning_count`, a new time or another distance counts as one strike; then there are only 24 hours.
 - The sensor reports only the last strike with each update. In a strong storm there are fewer dots than strikes, but the number is right. It does not know the direction.
+- Its status, battery and last packet can be shown on the [Station page](pages.md#station-page).
 - There is also a [card only for lightning](cards.md#lightning-card).
 - While the sensor is unavailable, the background follows the weather entity again. `animated_background` and `background_thunderstorm` have to be on.
 - Do not rely on the card for your safety: the sensor can miss strikes, and the display is delayed.

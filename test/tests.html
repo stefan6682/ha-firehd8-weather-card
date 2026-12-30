@@ -176,7 +176,7 @@
     for (const el of $$("#rose .chead, #rose .rkey, #rose .rinfo > *")) { const r = el.getBoundingClientRect(); check(el.scrollWidth <= el.clientWidth + 1 && r.bottom <= box.bottom + 1 && r.top >= box.top - 1, `"${el.textContent}" does not fit`); }
   });
   for (const size of [WIDE, NARROW]) for (const more of ["rose=plain&range=year", "rose=plain&range=week&lang=en", "rose&case=missing&range=week", "rose=large&case=missing", "rose=large&case=extreme"]) view(`page=history&topic=wind&${more}`, size);
-  for (const size of [WIDE, NARROW]) for (const more of ["scene=rain&lang=en&icons", "case=extreme&nav=icons_text", "case=missing&theme=light", "nosensors"]) view(`${more}&page=station`, size, (card) => {
+  for (const size of [WIDE, NARROW]) for (const more of ["scene=rain&lang=en&icons", "case=extreme&nav=icons_text", "case=missing&theme=light", "nosensors", "storm&wh57&icons&lang=de", "storm&wh57=lost&lang=en", "storm&wh57&icons&hatheme=light&nav=icons_text"]) view(`${more}&page=station`, size, (card) => {
     const $ = (sel) => card.shadowRoot.querySelector(sel), site = $(".site").getBoundingClientRect(), first = $(`[data-page="station"] .cell`).getBoundingClientRect();
     for (const el of card.shadowRoot.querySelectorAll(".siteinfo b, .siteinfo h3")) check(el.scrollWidth <= el.clientWidth + 1, `"${el.textContent}" is cut off`);
     check($(".sitepic .drawn").getBoundingClientRect().height > 100, "the picture is too small"); check($(".siteinfo").getBoundingClientRect().bottom <= site.bottom + 1 && first.top >= site.bottom - 1, "the information lies on the values");
@@ -1475,6 +1475,31 @@
   site("no data", { "sensor.packet": [1200, { unit_of_measurement: "s" }] }, {}, {}, ({ blocks, marks }) => equal([blocks[0][0], blocks[1][0], marks], ["StationKeine Daten", "EmpfängerOnline", ["lost"]]));
   site("receiver offline", Object.fromEntries(Object.keys(PARTS).map((id) => [id, "unavailable"])), {}, {}, ({ blocks, marks }) => equal([blocks[0], blocks[1][0], marks], [["Station", "ModellWS90"], "EmpfängerOffline", ["off"]]));
   site("weak signal and low batteries", { "sensor.signal": [-95, {}], "sensor.batt": [2.3, {}], "sensor.esp": [3.35, {}] }, {}, {}, ({ marks, waves }) => equal([marks, waves], [["weak1", "weak2"], "2"]));
+  /* lightning sensor on the Station page */
+  const BOLT_PAGE = { entities: { battery: "sensor.batt", receiver_battery: "sensor.esp", last_packet: "sensor.packet", lightning_status: "sensor.w_status", lightning_battery: "sensor.w_batt", lightning_packet: "sensor.w_packet", lightning_count: "sensor.w_count" } };
+  const bolt57 = (name, states, config, run, more = {}) => site(`lightning sensor, ${name}`, { "sensor.w_status": "Neustart", "sensor.w_batt": "gut", "sensor.w_packet": [47, { unit_of_measurement: "s" }], "sensor.w_count": 1214, ...states }, more, { ...BOLT_PAGE, ...config }, run);
+  bolt57("all lines", {}, {}, ({ blocks, marks, $ }) => {
+    equal(blocks.map((b) => b[0]), ["StationVerbunden", "BlitzsensorVerbunden · Neustart", "EmpfängerOnline"]); equal([blocks[1][1], blocks[1][2], blocks[1][4], blocks[1].length, marks], ["ModellEcowitt WH57", "BatterieGut", "Blitze gezählt1.214", 5, ["has57"]]);
+    check(/^Daten empfangen.*\d\d:\d\d/.test(blocks[1][3]), "the time is missing"); check(getComputedStyle($(".wh57")).display !== "none" && !$(".block57 .bad"), "the drawing is missing or something is marked");
+  });
+  bolt57("no data", { "sensor.w_packet": [11, { unit_of_measurement: "min" }] }, {}, ({ blocks, marks, $ }) => equal([blocks[0][0], blocks[1][0], marks, !!$(".block57 h3 .bad")], ["StationVerbunden", "BlitzsensorKeine Daten · Neustart", ["has57", "lost57"], true]));
+  bolt57("no packet yet after a restart", { "sensor.w_packet": "unknown" }, {}, ({ blocks, marks }) => equal([blocks[1][0], blocks[1].length, marks], ["BlitzsensorNeustart", 4, ["has57", "none57"]]));
+  bolt57("nothing available", { "sensor.w_packet": "unavailable", "sensor.w_status": "unavailable", "sensor.w_batt": "unavailable", "sensor.w_count": "unavailable" }, {}, ({ blocks }) => equal(blocks[1], ["Blitzsensor", "ModellEcowitt WH57"]));
+  test("station page: lightning sensors that do not exist are not shown", () => withCard("firehd8-weather-card", { language: "de", ...BOLT_PAGE }, makeHass(PARTS, DEVICES), async (card) => {
+    const $ = (sel) => card.shadowRoot.querySelector(sel); $(`[data-goto="station"]`).click(); await wait(30);
+    equal([$(".block57").hidden, getComputedStyle($(".wh57")).display, $(".site").classList.contains("has57"), $(".site").classList.contains("none57")], [true, "none", false, false]);
+    card.hass = makeHass({ ...PARTS, "sensor.w_batt": "gut" }, DEVICES); await wait(30); equal([$(".block57").hidden, $(".site").classList.contains("has57")], [false, true]);
+    card.hass = makeHass(PARTS, DEVICES); await wait(30); equal([$(".block57").hidden, $(".site").classList.contains("has57")], [true, false]);
+  }));
+  bolt57("the status is not said twice", { "sensor.w_status": "verbunden" }, {}, ({ blocks }) => equal(blocks[1][0], "BlitzsensorVerbunden"));
+  bolt57("own model and status with signs", { "sensor.w_status": "<i>ok</i>" }, { lightning_name: "AS3935 <b>" }, ({ blocks }) => equal([blocks[1][0], blocks[1][1]], ["BlitzsensorVerbunden · <i>ok</i>", "ModellAS3935 <b>"]));
+  bolt57("model of its own device", {}, {}, ({ blocks }) => equal(blocks[1][1], "ModellWH57 Pro"), { devices: { ...DEVICES.devices, c: { model: "WH57 Pro" } }, entities: { ...DEVICES.entities, "sensor.w_status": { device_id: "c" } } });
+  bolt57("on the device of the receiver", {}, {}, ({ blocks }) => equal(blocks[1][1], "ModellEcowitt WH57"), { entities: { ...DEVICES.entities, "sensor.w_status": { device_id: "b" } } });
+  for (const [state, unit, text, low] of [["gut", "", "Gut", false], ["schwach", "", "Schwach", true], ["Niedrig", "", "Niedrig", true], ["low", "", "Low", true], ["80", "%", "80 %", false], ["19", "%", "19 %", true], ["5", "", "5", false], ["1", "", "1", true], ["1.31", "V", "1,31 V", false], ["on", "", "Schwach", true], ["off", "", "Gut", false]])
+    bolt57(`battery "${state} ${unit}"`, { "sensor.w_batt": [state, { unit_of_measurement: unit }] }, {}, ({ blocks, $ }) => equal([blocks[1][2], !!$(".block57 p .bad")], [`Batterie${text}`, low]));
+  site("only the strikes of a lightning sensor change nothing", { "sensor.w_count": 5 }, {}, { entities: { battery: "sensor.batt", lightning_count: "sensor.w_count" } }, ({ blocks, marks, $ }) => equal([blocks.length, marks, getComputedStyle($(".wh57")).display], [1, [], "none"]));
+  for (const [icons, shown] of [[true, "inline-block"], [false, "none"]]) bolt57(`symbols of the lines: ${icons}`, {}, { label_icons: icons }, ({ card }) => { const all = [...card.shadowRoot.querySelectorAll(".siteinfo p svg")]; check(all.length > 6 && all.every((el) => getComputedStyle(el).display === shown && !/undefined/.test(el.innerHTML)), "wrong symbols"); });
+
   test("station page: nothing known, only the picture", () => withCard("firehd8-weather-card", { entities: {} }, makeHass(), (card) => {
     equal([card.shadowRoot.querySelector(".siteinfo").hidden, card.shadowRoot.querySelector(".site").classList.contains("bare"), !!card.shadowRoot.querySelector(".sitepic .drawn")], [true, true, true]);
   }));

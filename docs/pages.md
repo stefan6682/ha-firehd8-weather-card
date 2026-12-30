@@ -124,11 +124,18 @@ Above the values, the Station page shows the station and its receiver. There is 
 
 - **Station:** connected or no data (after the time in `data_timeout`; 10 minutes if that is `0`), model, firmware (`station_firmware`), and the time of the last data (needs `last_packet`).
 - **Receiver:** online, or offline if none of its sensors is available, with model and firmware.
+- **Lightning sensor** such as the Ecowitt WH57 (optional): appears in the drawing and with its own block once one of `lightning_status`, `lightning_battery` or `lightning_packet` is set and exists in Home Assistant. Without one, the page shows nothing of it.
+  - Connected or no data comes from `lightning_packet`, with the same time limit as the station. The status text of the sensor stands beside it.
+  - The battery can be a word (such as "gut" or "low"), per cent, a level from 0 to 5, or on and off. It turns orange when it is weak; volts are only shown.
+  - "Strikes counted" is the value of `lightning_count`. The model is "Ecowitt WH57" unless its device in Home Assistant or `lightning_name` says something else.
 - Model and firmware come from the devices your sensors belong to in Home Assistant. If station and receiver are one device there, it counts as the receiver. Enter the model of the station yourself then (`station_name`). `receiver_name` does the same for the receiver.
 - In the drawing, the waves follow the signal strength (`signal`) and turn orange without data. A weak battery is marked in red.
 - To show a photo of your station, copy it to the `www` folder of Home Assistant and enter its address, e.g. `/local/station.jpg`. If it cannot be loaded, the drawing appears.
 
-These options are in the editor under **Display → Station page: picture and models**, the sensor for the firmware under **Sensors → Station page**.
+![Station page with a lightning sensor and symbols beside the labels](../images/station_wh57.jpg)
+
+These options are in the editor under **Display → Station page: picture and models**, the sensors for the firmware and the lightning sensor under **Sensors → Station page**.
+With [`label_icons`](design.md), the lines have symbols too.
 
 ## Extra pages
 

@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.60.0";
+const FHD8_VERSION = "1.61.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -79,7 +79,7 @@ const TEXT = {
     highest: "Höchste", lowest: "Tiefste", sum: "Gesamt", rain_days: ["Regentag", "Regentage"], per_day_max: "Höchste pro Tag",
     reception: "Empfangsrate", packets: "Pakete", crc: "Prüffehler", esp: "Batterie Empfänger",
     advance: "Vorwarnung", alerts: "Amtliche Wetterwarnungen", alert_level: "Stufe", close: "Schließen", warn_battery: "Batterie schwach", warn_data: "Keine Daten seit",
-    connected: "Verbunden", no_data: "Keine Daten", receiver: "Empfänger", online: "Online", offline: "Offline", model: "Modell", firmware: "Firmware", received: "Daten empfangen",
+    bolt_sensor: "Blitzsensor", bolt_battery: "Batterie", bolt_count: "Blitze gezählt", level_low: "Schwach", level_ok: "Gut", connected: "Verbunden", no_data: "Keine Daten", receiver: "Empfänger", online: "Online", offline: "Offline", model: "Modell", firmware: "Firmware", received: "Daten empfangen",
   },
   en: {
     main: "Weather", forecast: "Forecast", rooms: "Rooms", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", rain_from: "from", rain_until: "until", rain_all: "for 24 hours", rain_none: "No rain for 24 hours", frost: "Frost from", feels: "feels like", fc_loading: "Loading forecast…", fc_none: "No forecast from",
@@ -106,7 +106,7 @@ const TEXT = {
     highest: "Highest", lowest: "Lowest", sum: "Total", rain_days: ["rainy day", "rainy days"], per_day_max: "Highest per day",
     reception: "Reception rate", packets: "Packets", crc: "Checksum errors", esp: "Receiver battery",
     advance: "Early warning", alerts: "Official weather warnings", alert_level: "Level", close: "Close", warn_battery: "Battery low", warn_data: "No data for",
-    connected: "Connected", no_data: "No data", receiver: "Receiver", online: "Online", offline: "Offline", model: "Model", firmware: "Firmware", received: "Data received",
+    bolt_sensor: "Lightning sensor", bolt_battery: "Battery", bolt_count: "Strikes counted", level_low: "Low", level_ok: "Good", connected: "Connected", no_data: "No data", receiver: "Receiver", online: "Online", offline: "Offline", model: "Model", firmware: "Firmware", received: "Data received",
   },
 };
 
@@ -271,6 +271,14 @@ const LABEL_ICONS = {
 
 // Station page: sensors of the receiver and of the station, to find their devices in Home Assistant
 const RECEIVER_SENSORS = ["receiver_battery", "reception_rate", "packets", "crc_errors", "last_packet", "signal"], STATION_SENSORS = ["battery", "solar_storage", "station_firmware"];
+// Lightning sensor on the Station page: one of these is enough for its block
+const BOLT_SENSORS = ["lightning_status", "lightning_battery", "lightning_packet"], NO_VALUE = ["unknown", "unavailable", ""];
+const BATTERY_IS_LOW = /niedrig|schwach|schlecht|leer|kritisch|low|weak|bad|empty|critical/i;
+// Symbols of the lines, with "label_icons"
+const SITE_ICONS = {
+  model: `M3.500 11.500v-7a1 1 0 0 1 1-1h7l9 9-8 8zM8 8v.1`, firmware: "M7 7h10v10H7zM10 7V3.500M14 7V3.500M10 20.500V17M14 20.500V17M3.500 10H7M3.500 14H7M17 10h3.500M17 14h3.500",
+  received: LABEL_ICONS.last, bolt_battery: LABEL_ICONS.battery, bolt_count: "M13 3L5.500 13.500h5.500L10 21l7.500-10.500H12z",
+};
 // Drawn station and receiver, in place of an own picture; classes on ".site" change the waves and show an empty battery
 const STATION_PICTURE = (() => {
   const low = (cls, x, y) => `<g class="${cls}" transform="translate(${x} ${y})"><rect width="36" height="19" rx="4" fill="none" stroke="#dc3c3d" stroke-width="3"/><path d="M41 6v7" stroke="#dc3c3d" stroke-width="4" stroke-linecap="round"/><rect x="5" y="5" width="6" height="9" fill="#dc3c3d"/></g>`;
@@ -282,6 +290,8 @@ const STATION_PICTURE = (() => {
       <path d="M112 137q38 9 76 0v32q-38 9-76 0z" fill="#17324f" stroke="#8d96a1"/><path d="M137 141v32M163 141v32M112 153q38 9 76 0" fill="none" stroke="#44688e"/>
       <g fill="#dfe3e8" stroke="#929ba6"><path d="M92 186h116l-7 13H99z"/><path d="M92 202h116l-7 13H99z"/><path d="M92 218h116l-7 13H99z"/><path d="M98 234h104l-9 15h-86z"/></g></g>
     <g class="waves" fill="none" stroke-width="5" stroke-linecap="round"><path d="M264 98a34 34 0 0 1 0 44"/><path d="M284 84a56 56 0 0 1 0 72"/><path d="M304 70a78 78 0 0 1 0 100"/></g>
+    <g class="wh57"><path d="M276 240h10v56h-10z" fill="#666e78"/><g stroke="#929ba6"><path d="M257 202v34q0 7 7 7h34q7 0 7-7v-34z" fill="#d5dae0"/><path d="M257 204c0-33 48-33 48 0z" fill="#e3e7ec"/></g>
+      <path d="M284 200l-13 21h9l-3 15 14-21h-9z" fill="#f0b323"/><g class="waves57" fill="none" stroke-width="4" stroke-linecap="round"><path d="M315 206a16 16 0 0 1 0 20"/><path d="M326 198a30 30 0 0 1 0 36"/></g></g>
     <path d="M434 180v-64" stroke="#858c95" stroke-width="5" stroke-linecap="round"/><rect x="356" y="180" width="92" height="60" rx="7" fill="#2b3036" stroke="#858c95"/><rect x="367" y="192" width="52" height="27" rx="3" fill="#0d2136"/>
     <path class="bars" d="M376 213v-5M384 213v-9M392 213v-13M400 213v-17" stroke="#6aabf1" stroke-width="4"/><circle class="led" cx="435" cy="199" r="3.5"/><path d="M336 241h132" stroke="#666e78" stroke-width="3"/>
     ${low("low1", 56, 200)}${low("low2", 366, 144)}</svg>`;
@@ -510,7 +520,7 @@ ${BACKGROUND}
   </section>
 
   <section data-page="station" hidden>
-    <div class="site"><div class="sitepic"></div><div class="siteinfo"><div data-more="last_packet"></div><div data-more="receiver_battery"></div></div></div>
+    <div class="site"><div class="sitepic"></div><div class="siteinfo"><div data-more="last_packet"></div><div class="block57" data-more="lightning_status"></div><div data-more="receiver_battery"></div></div></div>
     <div class="row">${symbolCell("battery", "battery", 2, "battery")}${cell("solar_storage", "storage", 1)}${symbolCell("signal", "signal", 0, "signal")}${cell("last_packet", "last", 0)}</div>
     <div class="row">${cell("reception_rate", "reception", 0)}${cell("packets", "packets", 0)}${cell("crc_errors", "crc", 0)}${symbolCell("receiver_battery", "esp", 2, "battery")}</div>
   </section>
@@ -716,6 +726,9 @@ const FHD8_STYLE = `<style>
   .siteinfo h3 { margin: 0 0 .35em; font-size: 2em; font-weight: 400; display: flex; justify-content: space-between; align-items: baseline; gap: .5em; } .siteinfo h3 small { font-size: .85em; color: var(--label); white-space: nowrap; } .siteinfo h3 .bad { color: var(--warn); }
   .siteinfo p { margin: 0; padding: .5em 0; border-top: 1px solid var(--line); font-size: 1.7em; line-height: 1.2; color: var(--label); display: flex; justify-content: space-between; gap: 1em; white-space: nowrap; }
   .siteinfo p b { font-weight: 400; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .siteinfo p .bad { color: var(--warn); } .siteinfo p span { flex: none; } .siteinfo p svg { display: none; height: 1.1em; width: 1.1em; margin-right: .5em; vertical-align: -.2em; fill: none; stroke: var(--icon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .label_icons .siteinfo p svg { display: inline-block; }
+  .siteinfo h3 small { overflow: hidden; text-overflow: ellipsis; } .wh57 { display: none; } .has57 .wh57 { display: inline; } .waves57 { stroke: var(--blue); } .lost57 .waves57 { stroke: var(--warn); } .site.off .waves57, .none57 .waves57 { opacity: .2; }
+  .site.has57 { flex: 2.75; } .has57 .siteinfo { gap: .7em; } .has57 .siteinfo h3 { margin-bottom: .1em; line-height: 1.2; } .has57 .siteinfo p { padding: .06em 0; }
   .waves { stroke: var(--blue); } .site.lost .waves { stroke: var(--warn); } .site[data-waves="2"] .waves :nth-child(3), .site[data-waves="1"] .waves :nth-child(n+2), .site.off .waves { opacity: .2; }
   .site .led { fill: var(--blue); } .site.off .led { fill: #dc3c3d; } .site.off .bars { opacity: .25; } .low1, .low2 { display: none; } .site.weak1 .low1, .site.weak2 .low2 { display: inline; }
   [data-page="station"] .value { font-size: 4.6em; }
@@ -850,6 +863,8 @@ const FHD8_STYLE = `<style>
   .narrow.daylight_on [data-page="main"] .cell.first { border-top-color: transparent; }
   .narrow [data-page="station"] { grid-template-rows: 30em; } .narrow .site { grid-column: 1 / -1; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1em; padding-bottom: 1.2em; }
   .narrow .siteinfo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; } .narrow .siteinfo h3 { font-size: 1.7em; } .narrow .siteinfo p { font-size: 1.45em; gap: .6em; }
+  .narrow [data-page="station"].with57 { grid-template-rows: 38em; } .narrow .block57 h3 { flex-wrap: wrap; gap: 0 .5em; }
+  .narrow .has57 .siteinfo { gap: .8em 2em; } .narrow .block57 { grid-area: 1 / 2 / 3 / 3; } .narrow .has57 .siteinfo p { padding: .3em 0; }
   .narrow .label { font-size: 1.55em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
   .narrow .value, .narrow [data-page="station"] .value { font-size: 3.7em; margin-top: 0; } .narrow.value_symbols .moving:not(.drop) { height: .75em; margin-right: .08em; vertical-align: -.06em; }
   .narrow .quality { font-size: .38em; margin-left: .4em; } .narrow .compass { height: 8em; } .narrow .cscale { width: 12em; margin-top: .6em; }
@@ -1557,6 +1572,9 @@ const FORM_GROUPS = [
     crc_errors: ["Checksum errors per hour", "Prüffehler pro Stunde"],
     receiver_battery: ["Receiver battery", "Batterie des Empfängers"],
     station_firmware: ["Station firmware", "Firmware der Station"],
+    lightning_status: ["Lightning sensor: status", "Blitzsensor: Status"],
+    lightning_battery: ["Lightning sensor: battery", "Blitzsensor: Batterie"],
+    lightning_packet: ["Lightning sensor: last packet", "Blitzsensor: letztes Paket vor"],
   } },
   { title: ["Forecast page: weather entity", "Seite Vorhersage: Wetter-Entität"], icon: "mdi:calendar-week", keys: {
     weather: ["Weather entity (also for the animated background and in place of a missing barometer)", "Wetter-Entität (auch für den animierten Hintergrund und als Ersatz für ein fehlendes Barometer)"],
@@ -1582,6 +1600,7 @@ const FORM_LABELS = {
   image_source: ["Image on the Weather page from", "Bild auf der Wetterseite aus"],
   station_image: ["Own picture, e.g. /local/station.jpg (empty = drawing)", "Eigenes Bild, z. B. /local/station.jpg (leer = Zeichnung)"],
   station_name: ["Model of the station (empty = from Home Assistant)", "Modell der Station (leer = aus Home Assistant)"],
+  lightning_name: ["Model of the lightning sensor (empty = Ecowitt WH57)", "Modell des Blitzsensors (leer = Ecowitt WH57)"],
   receiver_name: ["Model of the receiver (empty = from Home Assistant)", "Modell des Empfängers (leer = aus Home Assistant)"],
   image_fit: ["Image scaling", "Skalierung des Bildes"],
   battery_low: ["Battery warning below (0 = off)", "Batteriewarnung unter (0 = aus)"],
@@ -1655,7 +1674,7 @@ function buildConfigForm(barometer = true) {
         schema: [{ name: "fields", selector: { select: { multiple: true, custom_value: true, reorder: true, mode: "dropdown",
           options: Object.entries(FIELDS).map(([value, [text]]) => ({ value, label: TEXT[l ? "de" : "en"][text] })) } } }, { name: "tap_history", selector: { boolean: {} } }] },
       { name: "", type: "expandable", title: l ? "Stationsseite: Bild und Modelle" : "Station page: picture and models", icon: "mdi:image-outline", flatten: true,
-        schema: ["station_image", "station_name", "receiver_name"].map((name) => ({ name, selector: { text: {} } })) },
+        schema: ["station_image", "station_name", "lightning_name", "receiver_name"].map((name) => ({ name, selector: { text: {} } })) },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
         schema: ["theme_button", ...GRAPHICS.filter((name) => name !== "animated_background")].flatMap((name) => [{ name, selector: { boolean: {} } },
           // Shown while the switch is on; older versions of Home Assistant always show them
@@ -3776,7 +3795,7 @@ class FireHd8WeatherCard extends HTMLElement {
     return this._num("last_packet") == null ? (Date.now() - Date.parse(s.last_changed || s.last_updated)) / 60000 : this._packetAge();
   }
   /** Reported age of the last packet in minutes. */
-  _packetAge() { return this._num("last_packet") * ({ min: 1, h: 60, d: 1440 }[this._unit("last_packet")] || 1 / 60); }
+  _packetAge(key = "last_packet") { return this._num(key) * ({ min: 1, h: 60, d: 1440 }[this._unit(key)] || 1 / 60); }
 
   _stationSilent() { return this._silentMinutes() >= (Number(this._config.data_timeout) || 10); }
 
@@ -3829,6 +3848,16 @@ class FireHd8WeatherCard extends HTMLElement {
     return devices[ids.find((id) => devices[id])];
   }
 
+  /** Battery of the lightning sensor: a word such as "gut", per cent, a level from 0 to 5, or on and off as in Home Assistant. Volts are not judged. */
+  _boltBattery() {
+    const s = this._state("lightning_battery");
+    if (!s || NO_VALUE.includes(s.state)) return { text: "", low: false };
+    const t = TEXT[this._lang], v = this._num("lightning_battery"), unit = this._unit("lightning_battery");
+    if (s.state === "on" || s.state === "off") return { text: s.state === "on" ? t.level_low : t.level_ok, low: s.state === "on" };
+    if (v == null) return { text: s.state.charAt(0).toUpperCase() + s.state.slice(1), low: BATTERY_IS_LOW.test(s.state) };
+    return { text: `${this._fmt(v, unit === "V" ? 2 : 0)}${unit ? ` ${unit}` : ""}`, low: unit === "%" ? v < 20 : !unit && v <= 1 };
+  }
+
   /** Station page: picture and what Home Assistant knows about the station and its receiver. */
   _updateStation() {
     const box = this._$(".site"), t = TEXT[this._lang], c = this._config;
@@ -3843,27 +3872,40 @@ class FireHd8WeatherCard extends HTMLElement {
     box.dataset.waves = !bars || bars > 3 ? 3 : bars > 1 ? 2 : 1;
 
     // The time of the last packet, not of the last look at it
-    let time = "";
-    if (packet && this._num("last_packet") != null) {
-      const at = Date.parse(packet.last_updated || packet.last_changed) - this._packetAge() * 60000;
-      if (!isNaN(at)) time = new Date(at).toDateString() === new Date().toDateString() ? this._time(at, true) : `${this._date(at)} ${this._time(at)}`;
-    }
+    const timeOf = (key) => {
+      const s = this._state(key), at = s && this._num(key) != null ? Date.parse(s.last_updated || s.last_changed) - this._packetAge(key) * 60000 : NaN;
+      return isNaN(at) ? "" : new Date(at).toDateString() === new Date().toDateString() ? this._time(at, true) : `${this._date(at)} ${this._time(at)}`;
+    };
+    const time = timeOf("last_packet");
     const block = (title, status, bad, lines) => {
       const rows = lines.filter(([, value]) => value);
-      return status || rows.length ? `<h3>${title}<small${bad ? ` class="bad"` : ""}>${status}</small></h3>${rows.map(([name, value]) => `<p><span>${name}</span><b>${esc(value)}</b></p>`).join("")}` : "";
+      return status || rows.length ? `<h3>${title}<small${bad ? ` class="bad"` : ""}>${esc(status)}</small></h3>${rows.map(([name, value, low]) => `<p><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITE_ICONS[name]}"/></svg>${t[name]}</span><b${low ? ` class="bad"` : ""}>${esc(value)}</b></p>`).join("")}` : "";
     };
     const version = (device) => String((device && device.sw_version) || "").replace(/\s*\(.*$/, ""); // without the date it was compiled
     const own = this._state("station_firmware"), firmware = own && !["unknown", "unavailable", ""].includes(own.state) ? own.state : version(station);
     const html = [
-      block(t.station, !packet || offline ? "" : silent ? t.no_data : t.connected, silent, [[t.model, c.station_name || (station && station.model)], [t.firmware, firmware], [t.received, time]]),
-      block(t.receiver, !states.length ? "" : offline ? t.offline : t.online, offline, [[t.model, c.receiver_name || (receiver && receiver.model)], [t.firmware, version(receiver)]]),
+      block(t.station, !packet || offline ? "" : silent ? t.no_data : t.connected, silent, [["model", c.station_name || (station && station.model)], ["firmware", firmware], ["received", time]]),
+      "",
+      block(t.receiver, !states.length ? "" : offline ? t.offline : t.online, offline, [["model", c.receiver_name || (receiver && receiver.model)], ["firmware", version(receiver)]]),
     ];
+    // Lightning sensor: whether it is connected is told by its last packet, its own status stands beside it
+    const keys = BOLT_SENSORS.filter((key) => this._state(key)), age = this._num("lightning_packet") == null ? null : this._packetAge("lightning_packet"), gone = age != null && age >= (Number(c.data_timeout) || 10);
+    if (keys.length) {
+      const other = this._deviceOf(BOLT_SENSORS), own = other && other !== receiver && other !== station ? other.model : "", s = this._state("lightning_status"), says = s && !NO_VALUE.includes(s.state) ? s.state : "", link = age == null ? "" : gone ? t.no_data : t.connected;
+      const count = this._num("lightning_count"), battery = this._boltBattery();
+      html[1] = block(t.bolt_sensor, [link, says.toLowerCase() === link.toLowerCase() ? "" : says].filter(Boolean).join(" · "), gone, [["model", c.lightning_name || own || "Ecowitt WH57"], ["bolt_battery", battery.text, battery.low], ["received", timeOf("lightning_packet")], ["bolt_count", count == null ? "" : this._fmt(count, 0)]]);
+      this._$(".block57").dataset.more = keys[0];
+    }
+    box.classList.toggle("has57", keys.length > 0);
+    box.parentNode.classList.toggle("with57", keys.length > 0);
+    box.classList.toggle("lost57", gone);
+    box.classList.toggle("none57", !!this._state("lightning_packet") && age == null);
     if (html.join("|") === this._siteShown && box.dataset.shown) return;
     this._siteShown = html.join("|");
     box.dataset.shown = "1";
     [...this._$(".siteinfo").children].forEach((el, i) => { el.innerHTML = html[i]; el.hidden = !html[i]; });
-    box.classList.toggle("bare", !html[0] && !html[1]);
-    this._$(".siteinfo").hidden = !html[0] && !html[1];
+    box.classList.toggle("bare", !html.some(Boolean));
+    this._$(".siteinfo").hidden = !html.some(Boolean);
   }
 
   _updateWarning() {

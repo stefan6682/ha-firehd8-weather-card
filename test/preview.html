@@ -324,6 +324,11 @@
     put("sensor.wh57_distance", (strikes(now - 24 * H).pop() || { d: 31 }).d, q.get("storm") === "mi" ? "mi" : "km"); put("sensor.wh57_strikes", 0, "strikes"); put("sensor.wh57_time", new Date(q.get("storm") === "calm" ? now - 50 * H : at).toISOString());
     states["sensor.wh57_strikes"].state = String(strikes(now - 24 * H).filter((s) => s.t >= new Date(now).setHours(0, 0, 0, 0)).length);
     for (const key of ["distance", "strikes", "time"]) entities[`lightning_${key === "strikes" ? "count" : key}`] = `sensor.wh57_${key}`;
+    if (q.has("wh57")) { // ?page=station&storm&wh57 : lightning sensor on the Station page ; &wh57=lost : no data, low battery
+      const lost = q.get("wh57") === "lost";
+      put("sensor.wh57_status", lost ? "Störung" : "Neustart"); put("sensor.wh57_battery", lost ? "schwach" : "gut"); put("sensor.wh57_packet", lost ? 5400 : 47, "s");
+      for (const key of ["status", "battery", "packet"]) entities[`lightning_${key}`] = `sensor.wh57_${key}`;
+    }
     for (const name of ["line", "page", "flash"]) fx[`lightning_${name}`] = days[`lightning_${name}`] = true;
   }
   if (q.has("h48")) days.forecast_48h = fx.forecast_48h = true;

@@ -87,6 +87,7 @@ has the matching names.
 | `crc_errors` | Checksum errors per hour |
 | `receiver_battery` | Battery voltage of the receiver |
 | `station_firmware` | Firmware version of the station (optional; if missing, from the device of the station in Home Assistant) |
+| `lightning_status`, `lightning_battery`, `lightning_packet` | Status text, battery and time since the last packet of a [lightning sensor](pages.md#station-page), for its block on the Station page |
 
 ## Rain totals
 

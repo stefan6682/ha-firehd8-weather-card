@@ -105,6 +105,9 @@ views:
           battery: sensor.station_battery_voltage
           signal: sensor.station_signal_strength
           station_firmware: sensor.station_firmware
+          # lightning_status: sensor.lightning_status       # optional: lightning sensor on the Station page
+          # lightning_battery: sensor.lightning_battery
+          # lightning_packet: sensor.lightning_last_packet
 ```
 
 [dashboard.yaml](../dashboard.yaml) is a complete setup with every option, for an Ecowitt WS90 received with ESPHome.
