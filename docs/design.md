@@ -33,13 +33,21 @@ field_names:
 - Names you can use: `wind`, `gust`, `wind_direction`, `beaufort`, `rain`, `humidity`, `absolute_humidity`, `dew_point`,
   `indoor_temperature`, `indoor_humidity`, `uv_index`, `iaq` (these are the standard), and `indoor_absolute_humidity`, `co2`, `voc`,
   `pressure`, `illuminance`, `solar_radiation`, `rain_24h`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
-  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`, `station_firmware`, `humidity_with_absolute`, `pollen`.
-- `humidity_with_absolute` shows the humidity and, smaller beside it, the absolute humidity. It can take the place of the two single fields.
+  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`, `station_firmware`, `humidity_with_absolute`,
+  `indoor_humidity_with_absolute`, `wind_with_gusts`, `pressure_with_trend`, `airing`, `pollen`.
+- `humidity_with_absolute` shows the humidity and, smaller beside it, the absolute humidity; `indoor_humidity_with_absolute` does the same for indoors. It can take the place of the two single fields.
   Without a sensor for the absolute humidity the card calculates it from temperature and humidity. With `value_symbols` the drop is left out if there is no room for it.
 
   ![Humidity with the absolute humidity beside it](../images/humidity_with_absolute.jpg)
 
 - `pollen` shows the two plants with the most pollen today, see [Pollen](pages.md#pollen).
+- `wind_with_gusts` shows the gusts beside the wind. They are orange when they exceed the wind by 18 km/h or more.
+- `pressure_with_trend` shows how much the pressure has changed in the last 3 hours (`trend_hours` under `forecast`). It is orange when the pressure falls by 3 hPa or more in 3 hours.
+  Without a pressure sensor the value comes from the weather entity.
+- `airing` compares the water in the air inside and outside: "Helps", "Little effect" (less than 1 g/m³ apart) or "Keep closed". It only looks at the humidity, not at CO₂ or the temperature.
+  Without sensors for the absolute humidity it is calculated from temperature and humidity.
+
+  ![Fields for wind with gusts, pressure with trend and airing](../images/new_fields.jpg)
 - For any other value enter the ID of its entity. Name, unit and icon come from Home Assistant; `field_names` gives it a shorter name.
 - Without `fields` the 12 standard fields are shown. If a sensor for `rain_24h` is selected, it takes the place of `rain`.
 

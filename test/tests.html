@@ -1640,11 +1640,70 @@
   both("the drop follows the relative humidity", {}, ["Luftfeuchte", "60", "10,3g/m³"], { value_symbols: true, fields: ["humidity", "humidity_with_absolute"], run: (card) => {
     const drops = [...card.shadowRoot.querySelectorAll(".moving.drop")], ids = drops.map((el) => el.querySelector("clipPath").id); equal(drops.map((el) => el.querySelector(".water").style.transform), ["scaleY(0.6)", "scaleY(0.6)"]); check(ids[0] !== ids[1], "the same name twice"); for (const [i, el] of drops.entries()) check(el.innerHTML.includes(`url(#${ids[i]})`), "the drop is not cut out");
   } });
-  test("humidity with absolute: in the list of the editor", () => { const editor = document.createElement("firehd8-weather-card-editor"); editor._setData({}); const all = editor._makeForm().schema.flatMap((s) => s.schema || []).find((s) => s.name === "fields").selector.select.options.map((o) => o.value); equal(all.filter((v) => v === "humidity_with_absolute").length, 1); });
-  const BOTH = "fields=wind,gust,wind_direction,beaufort,rain_24h,humidity_with_absolute,dew_point,pressure,indoor_temperature,indoor_humidity,uv_index,iaq";
+  // The same for the indoor humidity
+  const inside = (name, states, want, { run, fields = ["wind", "indoor_humidity_with_absolute"], ...more } = {}) => test(`humidity with absolute, indoors: ${name}`, () => withCard("firehd8-weather-card", { language: "de", entities: { humidity: "sensor.h", temperature: "sensor.t", indoor_humidity: "sensor.ih", indoor_temperature: "sensor.it", indoor_absolute_humidity: "sensor.ia", absolute_humidity: "sensor.a" }, fields, ...more },
+    makeHass({ "sensor.h": [90, { unit_of_measurement: "%" }], "sensor.t": [0, { unit_of_measurement: "°C" }], "sensor.a": [4.4, { unit_of_measurement: "g/m³" }], "sensor.ih": [60, { unit_of_measurement: "%" }], "sensor.it": [20, { unit_of_measurement: "°C" }], ...states }), async (card) => {
+      const all = [...card.shadowRoot.querySelectorAll(".beside")]; equal(all.map((el) => [el.closest(".cell").querySelector(".label").textContent.trim(), el.closest(".cell").querySelector("[data-v]").textContent, el.hidden ? null : el.textContent]), want); if (run) await run(card, all);
+    }));
+  inside("from the sensor", { "sensor.ia": [9.14, { unit_of_measurement: "g/m³" }] }, [["Innen Luftfeuchte", "60", "9,1g/m³"]], { run: (card, [el]) => {
+    const opened = []; card._moreInfo = (id) => opened.push(id); for (const target of [el.firstElementChild, el.closest(".cell").querySelector("[data-v]")]) target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal(opened, ["sensor.ia", "sensor.ih"]);
+  } });
+  inside("calculated without a sensor", {}, [["Innen Luftfeuchte", "60", "10,3g/m³"]]);
+  inside("calculated from °F", { "sensor.it": [68, { unit_of_measurement: "°F" }] }, [["Innen Luftfeuchte", "60", "10,3g/m³"]]);
+  inside("without the indoor temperature", { "sensor.it": ["unavailable", {}] }, [["Innen Luftfeuchte", "60", null]]);
+  inside("without the indoor humidity", { "sensor.ih": ["unavailable", {}] }, [["Innen Luftfeuchte", "–", null]]);
+  inside("both fields, each with its own values", {}, [["Luftfeuchte", "90", "4,4g/m³"], ["Innen Luftfeuchte", "60", "10,3g/m³"]], { value_symbols: true, fields: ["humidity", "indoor_humidity", "humidity_with_absolute", "indoor_humidity_with_absolute"], run: (card) => {
+    const drops = [...card.shadowRoot.querySelectorAll(".moving.drop")], ids = drops.map((el) => el.querySelector("clipPath").id); equal(drops.map((el) => el.querySelector(".water").style.transform), ["scaleY(0.9)", "scaleY(0.6)", "scaleY(0.9)", "scaleY(0.6)"]); equal(new Set(ids).size, 4, "names"); for (const [i, el] of drops.entries()) check(el.innerHTML.includes(`url(#${ids[i]})`), "the drop is not cut out");
+  } });
+  inside("not one of the standard fields", {}, [], { fields: [] });
+  // Wind with gusts, pressure with its trend, airing
+  const pairOf = (card, key) => { const el = card.shadowRoot.querySelector(`[data-beside="${key}"]`); return el.hidden ? null : [el.textContent.replace(/\s+/g, " "), el.classList.contains("fast")]; };
+  for (const [name, wind, gust, want] of [["calm", [0, "km/h"], [1.2, "km/h"], ["1,2Böen", false]], ["gusty", [22, "km/h"], [48.6, "km/h"], ["48,6Böen", true]], ["just below", [10, "km/h"], [27.9, "km/h"], ["27,9Böen", false]], ["m/s", [5, "m/s"], [10.1, "m/s"], ["10,1Böen", true]], ["two units", [36, "km/h"], [12, "m/s"], ["43,2Böen", false]], ["no gusts", [5, "km/h"], ["unavailable", ""], null]])
+    test(`wind with gusts: ${name}`, () => withCard("firehd8-weather-card", { language: "de", entities: { wind: "sensor.w", gust: "sensor.g" }, fields: ["wind_with_gusts"] }, makeHass({ "sensor.w": [wind[0], { unit_of_measurement: wind[1] }], "sensor.g": [gust[0], { unit_of_measurement: gust[1] }] }), (card) => {
+      equal(pairOf(card, "gust"), want); equal(card.shadowRoot.querySelector(".cell .label").textContent.trim(), "Wind"); let more = null; card._moreInfo = (id) => { more = id; }; if (want) { card.shadowRoot.querySelector(".beside b").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal(more, "sensor.g"); }
+    }));
+  test("wind with gusts: both windmills turn", () => withCard("firehd8-weather-card", { entities: { wind: "sensor.w", gust: "sensor.g" }, fields: ["wind", "wind_with_gusts"], value_symbols: true }, makeHass({ "sensor.w": [10, { unit_of_measurement: "km/h" }], "sensor.g": [12, { unit_of_measurement: "km/h" }] }), (card) => { card._updateValueSymbols(); equal([...card.shadowRoot.querySelectorAll(".blades")].map((el) => el.getAnimations().map((a) => a.playState)), [["running"], ["running"]]); }));
+  const trendOf = (name, states, callWS, want, { entities = { pressure: "sensor.p" }, ...more } = {}) => test(`pressure with trend: ${name}`, () => withCard("firehd8-weather-card", { language: "de", entities, fields: ["pressure_with_trend"], ...more }, makeHass(states, { callWS }), async (card) => {
+    await wait(60); const cell = card.shadowRoot.querySelector("#hpa").closest(".cell"), unit = cell.querySelector(".unit"); const trend = pairOf(card, "trend"), [, sign, number, hours] = /^(.) ([\d,]+)in (\d) h$/.exec(trend ? trend[0] : "") || [];
+    equal([card.shadowRoot.querySelector("#hpa").textContent, unit.textContent, trend && [sign, hours, trend[1]], cell.dataset.more], [want[0], want[1], want[2] && [want[2][0], want[2][2], want[2][3]], want[3]]); if (want[2]) near(parseFloat(number.replace(",", ".")), want[2][1], want[2][1] * 0.08 + 0.05, "change");
+  }));
+  // falling(change, now): in 24 hours, so an eighth of it in 3 hours
+  trendOf("falls", P(), falling(-14.4), ["1.015", "hPa", ["▼", 1.8, "3", false], "pressure"]);
+  trendOf("rises", P(), falling(9.6), ["1.015", "hPa", ["▲", 1.2, "3", false], "pressure"]);
+  trendOf("steady", P(), falling(-0.8), ["1.015", "hPa", ["►", 0.1, "3", false], "pressure"]);
+  trendOf("falls fast", P(996), falling(-36.8, 996), ["996", "hPa", ["▼", 4.6, "3", true], "pressure"]);
+  trendOf("rises fast: not orange", P(), falling(36.8), ["1.015", "hPa", ["▲", 4.6, "3", false], "pressure"]);
+  trendOf("inches of mercury", P(29.97, "inHg"), falling(-0.5, 29.97), ["29,97", "inHg", ["▼", 0.06, "3", false], "pressure"]);
+  trendOf("the altitude does not change the value", P(955), falling(-14.4, 955), ["955", "hPa", ["▼", 1.9, "3", false], "pressure"], { altitude: 500 });
+  trendOf("another period", P(), falling(-14.4), ["1.015", "hPa", ["▼", 3.6, "6", false], "pressure"], { forecast: { trend_hours: 6 } });
+  trendOf("while the history is loading", P(), () => new Promise(() => {}), ["1.015", "hPa", null, "pressure"]);
+  trendOf("without a value", P("unavailable"), falling(), ["–", "", null, "pressure"]);
+  trendOf("from the weather entity", { "weather.home": ["cloudy", { pressure: 1012, pressure_unit: "hPa" }] }, async () => ({}), ["1.012", "hPa", null, "pressure"], { entities: { weather: "weather.home" } });
+  const airField = (name, inside, outside, want, states = {}) => test(`airing field: ${name}`, () => withCard("firehd8-weather-card", { language: "de", entities: { indoor_absolute_humidity: "sensor.ia", absolute_humidity: "sensor.a", indoor_humidity: "sensor.ih", indoor_temperature: "sensor.it" }, fields: ["airing"] }, makeHass({ "sensor.ia": [inside], "sensor.a": [outside], ...states }), (card) => {
+    const el = card.shadowRoot.querySelector(".airtip"); equal([...el.querySelector(".quality").children].map((x) => x.textContent).concat(["helps", "closed"].filter((c) => el.classList.contains(c))), want); el.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal(card._page, "air");
+  }));
+  airField("helps", 9, 4.9, ["Hilft", "innen 9,0, außen 4,9 g/m³", "helps"]);
+  airField("hardly any effect", 9, 8.7, ["Kaum Wirkung", "innen 9,0, außen 8,7 g/m³"]);
+  airField("keep closed", 9, 15.2, ["Zu lassen", "innen 9,0, außen 15,2 g/m³", "closed"]);
+  airField("calculated inside", "unavailable", 4.9, ["Hilft", "innen 10,3, außen 4,9 g/m³", "helps"], { "sensor.ih": [60], "sensor.it": [20, { unit_of_measurement: "°C" }] });
+  airField("not known outside", 9, "unavailable", ["–", ""]);
+  test("new fields: not among the standard fields, in the list of the editor", () => withCard("firehd8-weather-card", {}, makeHass({}), (card) => {
+    equal([...card.shadowRoot.querySelectorAll(".beside, .airtip, #hpa")].length, 0); const editor = document.createElement("firehd8-weather-card-editor"); editor._setData({});
+    const all = editor._makeForm().schema.flatMap((s) => s.schema || []).find((s) => s.name === "fields").selector.select.options.map((o) => o.value); for (const key of ["wind_with_gusts", "pressure_with_trend", "airing"]) equal(all.filter((v) => v === key).length, 1, key);
+  }));
+  const TRIO = "fields=wind_with_gusts,wind_direction,beaufort,rain_24h,humidity_with_absolute,dew_point,pressure_with_trend,uv_index,indoor_temperature,indoor_humidity_with_absolute,airing,iaq";
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&symbols", "&symbols&case=extreme", "&case=extreme&lang=en", "&symbols&lang=en&theme=light&icons", "&all", "&case=missing", "&nosensors"]) view(`${TRIO}${more}`, size, async (card) => {
+    await wait(150); const labels = [...card.shadowRoot.querySelectorAll('[data-page="main"] .row .cell:not([data-more="wind_direction"])')].map((el) => [el.querySelector(".label").getBoundingClientRect(), el.querySelector(".value")]);
+    for (const [, value] of labels) check(value.scrollWidth <= value.clientWidth + 1, `"${value.textContent.trim()}" does not fit`);
+    // A label with its icon is a little higher; fields with a moving symbol have none
+    const level = (key) => card.shadowRoot.querySelector(`[data-page="main"] .label[data-t="${key}"]`).getBoundingClientRect().bottom; if (!/icons|all/.test(more)) for (const key of ["airing", "in_hum"]) near(level(key), size === NARROW && key === "in_hum" ? level("airing") : level(size === NARROW ? "in_hum" : "in_temp"), 1, `label of ${key}`);
+    for (const el of card.shadowRoot.querySelectorAll(".paired")) { const fit = Number(el.style.getPropertyValue("--fit")) || 1; check(fit >= 0.65, `too small: ${fit} for "${el.textContent}"`); }
+  });
+  test("humidity with absolute: in the list of the editor", () => { const editor = document.createElement("firehd8-weather-card-editor"); editor._setData({}); const all = editor._makeForm().schema.flatMap((s) => s.schema || []).find((s) => s.name === "fields").selector.select.options.map((o) => o.value); equal(all.filter((v) => /humidity_with_absolute$/.test(v)), ["humidity_with_absolute", "indoor_humidity_with_absolute"]); });
+  const BOTH = "fields=wind,gust,wind_direction,beaufort,rain_24h,humidity_with_absolute,dew_point,pressure,indoor_temperature,indoor_humidity_with_absolute,uv_index,iaq";
   for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&symbols", "&symbols&case=extreme", "&symbols&lang=en&theme=light&icons", "&all", "&symbols&case=missing"]) view(`${BOTH}${more}`, size, (card) => {
-    const el = card.shadowRoot.querySelector(".beside"), value = el.parentNode, drop = value.querySelector(".moving"); if (more.includes("missing")) { equal(el.hidden, true); return; }
-    check(value.scrollWidth <= value.clientWidth + 1, "the values do not fit"); check(el.getBoundingClientRect().height < value.getBoundingClientRect().height + 4, "higher than the value"); if (size !== NARROW && more.includes("symbols")) check(drop.getClientRects().length, "no drop");
+    const all = [...card.shadowRoot.querySelectorAll(".beside")]; equal(all.length, 2); for (const el of all) { const value = el.parentNode, drop = value.querySelector(".moving"); if (more.includes("missing")) { equal(el.hidden, el.dataset.beside === "absolute_humidity"); continue; }
+    check(value.scrollWidth <= value.clientWidth + 1, "the values do not fit"); check(el.getBoundingClientRect().height < value.getBoundingClientRect().height + 4, "higher than the value"); if (size !== NARROW && more.includes("symbols")) check(drop.getClientRects().length, "no drop"); }
   });
   /* Symbols beside the values */
   const moving = (name, states, more, run) => test(`value symbols: ${name}`, () => withCard("firehd8-weather-card", { entities: { wind: "sensor.w", gust: "sensor.g", rain_24h: "sensor.r", humidity: "sensor.h", indoor_temperature: "sensor.i", indoor_humidity: "sensor.j" }, value_symbols: true, ...more },

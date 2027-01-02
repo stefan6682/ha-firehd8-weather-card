@@ -5,6 +5,14 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.66.0 (2027-01-02)
+
+### Added
+- New field `indoor_humidity_with_absolute` for the Weather page: the indoor humidity in %, with the absolute humidity in g/m³ beside it. Add it to your fields in the editor; the standard fields stay as they are.
+- New field `wind_with_gusts`: the wind, with the gusts smaller beside it, in orange when they are much stronger than the wind.
+- New field `pressure_with_trend`: the air pressure, with its change in the last 3 hours beside it, in orange when it falls fast.
+- New field `airing`: whether airing makes the rooms drier, from the absolute humidity inside and outside.
+
 ## 1.65.0 (2027-01-02)
 
 ### Added

@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.65.0";
+const FHD8_VERSION = "1.66.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -64,7 +64,7 @@ const TEXT = {
     air: "Luft", history: "Verlauf", updated: "Aktualisiert",
     wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", rain24: "Regen 24 h", today: "Heute", east: "O",
     humidity: "Luftfeuchte", hum_both: "Luftfeuchte mit absoluter Feuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
-    in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
+    in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_both: "Innen Luftfeuchte mit absoluter Feuchte", wind_both: "Wind mit Böen", pressure_both: "Luftdruck mit Tendenz", airing: "Lüften", air_helps: "Hilft", air_closed: "Zu lassen", air_little: "Kaum Wirkung", air_in: "innen", air_out: "außen", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
     select_weather: "Bitte eine Wetter-Entität auswählen", nopressure: "Weder Luftdrucksensor noch Wetter-Entität ausgewählt", to_dark: "Dunkles Design", to_light: "Helles Design",
@@ -94,7 +94,7 @@ const TEXT = {
     air: "Air", history: "History", updated: "Updated",
     wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", rain24: "Rain 24 h", today: "Today", east: "E",
     humidity: "Humidity", hum_both: "Humidity with absolute humidity", abs: "Absolute humidity", dew: "Dew point",
-    in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
+    in_temp: "Indoor", in_hum: "Indoor humidity", in_both: "Indoor humidity with absolute humidity", wind_both: "Wind with gusts", pressure_both: "Pressure with trend", airing: "Airing", air_helps: "Helps", air_closed: "Keep closed", air_little: "Little effect", air_in: "inside", air_out: "outside", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
     select_weather: "Please select a weather entity", nopressure: "Neither a pressure sensor nor a weather entity selected", to_dark: "Dark design", to_light: "Light design",
@@ -257,6 +257,7 @@ const NAV_ICONS = {
 };
 const THERMOMETER = "M9.500 13.700V5.500a2.500 2.500 0 0 1 5 0v8.200a4.300 4.300 0 1 1-5 0zM12 9v8";
 const LABEL_ICONS = {
+  airing: "M4 3h16v18H4zM4 3l9 3v18l-9-3M10.500 14v2",
   pollen: "M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M12 9.500C8.500 6.500 9.500 3 12 3s3.500 3.500 0 6.500M14.500 12c3-3.500 6.500-2.500 6.500 0s-3.500 3.500-6.500 0M12 14.500c3.500 3 2.500 6.500 0 6.500s-3.500-3.500 0-6.500M9.500 12C6.500 15.500 3 14.500 3 12s3.500-3.500 6.500 0",
   temp: THERMOMETER, temp_max: THERMOMETER, temp_min: THERMOMETER,
   wind: "M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8M3 13.5h14.5a2.8 2.8 0 1 1-2.8 2.8M3 18h7",
@@ -330,7 +331,8 @@ const FIELDS = {
   illuminance: ["lux", 0], solar_radiation: ["solar", 0], rain_24h: ["rain24", 1], rain_rate: ["rate", 1], rain_week: ["week", 1], rain_month: ["month", 1],
   rain_year: ["year", 1], rain_total: ["total", 1], battery: ["battery", 2, "battery"], solar_storage: ["storage", 1],
   signal: ["signal", 0, "signal"], last_packet: ["last", 0], reception_rate: ["reception", 0], packets: ["packets", 0],
-  crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"], humidity_with_absolute: ["hum_both", 0], pollen: ["pollen"],
+  crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"], humidity_with_absolute: ["hum_both", 0], indoor_humidity_with_absolute: ["in_both", 0],
+  wind_with_gusts: ["wind_both", 1], pressure_with_trend: ["pressure_both"], airing: ["airing"], pollen: ["pollen"],
 };
 const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
 /** The standard fields; a sensor for the rain of the last 24 hours takes the place of the rain today. */
@@ -354,7 +356,11 @@ const BIN_COLORS = { blue: ["#338ced", "Blue", "Blau"], brown: ["#a8713d", "Brow
 const EVENT_SIGN = `<svg class="diary" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg>`;
 const binSign = (color) => `<svg class="bin" viewBox="0 0 24 24" aria-hidden="true"${color === "black" ? ` style="stroke:var(--label)"` : ""}><path fill="${(BIN_COLORS[color] || BIN_COLORS.grey)[0]}" d="M9 2.500h6v2h5v3H4v-3h5zM5.500 9h13l-1.200 12.500H6.700z"/></svg>`;
 const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
+const BESIDE = (key) => `<div class="beside" data-beside="${key}" hidden><b></b><small></small></div>`; // a second value, smaller beside the first, see _updatePairs()
+const PRESSURE_STEADY = 0.5, PRESSURE_DROP = 3; // hPa in 3 hours: less is steady; falling by this much is fast, the trend is orange
 const SPECIAL_FIELDS = {
+  pressure_with_trend: `<div class="cell" data-more="pressure"><div class="label" data-t="pressure"></div><div class="value"><span id="hpa"></span><span class="unit"></span>${BESIDE("trend")}</div></div>`,
+  airing: `<div class="cell" data-goto="air"><div class="label" data-t="airing"></div><div class="value iaq airtip"><svg viewBox="0 0 24 27" aria-hidden="true"><path/></svg><span class="quality"><b></b><small></small></span></div></div>`,
   pollen: `<div class="cell" data-pollen="line" role="button"><div class="label" data-t="pollen"></div><div class="value"><div class="topplants"></div></div></div>`,
   wind_direction: `<div class="cell" data-more="wind_direction">
       <svg class="compass" viewBox="-54 -54 108 108"><circle r="40"/><text y="-34">N</text><text y="46">S</text><text x="40" y="6" data-t="east"></text>
@@ -384,7 +390,9 @@ const VALUE_SYMBOLS = {
 const SYMBOL_OF = { wind: "mill", gust: "sock", rain: "gauge", rain_24h: "gauge", humidity: "drop", indoor_humidity: "drop", indoor_temperature: "thermometer" };
 const RAIN_FULL = 30, GUST_FULL = 40; // mm and km/h: the rain gauge is full, the windsock is horizontal
 const fieldCell = (key) => {
-  if (key === "humidity_with_absolute") return fieldCell("humidity").replace(/drop_humidity/g, "drop_both").replace(/<\/div><\/div>$/, `<div class="beside" hidden><b></b><small></small></div></div></div>`);
+  const [, relative] = /^((?:indoor_)?humidity)_with_absolute$/.exec(key) || [];
+  if (relative) return fieldCell(relative).split(`drop_${relative}`).join(`drop_${key}`).replace(/<\/div><\/div>$/, `${BESIDE(relative.replace("humidity", "absolute_humidity"))}</div></div>`);
+  if (key === "wind_with_gusts") return fieldCell("wind").replace(/<\/div><\/div>$/, `${BESIDE("gust")}</div></div>`);
   if (SPECIAL_FIELDS[key]) return SPECIAL_FIELDS[key];
   if (!FIELDS[key]) return `<div class="cell own" data-more="${key}" data-own="${key}"><div class="label"></div><div class="value"><span></span><span class="unit"></span></div></div>`;
   const [label, digits, symbol] = FIELDS[key];
@@ -620,7 +628,12 @@ const FHD8_STYLE = `<style>
   [data-more], [data-goto] { cursor: pointer; }
   .label { font-size: 1.7em; color: var(--label); white-space: nowrap; }
   .value { font-size: 5.2em; margin-top: .12em; white-space: nowrap; }
-  .beside { display: inline-block; vertical-align: middle; margin: -.3em 0 -.1em .25em; padding-left: .25em; border-left: 1px solid var(--dim); text-align: left; line-height: 1.1; } .beside[hidden] { display: none; }
+  .beside { display: inline-block; vertical-align: middle; margin: -.5em 0 -.5em .25em; padding-left: .25em; border-left: 1px solid var(--dim); text-align: left; line-height: 1.1; } .beside[hidden] { display: none; }
+  .value.paired { font-size: calc(5.2em * var(--fit, 1)); line-height: calc(1 / var(--fit, 1)); } .narrow .value.paired { font-size: calc(3.7em * var(--fit, 1)); }
+  .beside i { font-style: normal; font-size: .8em; color: var(--label); } .beside .moves { color: var(--blue); } .beside.fast b, .beside.fast i { color: var(--orange); }
+  .airtip::before { content: "\\200b"; } /* as high as a number, so that the label is level with the others */
+  .airtip svg { height: .62em; width: auto; flex: none; fill: none; stroke: var(--label); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .airtip.helps svg { stroke: var(--blue); } .airtip.closed svg { stroke: var(--orange); }
+  .airtip .quality { white-space: nowrap; margin-left: .5em; } .airtip b { display: block; font-weight: normal; font-size: 1.1em; } .airtip small { display: block; font-size: .67em; color: var(--label); margin-top: .15em; } .airtip small:empty, .narrow .airtip small { display: none; }
   .beside b { display: block; font-size: .46em; font-weight: normal; } .beside small { display: block; font-size: .31em; color: var(--unit); }
   .unit { font-size: .46em; margin-left: .15em; color: var(--unit); }
   .na { color: var(--na); }
@@ -1534,7 +1547,10 @@ class FireHd8PressureForecast extends HTMLElement {
       this.shadowRoot.innerHTML = `${style}${image(c.image_fit === "width" ? "fit-width" : "")}`;
       this.title = reported ? `${text} · ${condition.source}` : trend ? `${text} · ${fmt(current, 1)} hPa · ${t[trend.label]}${outlook.why ? ` · ${outlook.why}` : ""}${fog}` : text;
       this._card._iconShown();
-      if (this._card._icon === this) this._card._updateBackground(); // the kind of sunshine depends on the image
+      if (this._card._icon === this) {
+        this._card._updateBackground(); // the kind of sunshine depends on the image
+        this._card._updateTrend();
+      }
       return;
     }
     const from = current != null && !barometer ? ` · ${esc(this._hass.states[c.weather].attributes.friendly_name || c.weather)}` : ""; // not measured here
@@ -2939,6 +2955,12 @@ class FireHd8WeatherCard extends HTMLElement {
     return { text: found.map(([text], i) => (i ? text.charAt(0).toLowerCase() + text.slice(1) : text)).join(", "), color: found[0][1] };
   }
 
+  /** Water in the air in g/m³: the sensor first; only without one calculated from the temperature and the humidity. */
+  _insideWater() {
+    const v = this._num("indoor_absolute_humidity"), t = this._num("indoor_temperature"), humidity = this._num("indoor_humidity");
+    return v != null ? v : t == null || humidity == null ? null : waterInAir(toCelsius(t, this._unit("indoor_temperature")), humidity);
+  }
+
   /** Water in the air outside in g/m³: the sensor first, else calculated from the outdoor sensors, else from the weather entity. */
   _outsideWater() {
     const v = this._num("absolute_humidity"), t = this._num("temperature"), h = this._num("humidity");
@@ -4168,7 +4190,8 @@ class FireHd8WeatherCard extends HTMLElement {
   /** Battery and reception problems of the station, shown in the footer. */
   /** Weather page: windmill, windsock, rain gauge, drops and thermometer follow their values. */
   _updateValueSymbols() {
-    if (this._config.value_symbols !== true) return;
+    this._$$(".paired").forEach((el) => el.style.removeProperty("--fit"));
+    if (this._config.value_symbols !== true) { this._fitPairs(); return; }
     const part = (v) => Math.min(1, Math.max(0, v)), scale = (el, cls, v) => { el.querySelector(cls).style.transform = `scaleY(${part(v).toFixed(3)})`; };
     this._$$(".moving").forEach((el) => {
       const key = el.dataset.moving, v = this._num(key), kind = SYMBOL_OF[key], unit = this._unit(key), n = v == null ? 0 : v, speed = n * (KMH[unit] || 1);
@@ -4184,17 +4207,17 @@ class FireHd8WeatherCard extends HTMLElement {
       el.classList.remove("crowds");
       el.classList.toggle("crowds", value.scrollWidth > value.clientWidth + 1);
     });
+    this._fitPairs();
   }
   /** The windmill turns with the wind, and only while it can be seen. */
   _turnMill(el, speed) {
     if (!el.animate) return;
     const still = speed <= 0 || this._page !== "main" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!this._mill || this._mill.of !== el) {
+    if (!el._turning) {
       if (still) return;
-      if (this._mill) this._mill.turning.cancel();
-      this._mill = { of: el, turning: el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 4000, iterations: Infinity }) };
+      el._turning = el.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 4000, iterations: Infinity });
     }
-    const { turning } = this._mill;
+    const turning = el._turning;
     if (still) { if (turning.playState !== "paused") turning.pause(); return; }
     turning.playbackRate = Math.min(4, Math.max(0.3, speed / 10)); // goes on from where the blades are
     if (turning.playState !== "running") turning.play();
@@ -4398,6 +4421,66 @@ class FireHd8WeatherCard extends HTMLElement {
     unit.hidden = !unit.textContent;
   }
 
+  /** Fields with a second value beside the first: humidity with the absolute one, wind with gusts, pressure with its trend; and the field "airing". */
+  _updatePairs() {
+    const write = (el, v, unit, more) => {
+      el.hidden = v == null;
+      if (more) el.dataset.more = more; else delete el.dataset.more;
+      el.firstElementChild.textContent = v == null ? "" : this._fmt(v, 1);
+      el.lastElementChild.textContent = unit;
+    };
+    this._$$(".beside").forEach((el) => {
+      const key = el.dataset.beside, own = this._num(key) != null;
+      el.parentNode.classList.add("paired");
+      if (key === "trend") return;
+      if (key === "gust") {
+        const factor = (name) => KMH[this._unit(name)] || 1, wind = this._num("wind"), gust = this._num("gust"), v = gust == null ? null : this._unit("gust") === this._unit("wind") || wind == null ? gust : (gust * factor("gust")) / factor("wind");
+        el.classList.toggle("fast", gust != null && wind != null && gust * factor("gust") - wind * factor("wind") >= GUSTY);
+        write(el, v, TEXT[this._lang].gust, "gust");
+        return;
+      }
+      // Without a sensor the grams are calculated
+      const inside = key.startsWith("indoor"), v = own || this._num(inside ? "indoor_humidity" : "humidity") != null ? (inside ? this._insideWater() : this._outsideWater()) : null;
+      write(el, v, (own && this._unit(key)) || "g/m³", own ? key : "");
+    });
+    this._updateTrend(false);
+
+    const tip = this._$(".airtip");
+    if (!tip) return;
+    const t = TEXT[this._lang], inside = this._insideWater(), outside = this._outsideWater(), known = inside != null && outside != null, less = known ? inside - outside : 0;
+    const helps = known && less >= AIRING, closed = known && less <= -AIRING, [word, numbers] = tip.querySelector(".quality").children;
+    tip.classList.toggle("helps", helps);
+    tip.classList.toggle("closed", closed);
+    tip.querySelector("path").setAttribute("d", closed ? "M4 3h16v18H4zM12 3v18M14.500 11v2.500" : LABEL_ICONS.airing);
+    word.textContent = !known ? "–" : helps ? t.air_helps : closed ? t.air_closed : t.air_little;
+    numbers.textContent = known ? `${t.air_in} ${this._fmt(inside, 1)}, ${t.air_out} ${this._fmt(outside, 1)} g/m³` : "";
+  }
+
+  /** Field "pressure_with_trend": the barometer, or without one the weather entity, and the change that the weather image also knows. */
+  _updateTrend(alone = true) {
+    const value = this._$("#hpa"), now = this._icon && this._icon.now;
+    if (!value) return;
+    const v = this._num("pressure"), unit = this._unit("pressure") || "hPa", size = HPA[unit.toLowerCase()] || 1;
+    const el = value.parentNode.querySelector(".beside"), trend = v != null && now && now.trend, per3 = trend ? (trend.delta * 3) / now.hours : 0, steady = Math.abs(per3) < PRESSURE_STEADY;
+    value.textContent = v == null ? "–" : this._fmt(v, { inhg: 2, kpa: 1, psi: 1 }[unit.toLowerCase()] || 0);
+    value.classList.toggle("na", v == null);
+    value.nextElementSibling.textContent = v == null ? "" : unit;
+    el.hidden = !trend;
+    el.classList.toggle("fast", per3 <= -PRESSURE_DROP);
+    el.firstElementChild.innerHTML = trend ? `<i class="${steady ? "" : "moves"}">${steady ? "►" : per3 > 0 ? "▲" : "▼"}</i> ${this._fmt(Math.abs(trend.delta) / size, size > 5 ? 2 : 1)}` : "";
+    el.lastElementChild.textContent = trend ? `in ${now.hours} h` : "";
+    if (alone) this._updateValueSymbols(); // whether there is room
+  }
+
+  /** Two values that do not fit side by side become smaller. */
+  _fitPairs() {
+    this._$$(".paired").forEach((el) => {
+      if (!el.clientWidth) return; // another page is open
+      el.style.removeProperty("--fit");
+      for (let fit = 0.95; el.scrollWidth > el.clientWidth + 1 && fit > 0.5; fit -= 0.05) el.style.setProperty("--fit", fit.toFixed(2));
+    });
+  }
+
   _updateValues() {
     this._$$("[data-v]").forEach((el) => {
       const v = this._num(el.dataset.v);
@@ -4414,14 +4497,7 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     this._$$("[data-text]").forEach((el) => { el.textContent = text(el.dataset.text) || "–"; });
     this._$$("[data-own]").forEach((el) => this._updateOwn(el));
-    const beside = this._$(".beside");
-    if (beside) { // field "humidity_with_absolute": without a sensor the grams are calculated
-      const own = this._num("absolute_humidity") != null, v = own || this._num("humidity") != null ? this._outsideWater() : null;
-      beside.hidden = v == null;
-      if (own) beside.dataset.more = "absolute_humidity"; else delete beside.dataset.more;
-      beside.firstElementChild.textContent = v == null ? "" : this._fmt(v, 1);
-      beside.lastElementChild.textContent = (own && this._unit("absolute_humidity")) || "g/m³";
-    }
+    this._updatePairs();
     this._updateAlert();
     this._updateEvents();
     this._updateFrost();
@@ -7017,12 +7093,6 @@ class FireHd8AirCard extends FireHd8IndoorCard {
   _entityFor(key) {
     const e = this._config.entities;
     return e[key] || (key === "indoor_absolute_humidity" ? e.indoor_humidity : undefined);
-  }
-
-  /** Water in the air in g/m³: the sensor first; only without one calculated from the temperature and the humidity. */
-  _insideWater() {
-    const v = this._num("indoor_absolute_humidity"), t = this._num("indoor_temperature"), humidity = this._num("indoor_humidity");
-    return v != null ? v : t == null || humidity == null ? null : waterInAir(toCelsius(t, this._unit("indoor_temperature")), humidity);
   }
 
   _updateValues() {
