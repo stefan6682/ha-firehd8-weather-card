@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.65.0 (2027-01-02)
+
+### Added
+- Night line (`night_line`): at night the daylight line goes from sunset to sunrise and fills up as the night passes. With `sky_line` it also shows the length of the night. Off by default.
+- New field `humidity_with_absolute` for the Weather page: the humidity in %, with the absolute humidity in g/m³ beside it. Add it to your fields in the editor; the standard fields stay as they are.
+- New field `pollen` for the Weather page: the two plants with the most pollen today, with level bars. A tap opens the table of all plants. It uses the sensors selected under **Pollen**.
+
 ## 1.64.0 (2027-01-02)
 
 ### Added

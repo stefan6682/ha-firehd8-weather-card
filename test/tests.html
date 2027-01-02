@@ -599,7 +599,7 @@
     return withCard("firehd8-weather-card", { language: "de", sky_page: true, sky_line: true, ...more }, makeHass({ "sun.sun": ["above_horizon", {}] }, latitude == null ? {} : { config: { latitude, longitude, elevation } }), async (card) => {
       window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } };
       try {
-        const $ = (sel) => card.shadowRoot.querySelector(sel); card._pass = null; card._updateSun(); await run({ card, $, line: () => $("#daylight"), day: card._skyDay() });
+        const $ = (sel) => card.shadowRoot.querySelector(sel); card._pass = card._nightPass = null; card._updateSun(); await run({ card, $, line: () => $("#daylight"), day: card._skyDay() });
       } finally { window.Date = RealDate; }
     });
   });
@@ -620,6 +620,20 @@
   skyAt("names and next moon", [local(11, 20, 12), 50, zone(11)], ({ card, $ }) => { card._show("history", "sky"); const text = $(".skybox").textContent; check(/Zunehmender Mond/.test(text) && /Nächster Vollmond24\.12\./.test(text), text); });
   skyAt("without a location", [null], ({ card, $, line }) => { equal([card._skyDay(), card._moonUp, line().querySelector("em").textContent], [null, true, ""]); card._show("history", "sky"); equal($(".skybox").textContent, "In Home Assistant ist kein Standort eingestellt"); });
   skyAt("off by default", [local(5, 21, 12), 50, zone(5)], ({ $, line }) => equal([!!$(`[data-topic="sky"]`), !!$(".skybox"), line().querySelector("em").textContent, line().classList.contains("opens")], [false, false, "", false]), { sky_page: false, sky_line: false });
+  const NIGHT_LINE = { night_line: true }, lineText = (line) => [...line().querySelectorAll("span")].map((el) => el.textContent), filled = (line) => parseFloat(line().querySelector("b").style.width);
+  for (const [name, at, part] of [["at midnight", local(11, 24, 0), 50], ["in the evening", local(11, 23, 20), 25], ["in the morning", local(11, 24, 4), 75]]) skyAt(`night line ${name}`, [at, 50, zone(11)], ({ line, card, $ }) => {
+    const night = card._nightTimes(); near((night.set - night.rise) / H, 15.9, 0.15, "hours of the night"); near(filled(line), part, 2, "the part that has passed"); equal(lineText(line), [card._time(night.rise), card._time(night.set)]);
+    equal([line().classList.contains("by_night"), line().classList.contains("by_moon"), $(".moonsign").hasAttribute("hidden"), line().querySelector("em").textContent], [true, false, true, card._duration(night.set - night.rise)]); check(card._nightTimes() === night, "calculated again");
+  }, NIGHT_LINE);
+  skyAt("night line without the length", [local(11, 24, 0), 50, zone(11)], ({ line }) => equal([line().classList.contains("by_night"), line().querySelector("em").textContent], [true, ""]), { ...NIGHT_LINE, sky_line: false });
+  skyAt("night line by day: as before", [local(5, 21, 12), 50, zone(5)], ({ line, card, day }) => equal([line().classList.contains("by_night"), lineText(line), line().querySelector("em").textContent], [false, [card._time(day.rise), card._time(day.set)], card._duration(day.length)]), NIGHT_LINE);
+  skyAt("night line: the sun does not rise in the far north", [local(11, 21, 0), 75, zone(11)], ({ line, card }) => equal([card._nightTimes(), line().classList.contains("by_night")], [null, false]), NIGHT_LINE);
+  skyAt("night line: off by default", [local(11, 24, 0), 50, zone(11)], ({ line }) => equal([line().classList.contains("by_night"), filled(line) || 0, line().querySelector("em").textContent], [false, 0, ""]), { sky_line: false, sky_page: false });
+  for (const [state, hour, want] of [["below_horizon", 0, true], ["below_horizon", 23, true], ["above_horizon", 12, false]]) skyAt(`night line without a location, at ${hour}`, [local(11, 24, hour)], ({ line, card }) => {
+    const late = hour > 8 ? 1 : 0, sun = { next_rising: local(11, 24 + late, 8), next_setting: local(11, 24 + (hour > 16 ? 1 : 0), 16) }; card._hass = { ...card._hass, states: { ...card._hass.states, "sun.sun": { entity_id: "sun.sun", state, attributes: sun } } }; card._updateSun();
+    equal(line().classList.contains("by_night"), want); equal(lineText(line), want ? ["16:00", "08:00"] : ["08:00", "16:00"]); near(filled(line), { 0: 50, 23: 43.75, 12: 50 }[hour], 0.5, "the part that has passed");
+  }, NIGHT_LINE);
+  for (const size of [WIDE, NARROW]) for (const more of ["", "&sky&forecast&frost", "&sky&lang=en&theme=light"]) view(`scene=skynight&nightline${more}`, size, (card) => { const line = card.shadowRoot.querySelector("#daylight"); check(line.scrollWidth <= line.clientWidth + 1 && line.querySelector("i").clientWidth > 120, "no room for the line"); equal([line.classList.contains("by_night"), line.querySelector("b").clientWidth > 20], [true, true]); });
   for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["scene=skyday", "scene=skynight&lang=en&theme=light&records", "scene=skyday&icons&records"]) {
     view(`${more}&sky&forecast&page=history&topic=sky`, size, (card) => {
       const $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], box = $$(".skybox")[0].getBoundingClientRect();
@@ -1235,6 +1249,20 @@
     let more = null; card._moreInfo = (id) => { more = id; }; tap(".plants [data-more]"); equal(more, "sensor.p4"); tap(".pollens .close"); equal([$(".pollens").hidden, getComputedStyle($(".airtop")).display], [true, "flex"]);
     tap(".pollen"); card._show("main"); card._show("air"); equal($(".pollens").hidden, true);
   });
+  // field on the Weather page
+  const fieldOf = ($$) => $$(".topplants > *").map((el) => (el.matches(".bars3") ? el.getAttribute("aria-label") : el.textContent));
+  for (const [levels, want] of [[["1", "3", "2"], ["Erle", "hoch", "Esche", "mittel"]], [["0.5", "0", "0"], ["Birke", "keine bis gering"]], [["0", "0", "0"], ["Keine"]], [["unavailable", "unknown", "142"], ["–"]], [["unavailable", "0", "2"], ["Esche", "mittel"]], [["2", "2", "2"], ["Birke", "mittel", "Erle", "mittel"]]])
+    pollen(`field for ${levels.join(", ")}`, { "sensor.p": birch(levels[0]), "sensor.q": birch(levels[1], {}, "Pollenflug Erle 999"), "sensor.r": birch(levels[2], {}, "Pollenflug Esche 999") }, ({ card, $, $$ }) => { card._show("main"); equal(fieldOf($$), want); equal($(".topplants").classList.contains("one"), want.length < 4); for (const bar of $$(".topplants .bars3 i")) { const r = bar.getBoundingClientRect(); check(r.width > 2 && r.height > 3, "the bars are not visible"); } }, { fields: ["wind", "pollen"] });
+  pollen("field without sensors", {}, ({ $$ }) => equal(fieldOf($$), ["–"]), { fields: ["pollen"] });
+  pollen("field: not one of the standard fields", { "sensor.p": birch(3) }, ({ $ }) => equal($(".topplants"), null));
+  pollen("field follows the sensor", { "sensor.p": birch(3) }, ({ card, $$ }) => { card.hass = makeHass({ "sensor.p": birch(1) }); equal(fieldOf($$), ["Birke", "gering"]); }, { fields: ["pollen"] });
+  pollen("a tap on the field opens the table", { "sensor.p": birch(3) }, ({ card, $, tap }) => { card._show("main"); let more = null; card._moreInfo = (id) => { more = id; }; tap(".topplants b"); equal([card._page, $(".pollens").hidden, more], ["air", false, null]); }, { fields: ["pollen"] });
+  pollen("field: a name is not read as HTML", { "sensor.p": birch(3, {}, "<img src=x>") }, ({ $ }) => equal([$(".topplants img"), $(".topplants b").textContent], [null, "<img src=x>"]), { fields: ["pollen"] });
+  test("pollen: field in the list of the editor", () => { const editor = document.createElement("firehd8-weather-card-editor"); editor._setData({}); equal(editor._makeForm().schema.flatMap((s) => s.schema || []).find((s) => s.name === "fields").selector.select.options.filter((o) => o.value === "pollen").length, 1); });
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&lang=en&theme=light&icons", "&symbols&case=extreme", "&all", "&pollen=1"]) view(`page=main&pollen&fields=wind,gust,wind_direction,beaufort,rain_24h,humidity_with_absolute,pollen,pressure,indoor_temperature,indoor_humidity,uv_index,iaq${more}`.replace(/pollen&(.*)&pollen=1/, "pollen=1&$1"), size, (card) => {
+    const el = card.shadowRoot.querySelector(".topplants"), cell = el.closest(".cell"), r = el.getBoundingClientRect(), box = cell.getBoundingClientRect(), row = cell.parentNode.getBoundingClientRect(), label = (c) => c.querySelector(".label").getBoundingClientRect().bottom, near2 = [...cell.parentNode.children].find((c) => c.dataset.more === "pressure");
+    check(r.left >= box.left && r.right <= box.right && (!row.height || (r.top >= row.top && r.bottom <= row.bottom)) && r.top >= label(cell) - 3, "the plants stick out"); near(label(cell), label(near2), 1.5, "the label is not level with the next one"); for (const b of el.querySelectorAll("b")) check(b.scrollWidth <= b.clientWidth + 1, `"${b.textContent}" is cut off`); equal(el.querySelectorAll(".bars3").length, more.includes("pollen=1") ? 1 : 2);
+  });
   // line on the Weather page
   const lineOf = ($) => [$(".pollen_line").hidden ? null : $(".pollen_line").textContent.trim(), $(".pollen_line").dataset.level];
   for (const [levels, want] of [[["1.5", "1"], null], [["2", "1"], ["Birke mittel", "2"]], [["2", "2.5"], ["Erle mittel bis hoch", "3"]], [["3", "3"], ["Birke hoch", "3"]], [["unavailable", "0"], null], [["high", "low"], ["Birke hoch", "3"]]])
@@ -1597,6 +1625,26 @@
       equal([await tap("main", "temperature"), await tap("main", "temperature_max"), await tap("main", "wind"), await tap("main", "rain")], on ? ["history temperature", "history temperature", "history wind", "history rain"] : ["sensor.t", "sensor.t", "sensor.w", "sensor.r"]);
       equal([await tap("main", "humidity"), await tap("main", "uv_index"), await tap("history", "rain")], ["sensor.h", "sensor.u", "sensor.r"], "values without a chart, and values on the subpage");
     });
+  });
+  /* Humidity with the absolute humidity beside it */
+  const both = (name, states, want, { run, fields = ["wind", "humidity_with_absolute"], ...more } = {}) => test(`humidity with absolute: ${name}`, () => withCard("firehd8-weather-card", { language: "de", entities: { humidity: "sensor.h", temperature: "sensor.t", absolute_humidity: "sensor.a" }, fields, ...more }, makeHass({ "sensor.h": [60, { unit_of_measurement: "%" }], "sensor.t": [20, { unit_of_measurement: "°C" }], ...states }), async (card) => {
+    const el = card.shadowRoot.querySelector(".beside"), cell = el && el.closest(".cell"); equal(el && [cell.querySelector(".label").textContent.trim(), cell.querySelector("[data-v]").textContent, el.hidden ? null : el.textContent], want); if (run) await run(card, el);
+  }));
+  both("from the sensor", { "sensor.a": [4.94, { unit_of_measurement: "g/m³" }] }, ["Luftfeuchte", "60", "4,9g/m³"], { run: (card, el) => {
+    const opened = []; card._moreInfo = (id) => opened.push(id); for (const target of [el.firstElementChild, el.closest(".cell").querySelector("[data-v]")]) target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal(opened, ["sensor.a", "sensor.h"]);
+  } });
+  both("calculated without a sensor", {}, ["Luftfeuchte", "60", "10,3g/m³"], { run: (card, el) => equal(el.dataset.more, undefined) });
+  both("sensor not available: calculated", { "sensor.a": ["unavailable", {}] }, ["Luftfeuchte", "60", "10,3g/m³"]);
+  both("without the relative humidity", { "sensor.h": ["unavailable", {}] }, ["Luftfeuchte", "–", null]);
+  both("not one of the standard fields", {}, null, { fields: [] });
+  both("the drop follows the relative humidity", {}, ["Luftfeuchte", "60", "10,3g/m³"], { value_symbols: true, fields: ["humidity", "humidity_with_absolute"], run: (card) => {
+    const drops = [...card.shadowRoot.querySelectorAll(".moving.drop")], ids = drops.map((el) => el.querySelector("clipPath").id); equal(drops.map((el) => el.querySelector(".water").style.transform), ["scaleY(0.6)", "scaleY(0.6)"]); check(ids[0] !== ids[1], "the same name twice"); for (const [i, el] of drops.entries()) check(el.innerHTML.includes(`url(#${ids[i]})`), "the drop is not cut out");
+  } });
+  test("humidity with absolute: in the list of the editor", () => { const editor = document.createElement("firehd8-weather-card-editor"); editor._setData({}); const all = editor._makeForm().schema.flatMap((s) => s.schema || []).find((s) => s.name === "fields").selector.select.options.map((o) => o.value); equal(all.filter((v) => v === "humidity_with_absolute").length, 1); });
+  const BOTH = "fields=wind,gust,wind_direction,beaufort,rain_24h,humidity_with_absolute,dew_point,pressure,indoor_temperature,indoor_humidity,uv_index,iaq";
+  for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["", "&symbols", "&symbols&case=extreme", "&symbols&lang=en&theme=light&icons", "&all", "&symbols&case=missing"]) view(`${BOTH}${more}`, size, (card) => {
+    const el = card.shadowRoot.querySelector(".beside"), value = el.parentNode, drop = value.querySelector(".moving"); if (more.includes("missing")) { equal(el.hidden, true); return; }
+    check(value.scrollWidth <= value.clientWidth + 1, "the values do not fit"); check(el.getBoundingClientRect().height < value.getBoundingClientRect().height + 4, "higher than the value"); if (size !== NARROW && more.includes("symbols")) check(drop.getClientRects().length, "no drop");
   });
   /* Symbols beside the values */
   const moving = (name, states, more, run) => test(`value symbols: ${name}`, () => withCard("firehd8-weather-card", { entities: { wind: "sensor.w", gust: "sensor.g", rain_24h: "sensor.r", humidity: "sensor.h", indoor_temperature: "sensor.i", indoor_humidity: "sensor.j" }, value_symbols: true, ...more },

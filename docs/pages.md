@@ -141,6 +141,10 @@ With `pollen_line: true`, one line on the Weather page names the plant with the 
 
 ![Weather page with the line about pollen](../images/pollen_line.jpg)
 
+The Weather page can also show pollen as a field: add `pollen` to [your own fields](design.md#your-own-fields). It shows the two plants with the most pollen today, each with three level bars, or "None". A tap opens the table of all plants.
+
+![Weather page with pollen as a field](../images/pollen_field.jpg)
+
 ## Station page
 
 ![Station page](../images/station.jpg)

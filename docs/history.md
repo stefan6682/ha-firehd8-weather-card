@@ -110,6 +110,14 @@ With `sky_page: true` (in the editor under **Display → Graphics**), the Histor
 With `sky_line: true`, the [daylight line](design.md#graphics) (`daylight`) also shows the length of the day. At night it shows the moon from rise to set while it is up,
 otherwise the sun as before. A tap on the line opens the subpage Sky if that is switched on.
 
+### Daylight line at night
+
+![Daylight line from sunset to sunrise](../images/night_line.jpg)
+
+With `night_line: true`, the daylight line goes from sunset to sunrise at night and fills up as the night passes. By day it stays as it is.
+Together with `sky_line` it also shows the length of the night, and the moon is then only on the subpage Sky.
+Without a location in Home Assistant, the last sunset comes from `sun.sun` and can be off by a few minutes.
+
 No sensor is needed. The card calculates everything itself from the date and the location that is set in Home Assistant; the location is not sent anywhere.
 Like in Home Assistant, a higher altitude makes the sun rise a little earlier. Mountains and houses are not taken into account.
 

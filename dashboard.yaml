@@ -39,6 +39,7 @@ views:
         gust_band: false                        # wind chart: band from wind to gusts, gusty hours in orange
         sky_page: false                         # sun and moon as a subpage of the History page
         sky_line: false                         # daylight line: length of the day, and the moon at night
+        night_line: false                       # daylight line: at night from sunset to sunrise
         color_scales: false                     # colour scales below UV index and air quality
         colored_temperature: false              # blue when cold, orange when hot
         feels_like: false                       # what the temperature feels like, if it differs by 3 degrees or more

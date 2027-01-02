@@ -33,7 +33,13 @@ field_names:
 - Names you can use: `wind`, `gust`, `wind_direction`, `beaufort`, `rain`, `humidity`, `absolute_humidity`, `dew_point`,
   `indoor_temperature`, `indoor_humidity`, `uv_index`, `iaq` (these are the standard), and `indoor_absolute_humidity`, `co2`, `voc`,
   `pressure`, `illuminance`, `solar_radiation`, `rain_24h`, `rain_rate`, `rain_week`, `rain_month`, `rain_year`, `rain_total`, `battery`,
-  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`, `station_firmware`.
+  `solar_storage`, `signal`, `last_packet`, `reception_rate`, `packets`, `crc_errors`, `receiver_battery`, `station_firmware`, `humidity_with_absolute`, `pollen`.
+- `humidity_with_absolute` shows the humidity and, smaller beside it, the absolute humidity. It can take the place of the two single fields.
+  Without a sensor for the absolute humidity the card calculates it from temperature and humidity. With `value_symbols` the drop is left out if there is no room for it.
+
+  ![Humidity with the absolute humidity beside it](../images/humidity_with_absolute.jpg)
+
+- `pollen` shows the two plants with the most pollen today, see [Pollen](pages.md#pollen).
 - For any other value enter the ID of its entity. Name, unit and icon come from Home Assistant; `field_names` gives it a shorter name.
 - Without `fields` the 12 standard fields are shown. If a sensor for `rain_24h` is selected, it takes the place of `rain`.
 
@@ -97,6 +103,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `review_page` | `false` | A subpage with the [review](history.md#review) of each month and year on the History page |
 | `sky_page` | `false` | A subpage with [sun and moon](history.md#sun-and-moon) on the History page |
 | `sky_line` | `false` | In the daylight line the length of the day, and at night the [moon](history.md#sun-and-moon) |
+| `night_line` | `false` | At night the daylight line goes [from sunset to sunrise](history.md#daylight-line-at-night) |
 | `color_scales` | `false` | Colour scales below the UV index and the air quality |
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `feels_like` | `false` | What the temperature [feels like](#feels-like-temperature), below its unit |

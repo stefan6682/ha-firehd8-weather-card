@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.64.0";
+const FHD8_VERSION = "1.65.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -32,7 +32,7 @@ const DEFAULT_OPTIONS = {
   waste_colors: { paper: "blue", organic: "brown", residual: "grey", packaging: "yellow", glass: "green" },
   pollen_line: false, // on the Weather page, if a plant of "pollen" has at least a medium level today
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
-  value_symbols: false, wind_rose: false, gust_band: false, sunshine_hours: false, records: false, review_page: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  value_symbols: false, wind_rose: false, gust_band: false, sunshine_hours: false, records: false, review_page: false, sky_page: false, sky_line: false, night_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_clouds: true, background_glow: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
@@ -56,14 +56,14 @@ const NUMBER_LOCALES = {
 const EFFECTS = ["sunny", "light_shafts", "stars", "clouds", "dawn", "dusk", "moonlight", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "clouds", "glow", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
-  "value_symbols", "wind_rose", "gust_band", "sunshine_hours", "records", "review_page", "sky_page", "sky_line", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
+  "value_symbols", "wind_rose", "gust_band", "sunshine_hours", "records", "review_page", "sky_page", "sky_line", "night_line", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
     main: "Wetter", forecast: "Vorhersage", rooms: "Räume", next24: "Nächste 24 Stunden", rain_sum: "Regen", rain_chance: "Regen bis", rain_from: "ab", rain_until: "bis", rain_all: "für 24 Stunden", rain_none: "24 Stunden kein Regen", frost: "Frost ab", feels: "gefühlt", fc_loading: "Lade Vorhersage…", fc_none: "Keine Vorhersage von",
     air: "Luft", history: "Verlauf", updated: "Aktualisiert",
     wind: "Wind", gust: "Böen", direction: "Windrichtung", bft: "Windstärke (Bft)", rain: "Regen heute", rain24: "Regen 24 h", today: "Heute", east: "O",
-    humidity: "Luftfeuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
+    humidity: "Luftfeuchte", hum_both: "Luftfeuchte mit absoluter Feuchte", abs: "Absolute Feuchte", dew: "Taupunkt",
     in_temp: "Innen", in_hum: "Innen Luftfeuchte", in_abs: "Innen abs. Feuchte", iaq: "Luftqualität",
     co2: "CO₂-Äquivalent", voc: "VOC-Äquivalent", temp: "Temperatur", scale: "IAQ-Index",
     last24: "24 h", last7: "7 Tage", last30: "30 Tage", last365: "1 Jahr", per_day: "Regen pro Tag", per_month: "Regen pro Monat", this_month: "Dieser Monat", max: "max", min: "min", pressure: "Luftdruck", loading: "Lade Verlauf…", nodata: "Keine Daten",
@@ -93,7 +93,7 @@ const TEXT = {
     main: "Weather", forecast: "Forecast", rooms: "Rooms", next24: "Next 24 hours", rain_sum: "Rain", rain_chance: "Rain up to", rain_from: "from", rain_until: "until", rain_all: "for 24 hours", rain_none: "No rain for 24 hours", frost: "Frost from", feels: "feels like", fc_loading: "Loading forecast…", fc_none: "No forecast from",
     air: "Air", history: "History", updated: "Updated",
     wind: "Wind", gust: "Gusts", direction: "Wind direction", bft: "Wind force (Bft)", rain: "Rain today", rain24: "Rain 24 h", today: "Today", east: "E",
-    humidity: "Humidity", abs: "Absolute humidity", dew: "Dew point",
+    humidity: "Humidity", hum_both: "Humidity with absolute humidity", abs: "Absolute humidity", dew: "Dew point",
     in_temp: "Indoor", in_hum: "Indoor humidity", in_abs: "Indoor abs. humidity", iaq: "Air quality",
     co2: "CO₂ equivalent", voc: "VOC equivalent", temp: "Temperature", scale: "IAQ index",
     last24: "24 h", last7: "7 days", last30: "30 days", last365: "1 year", per_day: "Rain per day", per_month: "Rain per month", this_month: "This month", max: "max", min: "min", pressure: "Pressure", loading: "Loading history…", nodata: "No data",
@@ -257,6 +257,7 @@ const NAV_ICONS = {
 };
 const THERMOMETER = "M9.500 13.700V5.500a2.500 2.500 0 0 1 5 0v8.200a4.300 4.300 0 1 1-5 0zM12 9v8";
 const LABEL_ICONS = {
+  pollen: "M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M12 9.500C8.500 6.500 9.500 3 12 3s3.500 3.500 0 6.500M14.500 12c3-3.500 6.500-2.500 6.500 0s-3.500 3.500-6.500 0M12 14.500c3.500 3 2.500 6.500 0 6.500s-3.500-3.500 0-6.500M9.500 12C6.500 15.500 3 14.500 3 12s3.500-3.500 6.500 0",
   temp: THERMOMETER, temp_max: THERMOMETER, temp_min: THERMOMETER,
   wind: "M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8M3 13.5h14.5a2.8 2.8 0 1 1-2.8 2.8M3 18h7",
   gust: "M2 7.5h9.5A2.5 2.5 0 1 0 9 5M2 12h16.5A2.7 2.7 0 1 0 15.8 9.3M2 16.5h10.5A2.5 2.5 0 1 1 10 19",
@@ -329,7 +330,7 @@ const FIELDS = {
   illuminance: ["lux", 0], solar_radiation: ["solar", 0], rain_24h: ["rain24", 1], rain_rate: ["rate", 1], rain_week: ["week", 1], rain_month: ["month", 1],
   rain_year: ["year", 1], rain_total: ["total", 1], battery: ["battery", 2, "battery"], solar_storage: ["storage", 1],
   signal: ["signal", 0, "signal"], last_packet: ["last", 0], reception_rate: ["reception", 0], packets: ["packets", 0],
-  crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"],
+  crc_errors: ["crc", 0], receiver_battery: ["esp", 2, "battery"], humidity_with_absolute: ["hum_both", 0], pollen: ["pollen"],
 };
 const DEFAULT_FIELDS = Object.keys(FIELDS).slice(0, 12), MAX_FIELDS = 12;
 /** The standard fields; a sensor for the rain of the last 24 hours takes the place of the rain today. */
@@ -354,6 +355,7 @@ const EVENT_SIGN = `<svg class="diary" viewBox="0 0 24 24" aria-hidden="true"><p
 const binSign = (color) => `<svg class="bin" viewBox="0 0 24 24" aria-hidden="true"${color === "black" ? ` style="stroke:var(--label)"` : ""}><path fill="${(BIN_COLORS[color] || BIN_COLORS.grey)[0]}" d="M9 2.500h6v2h5v3H4v-3h5zM5.500 9h13l-1.200 12.500H6.700z"/></svg>`;
 const isEntity = (key) => /^[a-z_]+\.[a-z0-9_]+$/.test(key);
 const SPECIAL_FIELDS = {
+  pollen: `<div class="cell" data-pollen="line" role="button"><div class="label" data-t="pollen"></div><div class="value"><div class="topplants"></div></div></div>`,
   wind_direction: `<div class="cell" data-more="wind_direction">
       <svg class="compass" viewBox="-54 -54 108 108"><circle r="40"/><text y="-34">N</text><text y="46">S</text><text x="40" y="6" data-t="east"></text>
         <text x="-40" y="6">W</text><path id="needle" d="M0,-26 L-9,-46 L0,-41 L9,-46 Z"/><text class="name" id="dirname" y="8"></text></svg>
@@ -382,6 +384,7 @@ const VALUE_SYMBOLS = {
 const SYMBOL_OF = { wind: "mill", gust: "sock", rain: "gauge", rain_24h: "gauge", humidity: "drop", indoor_humidity: "drop", indoor_temperature: "thermometer" };
 const RAIN_FULL = 30, GUST_FULL = 40; // mm and km/h: the rain gauge is full, the windsock is horizontal
 const fieldCell = (key) => {
+  if (key === "humidity_with_absolute") return fieldCell("humidity").replace(/drop_humidity/g, "drop_both").replace(/<\/div><\/div>$/, `<div class="beside" hidden><b></b><small></small></div></div></div>`);
   if (SPECIAL_FIELDS[key]) return SPECIAL_FIELDS[key];
   if (!FIELDS[key]) return `<div class="cell own" data-more="${key}" data-own="${key}"><div class="label"></div><div class="value"><span></span><span class="unit"></span></div></div>`;
   const [label, digits, symbol] = FIELDS[key];
@@ -617,6 +620,8 @@ const FHD8_STYLE = `<style>
   [data-more], [data-goto] { cursor: pointer; }
   .label { font-size: 1.7em; color: var(--label); white-space: nowrap; }
   .value { font-size: 5.2em; margin-top: .12em; white-space: nowrap; }
+  .beside { display: inline-block; vertical-align: middle; margin: -.3em 0 -.1em .25em; padding-left: .25em; border-left: 1px solid var(--dim); text-align: left; line-height: 1.1; } .beside[hidden] { display: none; }
+  .beside b { display: block; font-size: .46em; font-weight: normal; } .beside small { display: block; font-size: .31em; color: var(--unit); }
   .unit { font-size: .46em; margin-left: .15em; color: var(--unit); }
   .na { color: var(--na); }
 
@@ -676,7 +681,7 @@ const FHD8_STYLE = `<style>
   .daylight_on .top + .row { border-top-color: transparent; }
   .daylight em { font-style: normal; font-size: 1.6em; margin-left: .8em; white-space: nowrap; } .daylight em:empty, .moonsign[hidden] { display: none; }
   .moonsign { --lit: #dfe6f2; --shade: #2b3340; flex: none; width: 2.4em; height: 2.4em; } .light .moonsign { --lit: #fff; --shade: #7f8fa9; } .daylight .moonsign { margin-right: .6em; }
-  .daylight.by_moon b { background: #a9b8d3; } .light .daylight.by_moon b { background: #6f82a3; }
+  .daylight.by_moon b, .daylight.by_night b { background: #a9b8d3; } .light .daylight.by_moon b, .light .daylight.by_night b { background: #6f82a3; }
   .daylight.opens { cursor: pointer; } .daylight.opens::before { content: ""; position: absolute; inset: -1.2em 0; }
   .compass { height: 9.8em; margin: 0 auto; } .compass_on .plain { display: none; }
   .compass circle { fill: none; stroke: var(--dim); stroke-width: 3; stroke-dasharray: 38.83 24; stroke-dashoffset: -12; } .compass path { fill: var(--mark); }
@@ -840,6 +845,9 @@ const FHD8_STYLE = `<style>
   .pollen { flex: 1.35; min-height: 0; display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); cursor: pointer; }
   .pollen header { display: flex; justify-content: space-between; font-size: 1.7em; color: var(--label); margin-bottom: .5em; } .pollen > div { display: flex; }
   .plant { flex: 1; min-width: 0; text-align: center; } .plant b, .plant span:not(.bars3), .plant small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; } .plant b { font-weight: normal; font-size: 2.4em; } .plant span:not(.bars3) { font-size: 1.8em; } .plant small { font-size: 1.5em; color: var(--label); }
+  .topplants { display: inline-grid; grid-template-columns: auto auto; gap: .1em .6em; align-items: center; text-align: left; font-size: .42em; line-height: 1.2; vertical-align: middle; margin: -.25em 0; } .topplants.one { font-size: .54em; } .narrow .topplants { font-size: .48em; }
+  .topplants b { font-weight: normal; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; } .topplants .bars3 { align-items: flex-end; gap: .14em; margin: 0; } .topplants .bars3 i { width: .36em; height: .76em; border-radius: .1em; } .topplants .bars3 i:first-child { height: .36em; } .topplants .bars3 i:nth-child(2) { height: .56em; }
+  .topplants em { font-style: normal; color: var(--label); grid-column: 1 / 3; }
   .bars3 { display: inline-flex; gap: .35em; vertical-align: middle; margin: .5em 0 .4em; } .bars3 i { width: 2.6em; height: 1em; border-radius: .3em; background: linear-gradient(90deg, var(--level) var(--part, 0%), var(--dim) 0); }
   .bars3[data-level="1"] { --level: #f5c518; } .bars3[data-level="2"] { --level: #fb8c00; } .bars3[data-level="3"] { --level: #e53935; } .light .bars3[data-level="1"] { --level: #d9a800; }
   .cell.instead, .with_pollen .row.three { display: none; } .with_pollen .cell.instead { display: block; } .with_pollen .row.two { grid-template-columns: repeat(3, 1fr); }
@@ -1734,6 +1742,7 @@ const FORM_LABELS = {
   value_symbols: ["Moving symbols beside wind, gusts, rain, humidity and indoor temperature", "Bewegte Symbole neben Wind, Böen, Regen, Luftfeuchte und Innentemperatur"],
   review_page: ["Review subpage of the History page: each month and the whole year", "Unterseite Rückblick im Verlauf: jeder Monat und das ganze Jahr"],
   sky_page: ["Sky subpage of the History page: sun and moon today", "Unterseite Himmel im Verlauf: Sonne und Mond heute"],
+  night_line: ["Daylight line: at night from sunset to sunrise", "Tageslichtlinie: nachts von Sonnenunter- bis -aufgang"],
   sky_line: ["Daylight line: length of the day, and the moon at night", "Tageslichtlinie: Tageslänge, und nachts der Mond"],
   gust_band: ["Wind chart: band from wind to gusts, gusty hours in orange", "Winddiagramm: Band vom Wind bis zu den Böen, böige Stunden in Orange"],
   pollen: ["Pollen sensors. The first four stand on the Air page, a tap shows all", "Pollensensoren. Die ersten vier stehen auf der Seite Luft, Antippen zeigt alle"],
@@ -2407,6 +2416,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _updatePollen() {
     this._updatePollenLine();
+    this._updatePollenField();
     const row = this._$(".pollen"), box = this._$(".pollens"), ids = this._config.pollen || [], t = TEXT[this._lang];
     if (!row) return;
     row.hidden = !ids.length;
@@ -2424,6 +2434,16 @@ class FireHd8WeatherCard extends HTMLElement {
       <div class="plants"><div class="days3" ${columns}><span></span>${days.map((day) => `<span>${day}</span>`).join("")}</div>${[...plants].sort((a, b) => sum(b) - sum(a)).map((p) =>
         `<div class="${sum(p) ? "" : "quiet"}" data-more="${esc(p.id)}" ${columns}><b>${esc(p.name)}</b>${p.days.slice(0, count).map((v) => this._pollenBars(v)).join("")}</div>`).join("")}</div>`);
     box.querySelector(".plants").scrollTop = top;
+  }
+
+  /** Field "pollen" of the Weather page: the two plants with the most pollen today. */
+  _updatePollenField() {
+    const el = this._$(".topplants");
+    if (!el) return;
+    const plants = (this._config.pollen || []).map((id) => this._plant(id)).filter((p) => p.days[0] != null), most = plants.filter((p) => p.days[0] > 0).sort((a, b) => b.days[0] - a.days[0]).slice(0, 2);
+    const none = TEXT[this._lang].pollen_level[0], html = most.map((p) => `<b>${esc(p.name)}</b>${this._pollenBars(p.days[0])}`).join("") || `<em>${plants.length ? none.charAt(0).toUpperCase() + none.slice(1) : "–"}</em>`;
+    el.classList.toggle("one", most.length < 2);
+    if (el._html !== html) { el._html = html; el.innerHTML = html; }
   }
 
   /** "Birch high" on the Weather page: the plant with the most pollen today, from a medium level on. */
@@ -3494,6 +3514,20 @@ class FireHd8WeatherCard extends HTMLElement {
     return rise != null && set != null && set > rise ? { rise, set } : null;
   }
 
+  /** The present night: { rise: last sunset, set: next sunrise }, so that the line fills up like by day. Null by day, and without a sunrise or sunset near the poles. */
+  _nightTimes() {
+    const p = this._place, now = Date.now(), old = this._nightPass;
+    if (!p) { // sun.sun knows the next sunset: the last one was about 24 h before
+      const s = this._hass.states["sun.sun"], rise = s && Date.parse(s.attributes.next_rising), set = s && Date.parse(s.attributes.next_setting) - 24 * HOUR;
+      return s && s.state === "below_horizon" && set <= now && rise > now ? { rise: set, set: rise } : null;
+    }
+    const key = [p.latitude, p.longitude, p.limit].join();
+    if (old && old.key === key && now >= old.from && now < old.until) return old.rise ? old : null;
+    const list = crossings((t) => sunHeight(t, p.latitude, p.longitude), now - 24 * HOUR, now + 24 * HOUR, p.limit), next = list.find((x) => x.t > now), last = list.filter((x) => x.t <= now).pop();
+    this._nightPass = { key, from: now, until: next ? next.t : now + HOUR, ...(next && last && next.up && !last.up ? { rise: last.t, set: next.t } : {}) };
+    return this._nightPass.rise ? this._nightPass : null;
+  }
+
   /** Location of Home Assistant, and the height at which sun and moon rise there: with refraction, and as in Home Assistant with its altitude. */
   get _place() {
     const { latitude, longitude, elevation } = (this._hass && this._hass.config) || {}, R = 6371000;
@@ -4066,15 +4100,17 @@ class FireHd8WeatherCard extends HTMLElement {
     this._updateTheme();
     if (c.daylight !== true) return;
     const el = this._$("#daylight"), today = c.sky_line === true ? this._skyDay() : null, place = this._place, now = Date.now();
-    const pass = today && sunHeight(now, place.latitude, place.longitude) < place.limit ? this._moonPass() : null; // at night the moon, if it is up
-    const times = pass || (today && today.rise && today.set > today.rise ? today : this._sunTimes());
+    const night = c.night_line === true ? this._nightTimes() : null;
+    const pass = !night && today && sunHeight(now, place.latitude, place.longitude) < place.limit ? this._moonPass() : null; // at night the moon, if it is up
+    const times = night || pass || (today && today.rise && today.set > today.rise ? today : this._sunTimes());
     this._$(".root").classList.toggle("daylight_on", !!times);
     if (!times) return;
     const moon = el.querySelector(".moonsign"), angle = pass ? String(Math.round(moonAngle(now))) : "";
     el.classList.toggle("by_moon", !!pass);
+    el.classList.toggle("by_night", !!night);
     el.classList.toggle("opens", !!this._$(`[data-topic="sky"]`));
     if (moon.dataset.angle !== angle) { moon.dataset.angle = angle; moon.toggleAttribute("hidden", !pass); moon.innerHTML = pass ? moonShape(10, Number(angle), place.latitude < 0) : ""; }
-    el.querySelector("em").textContent = today && !pass ? this._duration(today.length) : "";
+    el.querySelector("em").textContent = today && !pass ? this._duration(night ? night.set - night.rise : today.length) : "";
     const f = (Date.now() - times.rise) / (times.set - times.rise);
     const hm = (t) => this._time(t);
     const [from, to] = el.querySelectorAll("span");
@@ -4378,6 +4414,14 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     this._$$("[data-text]").forEach((el) => { el.textContent = text(el.dataset.text) || "–"; });
     this._$$("[data-own]").forEach((el) => this._updateOwn(el));
+    const beside = this._$(".beside");
+    if (beside) { // field "humidity_with_absolute": without a sensor the grams are calculated
+      const own = this._num("absolute_humidity") != null, v = own || this._num("humidity") != null ? this._outsideWater() : null;
+      beside.hidden = v == null;
+      if (own) beside.dataset.more = "absolute_humidity"; else delete beside.dataset.more;
+      beside.firstElementChild.textContent = v == null ? "" : this._fmt(v, 1);
+      beside.lastElementChild.textContent = (own && this._unit("absolute_humidity")) || "g/m³";
+    }
     this._updateAlert();
     this._updateEvents();
     this._updateFrost();

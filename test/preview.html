@@ -243,6 +243,7 @@
     const [from, to] = q.get("dim").split("-");
     Object.assign(graphics, { night_mode: true, night_from: from, night_to: to });
   }
+  if (q.has("nightline")) graphics.night_line = true; // ?scene=skynight&nightline : the daylight line from sunset to sunrise ; with &sky : and the length of the night
   if (q.has("band")) graphics.gust_band = true; // ?page=history&topic=wind&band : band from wind to gusts, with gusty hours
   // ?calendar : events of the next days at the top ; &calendar=open : as a list ; &calendar=one : a single one
   const eventDay = (days) => { const d = new Date(Date.now()); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
