@@ -36,6 +36,7 @@ views:
         station_symbols: true                   # battery and signal symbols (Station page)
         value_symbols: false                    # windmill, windsock, rain gauge, drops and thermometer beside the values
         wind_rose: false                        # wind rose beside the wind chart (History page, subpage Wind)
+        gust_band: false                        # wind chart: band from wind to gusts, gusty hours in orange
         sky_page: false                         # sun and moon as a subpage of the History page
         sky_line: false                         # daylight line: length of the day, and the moon at night
         color_scales: false                     # colour scales below UV index and air quality
@@ -45,8 +46,10 @@ views:
         lightning_line: false                   # last strike of a lightning sensor (entities lightning_count, lightning_distance, lightning_time)
         lightning_page: false                   # its subpage of the History page
         lightning_flash: false                  # lightning in the background only when there really was a strike
+        idle_view: "off"                        # large clock and weather without a touch: "off", night (only at night) or always
+        idle_view_after: 5                      # after this many minutes
         night_mode: false                       # dimmed and warm at night
-        # night_from: "22:00"                   # own times for night mode; without them sunset and sunrise
+        # night_from: "22:00"                   # own times for night mode and idle view; without them sunset and sunrise
         # night_to: "06:30"
         label_icons: false                      # small symbol beside each label
         animated_background: false              # sun, clouds, rain, snow, thunderstorm, fog and storm behind the Weather page

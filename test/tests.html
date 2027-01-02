@@ -1115,6 +1115,86 @@
     equal([moves.length, [...new Set(moves.map((m) => m.playbackRate.toFixed(1)))], moves.every((m) => m.playState === "running")], [7, [rate.toFixed(1)], true]);
   });
 
+  /* idle view, and the night hours it shares with the night mode */
+  const ALL_DAY = { night_from: "00:00", night_to: "23:59" }, NO_NIGHT = { night_from: new Date().getHours() === 3 ? "05:00" : "03:00", night_to: new Date().getHours() === 3 ? "05:01" : "03:01" };
+  const idle = (name, options, run) => test(`idle view: ${name}`, () => withCard("firehd8-weather-card", { entities: { temperature: "sensor.t", weather: "weather.home", warning: "sensor.warn" }, ...options },
+    makeHass({ "sensor.t": [7.2, { unit_of_measurement: "°C" }], "weather.home": ["rainy", { supported_features: 0 }], "sensor.warn": [0, { warning_count: 0 }], "sun.sun": ["above_horizon", { elevation: 20 }] }), async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), view = $(".idleview"), rest = (minutes) => { card._touched = Date.now() - minutes * 60000; card._tick(); return !view.hidden; };
+      await run({ card, $, view, rest, root: $(".root"), seen: (sel) => getComputedStyle($(sel)).display !== "none" });
+    }));
+  idle("off by default", {}, ({ rest }) => equal(rest(600), false));
+  for (const [name, options, want] of [["always, by day", { idle_view: "always", ...NO_NIGHT }, [true, false]], ["always, at night", { idle_view: "always", ...ALL_DAY }, [true, true]], ["only at night, by day", { idle_view: "night", ...NO_NIGHT }, [false, false]], ["only at night, at night", { idle_view: "night", ...ALL_DAY }, [true, true]],
+    ["only at night, the sun is up", { idle_view: "night" }, [false, false]]]) idle(name, options, ({ rest, root, seen }) => { equal([rest(4.9), rest(5.1), root.classList.contains("idle_night")], [false, ...want]); equal(seen(".night"), want[1], "warm colour"); });
+  idle("a time of its own", { idle_view: "always", idle_view_after: 30 }, ({ rest }) => equal([rest(29), rest(31)], [false, true]));
+  idle("the sun sets", { idle_view: "night" }, ({ card, rest }) => { const set = (state) => { card.hass = { ...card._hass, states: { ...card._hass.states, "sun.sun": { ...card._hass.states["sun.sun"], state } } }; return rest(60); }; equal([set("above_horizon"), set("below_horizon"), set("above_horizon")], [false, true, false]); });
+  idle("the night mode alone does not open it", { night_mode: true, ...ALL_DAY }, ({ rest, seen }) => equal([rest(600), seen(".night")], [false, true]));
+  idle("not in the editor", { idle_view: "always" }, ({ card, rest }) => { card.preview = true; equal(rest(600), false); });
+  idle("what it shows", { idle_view: "always", ...NO_NIGHT, language: "de" }, async ({ card, $, rest }) => {
+    rest(6); equal([$(".idletime").textContent, $(".idletemp").textContent.trim()], [card._time(Date.now()), "7,2°C"]); check($(".idledate").textContent.startsWith(new Date().toLocaleDateString("de", { weekday: "long" })), "no weekday");
+    check($(".idleimage firehd8-pressure-forecast").picture, "no image"); rest(7); equal($(".idleimage").children.length, 1); equal($(".idlealert").innerHTML, "");
+  });
+  idle("with AM and PM", { idle_view: "always", language: "en" }, ({ card, $, rest }) => { card._hass.locale.time_format = "12"; rest(6); equal([/^\d+:\d\d$/.test($(".idletime").firstChild.textContent), /^[AP]M$/i.test($(".idletime small").textContent)], [true, true]); });
+  idle("a tap only closes it", { idle_view: "always" }, ({ card, $, view, rest }) => {
+    let opened = 0; card._moreInfo = () => opened++; rest(6); $(".idletemp").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); equal([view.hidden, opened, rest(4)], [true, 0, false]);
+    rest(6); const end = new TouchEvent("touchend", { bubbles: true, composed: true, cancelable: true }); $(".idletime").dispatchEvent(end); equal([view.hidden, end.defaultPrevented], [true, true]);
+  });
+  idle("a touch starts the time again", { idle_view: "always" }, ({ card, $, view }) => { card._touched = 0; $("nav").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true })); card._tick(); equal(view.hidden, true); });
+  for (const query of ["", "&theme=light&lang=en&warn=3,1", "&theme=ha&grid&forecast", "&case=extreme", "&case=missing&warn=2", "&nosensors"]) for (const size of [WIDE, NARROW]) for (const kind of ["idle", "idle=night"]) test(`idle view: ${kind}${query} at ${size[0]} x ${size[1]}`, () => openView(`${kind}${query}`, size, (card) => {
+    const all = card.getBoundingClientRect(), box = card.shadowRoot.querySelector(".idleview"); check(!box.hidden, "not open");
+    for (const el of box.querySelectorAll(".idletime, .idledate, .idlenow, .idlealert")) { const r = el.getBoundingClientRect(); check(!r.width || (r.left >= all.left && r.right <= all.right && r.top >= all.top && r.bottom <= all.bottom), `${el.className} sticks out`); }
+    const parts = [...box.querySelectorAll(".idletime, .idledate, .idleimage, .idletemp, .idlerange, .idlealert")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => check(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, "parts overlap")));
+    check(!/undefined|NaN|null/.test(box.textContent), box.textContent);
+  }));
+
+  /* pollen */
+  const birch = (now, more = {}, name = "Pollenflug Birke 999") => [now, { friendly_name: name, ...more }];
+  const pollen = (name, sensors, run, config = {}) => test(`pollen: ${name}`, () => withCard("firehd8-weather-card", { language: "de", pollen: Object.keys(sensors), ...config }, makeHass(sensors), async (card) => {
+    const $ = (sel) => card.shadowRoot.querySelector(sel), $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], tap = (sel) => $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true })); card._show("air");
+    await run({ card, $, $$, tap, plants: () => $$(".plant").map((el) => [...el.children].filter((x) => !x.className).map((x) => x.textContent).join("|")), parts: (el) => [...el.querySelectorAll(".bars3 i")].map((i) => parseInt(i.style.getPropertyValue("--part"), 10)) });
+  }));
+  pollen("not without sensors", {}, ({ $ }) => equal([$(".pollen").hidden, $("[data-page=air]").classList.contains("with_pollen")], [true, false]));
+  for (const [now, next, text, level, parts] of [["0", 0, "keine|morgen keine", "1", [0, 0, 0]], ["0.5", 1, "keine bis gering|morgen ▲ gering", "1", [50, 0, 0]], ["1", 0, "gering|morgen ▼ keine", "1", [100, 0, 0]], ["1.5", 2.5, "gering bis mittel|morgen ▲ mittel bis hoch", "2", [100, 50, 0]], ["3.0", 3, "hoch|morgen hoch", "3", [100, 100, 100]],
+    ["unavailable", 1, "–|morgen gering", "1", [0, 0, 0]], ["-1", -1, "–", "1", [0, 0, 0]], ["moderate", "very_high", "mittel|morgen ▲ hoch", "2", [100, 100, 0]], ["142", null, "–", "1", [0, 0, 0]]]) pollen(`level ${now}, then ${next}`, { "sensor.p": birch(now, { state_tomorrow: next }) }, ({ $, plants, parts: p }) => {
+      equal(plants(), [`Birke|${text}`]); const bar = $(".plant .bars3 i").getBoundingClientRect(); check(bar.width > 5 && bar.height > 3, "the bars are not visible"); equal([$(".plant .bars3").dataset.level, p($(".plant"))], [level, parts]);
+    });
+  for (const [name, de, en] of [["Pollenflug Gräser 999", "Gräser", "Grasses"], ["Pollenflug-Gefahrenindex Pollenflug Beifuss 999", "Beifuß", "Mugwort"], ["Ash pollen level", "Esche", "Ash"], ["Tree pollen level", "Tree", "Tree"], ["Washington", "Washington", "Washington"]])
+    for (const language of ["de", "en"]) pollen(`name of "${name}" in ${language}`, { "sensor.p": birch(1, {}, name) }, ({ $ }) => equal($(".plant b").textContent, language === "de" ? de : en), { language });
+  pollen("a name of its own", { "sensor.p": birch(1) }, ({ $ }) => equal($(".plant b").textContent, "Birken"), { field_names: { "sensor.p": "Birken" } });
+  pollen("four in the row, all in the table", Object.fromEntries(["Hasel", "Erle", "Esche", "Birke", "Gräser", "Roggen"].map((name, i) => [`sensor.p${i}`, birch(i === 4 ? 3 : i === 1 ? 1 : 0, { state_tomorrow: i === 3 ? 2 : 0, state_in_2_days: 0 }, `Pollenflug ${name} 999`)])), ({ card, $, $$, tap }) => {
+    equal($$(".plant b").map((b) => b.textContent), ["Hasel", "Erle", "Esche", "Birke"]); check(/alle 6/.test($(".pollen header").textContent), "no hint"); tap(".pollen .plant");
+    equal([$(".pollens").hidden, getComputedStyle($(".airtop")).display], [false, "none"]); equal($$(".plants b").map((b) => b.textContent), ["Gräser", "Birke", "Erle", "Hasel", "Esche", "Roggen"]); equal($$(".days3 span").slice(1, 3).map((s) => s.textContent), ["Heute", "Morgen"]); equal($$(".plants > div")[1].querySelectorAll(".bars3").length, 3);
+    let more = null; card._moreInfo = (id) => { more = id; }; tap(".plants [data-more]"); equal(more, "sensor.p4"); tap(".pollens .close"); equal([$(".pollens").hidden, getComputedStyle($(".airtop")).display], [true, "flex"]);
+    tap(".pollen"); card._show("main"); card._show("air"); equal($(".pollens").hidden, true);
+  });
+  pollen("without the next days", { "sensor.p": birch(2), "sensor.q": birch(1, {}, "Pollenflug Erle 999") }, ({ $$, tap, plants }) => { equal(plants(), ["Birke|mittel", "Erle|gering"]); tap(".pollen"); equal($$(".days3 span").length, 2); });
+  test("pollen: no list", () => { let message = ""; try { document.createElement("firehd8-weather-card").setConfig({ pollen: "sensor.p" }); } catch (e) { message = e.message; } check(/pollen/.test(message), "no message"); });
+  for (const some of [true, false]) test(`pollen: values below ${some ? "with" : "without"} pollen`, () => withCard("firehd8-weather-card", { entities: { co2: "sensor.c", voc: "sensor.v", indoor_humidity: "sensor.h", indoor_temperature: "sensor.t" }, pollen: some ? ["sensor.p"] : [] }, makeHass({ "sensor.c": [600], "sensor.v": [1], "sensor.h": [45], "sensor.t": [21], "sensor.p": birch(1) }), (card) => {
+    card._show("air"); const seen = [...card.shadowRoot.querySelectorAll('[data-page="air"] .cell')].filter((el) => el.offsetWidth).map((el) => el.dataset.more);
+    equal(seen, some ? ["co2", "voc", "indoor_humidity"] : ["co2", "voc", "indoor_temperature", "indoor_humidity", "indoor_absolute_humidity"]);
+  }));
+  for (const size of [WIDE, NARROW]) for (const more of ["", "&lang=en&theme=light", "&pollen=2", "&pollen=open", "&pollen=open&lang=en&theme=light", "&case=extreme", "&icons"]) view(`page=air&pollen${more}`.replace("pollen&pollen", "pollen"), size);
+
+  /* wind chart as a band */
+  const bandOf = (card) => ["band", "gusty", "peak"].map((name) => card.shadowRoot.querySelectorAll(`[data-chart="wind"] .${name}`).length);
+  for (const size of [WIDE, NARROW]) for (const range of ["day", "week", "month", "year"]) for (const more of ["&lang=en", "&theme=light"]) view(`page=history&topic=wind&band&range=${range}${more}`, size, async (card) => {
+    await until(() => card.shadowRoot.querySelector(`[data-chart="wind"] .band`), "the band"); const [band, gusty, peak] = bandOf(card); equal([band > 0, gusty > 0, peak], [true, range === "day", 1]);
+    const svg = card.shadowRoot.querySelector(`[data-chart="wind"] svg`).getBoundingClientRect(), text = card.shadowRoot.querySelector(".peak").getBoundingClientRect(); check(text.left >= svg.left - 1 && text.right <= svg.right + 1 && text.top >= svg.top - 1, "the text is cut off");
+    const top = card.shadowRoot.querySelector('[data-fact="gust_max"]').textContent; check(top !== "–" && card.shadowRoot.querySelector(".peak").textContent.startsWith(top), `strongest gust: ${top}`);
+    equal(/Gusty|Böig/.test(card.shadowRoot.querySelector(`[data-chart="wind"] .chead`).textContent), range === "day");
+  });
+  view("page=history&band", WIDE, async (card) => { await until(() => bandOf(card)[0], "the band"); equal(bandOf(card)[2], 0); });
+  view("page=history&topic=wind", WIDE, async (card) => { await until(() => card.shadowRoot.querySelector(`[data-chart="wind"] svg`), "the chart"); equal(bandOf(card), [0, 0, 0]); });
+  for (const [unit, gust, want] of [["km/h", 27.9, false], ["km/h", 28, true], ["m/s", 14.9, false], ["m/s", 15, true], ["mph", 21, false], ["mph", 21.3, true]]) test(`gusty: wind 10, gusts ${gust} ${unit}`, () => withCard("firehd8-weather-card", { entities: { wind: "sensor.w", gust: "sensor.g" }, gust_band: true }, makeHass({ "sensor.w": [10, { unit_of_measurement: unit }], "sensor.g": [gust, { unit_of_measurement: unit }] }), (card) => equal(card._gusty({ wind: [10, null], gust: [gust, 99] }), [want, false])));
+
+  /* swiping */
+  view("extra=2&forecast&rooms", WIDE, async (card) => {
+    const swipe = (to) => { const el = card.shadowRoot.querySelector("footer"), touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 20 }); el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, composed: true, touches: [touch(400)], changedTouches: [touch(400)] })); el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, composed: true, touches: [], changedTouches: [touch(400 + to)] })); return card._page; };
+    const order = [...card.shadowRoot.querySelectorAll("nav button")].map((b) => b.dataset.goto), pages = order.slice(1).map(() => swipe(-200)); equal(pages, order.slice(1)); equal(swipe(-200), order[order.length - 1], "after the last page");
+    equal(order.slice(1).map(() => swipe(200)).reverse(), order.slice(0, -1)); equal(swipe(60), "main", "too short"); swipe(-200);
+    const page = card.shadowRoot.querySelector(`section[data-page="${card._page}"]`); check(page.classList.contains("from_right"), "no movement"); await until(() => !page.classList.contains("from_right"), "end of the movement");
+  });
+
   /* sunshine: beams behind an image with a sun, light shafts otherwise */
   const shine = ({ shown }) => [shown(".sunshine"), shown(".shafts")], BEAMS = [true, false], SHAFTS = [false, true], BRIGHT = { sun: 30, lux: 60000 }, FROM_ENTITY = { image_source: "weather" };
   for (const [sky, want] of [["sunny", BEAMS], ["partlycloudy", BEAMS], ["cloudy", SHAFTS], ["rainy", SHAFTS], ["lightning", SHAFTS], ["lightning-rainy", SHAFTS], ["windy", SHAFTS], ["snowy", SHAFTS], ["exceptional", SHAFTS]])

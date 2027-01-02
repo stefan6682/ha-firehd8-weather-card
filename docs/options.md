@@ -12,6 +12,7 @@
 |---|---|---|
 | `language` | `auto` | `auto` (follows Home Assistant), `de` or `en` |
 | `idle_return` | `60` | Seconds without a touch until the main page returns; `0` = never |
+| `idle_view`, `idle_view_after` | `off`, `5` | Large clock and weather after some minutes without a touch, see [Idle view](design.md#idle-view) |
 | `weather_icons` | `/local/weather_icons/` | Folder with the [weather images](forecast.md#weather-images); empty = the drawn images of the card |
 | `altitude` | `0` | Altitude of the pressure sensor in m; `0` if it already reports sea-level pressure |
 | `forecast_method` | `trend` | Forecast from the air pressure: `trend`, `zambretti` or `extended`, see [Forecast methods](forecast.md#forecast-methods) |
@@ -30,6 +31,7 @@
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | `lightning_line`, `lightning_page`, `lightning_flash` | `false` | What the card shows of a [lightning sensor](warnings.md#lightning-sensor) |
 | Graphics | – | Many switches, see [Graphics](design.md#graphics) |
+| `pollen` | – | List of pollen sensors for the Air page, see [Pollen](pages.md#pollen) |
 | `rooms` | – | Rooms with their thermostats and sensors, see [Rooms page](pages.md#rooms-page) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](pages.md#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen in a panel view. In other views its height follows from its width (8:5), and a [narrow card](design.md#narrow-card) is as high as it needs to be (YAML only) |

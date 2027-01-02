@@ -7,6 +7,7 @@
 - [Light design](#light-design)
 - [Colours of the Home Assistant theme](#colours-of-the-home-assistant-theme)
 - [Graphics](#graphics)
+- [Idle view](#idle-view)
 - [Animated background](#animated-background)
 - [Feels-like temperature](#feels-like-temperature)
 - [Narrow card](#narrow-card)
@@ -90,6 +91,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `moon_phase` | `true` | The real phase of the moon in the night image, calculated from the date |
 | `value_symbols` | `false` | Symbols beside wind, gusts, rain, humidity and indoor temperature on the Weather page that follow the value |
 | `wind_rose` | `false` | A [wind rose](history.md#wind-rose) on the Wind subpage of the History page |
+| `gust_band` | `false` | The wind chart as a [band from wind to gusts](history.md#gusts-as-a-band) |
 | `sunshine_hours` | `false` | [Hours of sunshine](history.md#hours-of-sunshine) on the Sun subpage of the History page |
 | `records` | `false` | A subpage with [records](history.md#records) on the History page |
 | `review_page` | `false` | A subpage with the [review](history.md#review) of each month and year on the History page |
@@ -99,8 +101,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | `colored_temperature` | `false` | The outdoor temperature in blue when cold and orange when hot |
 | `feels_like` | `false` | What the temperature [feels like](#feels-like-temperature), below its unit |
 | `night_mode` | `false` | The whole display dimmed and in warm colours at night |
-| `night_from` | sunset | Night mode starts at this time, e.g. `"22:00"` |
-| `night_to` | sunrise | Night mode ends at this time, e.g. `"06:30"` |
+| `night_from` | sunset | Night mode and the night of the [idle view](#idle-view) start at this time, e.g. `"22:00"` |
+| `night_to` | sunrise | They end at this time, e.g. `"06:30"` |
 | `label_icons` | `false` | A small symbol beside each label on the Weather, Air and Station pages and the subpages of the History page |
 | `animated_background` | `false` | The current weather moves behind the Weather page, see [Animated background](#animated-background) |
 
@@ -116,8 +118,7 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 
 *Night mode with all graphics switched on.*
 
-- `night_from` and `night_to` may go over midnight, and you can set only one of them. The visual editor shows them when night
-  mode is on (older versions of Home Assistant always show them).
+- `night_from` and `night_to` may go over midnight, and you can set only one of them.
 - `daylight` and `night_mode` (without own times) use the `sun.sun` entity of Home Assistant. It only knows the next sunrise and sunset,
   so a time that has passed today is taken from tomorrow and can be off by a few minutes.
 - The battery symbol is an estimate from the voltage: 2.2 to 3.0 V for the station, 3.3 to 4.15 V for the receiver.
@@ -127,6 +128,25 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 - `moon_phase` works with the four clear and cloudy night images of the [VClouds set](forecast.md#weather-images). In the thunderstorm image the
   moon is almost hidden and stays full. Other image sets are not changed. The moon in the drawn images is always a crescent.
 - Night mode darkens the picture, not the backlight of the tablet.
+
+## Idle view
+
+| By day | At night |
+|---|---|
+| ![Large clock with date, temperature and weather image](../images/idle.jpg) | ![The same, dark and in a warm colour](../images/idle_night.jpg) |
+
+After some time without a touch the card shows only the time, the date, the temperature with today's highest and lowest, and the weather image. A current [weather warning](warnings.md#weather-warnings) is shown too.
+A tap closes it and does nothing else.
+
+| Option | Default | Description |
+|---|---|---|
+| `idle_view` | `off` | `off`, `night` (only at night) or `always` (by day and at night) |
+| `idle_view_after` | `5` | Minutes without a touch until it opens |
+
+- At night it is dark and warm like the night mode, also with a light design. The night is the one of the night mode: `night_from` to `night_to`, without them from sunset to sunrise (needs `sun.sun`).
+  `night_mode` itself does not have to be on: that also dims the card while you use it.
+- With `night` the card comes back by itself in the morning.
+- The backlight of the tablet stays as it is. It does not open while the dashboard is being edited.
 
 ## Animated background
 

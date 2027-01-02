@@ -8,7 +8,7 @@
  * Weather image and forecast text come from the own barometer. No dependencies.
  */
 
-const FHD8_VERSION = "1.62.0";
+const FHD8_VERSION = "1.63.0";
 
 const DEFAULT_OPTIONS = {
   language: "auto", idle_return: 60, weather_icons: "/local/weather_icons/", altitude: 0, image_fit: "contain",
@@ -23,11 +23,13 @@ const DEFAULT_OPTIONS = {
   temperature_curve: true, minmax_scale: true, compass: true, daylight: true, rain_bars: true, station_symbols: true, moon_phase: true,
   tap_history: false, // a tap on a value of the Weather page opens its subpage of the History page, not its details in Home Assistant
   frost_warning: false, // "Frost from 02:00, -3°" on the Weather page, from the hourly forecast
+  idle_view: "off", // large clock and weather after idle_view_after minutes without a touch: "night" = only at night, "always"
+  idle_view_after: 5,
   feels_like: false, // below the unit of the temperature, if it differs by 3 degrees or more
   airing_tip: false, // Rooms page: whether airing helps in a room that is too humid
   lightning_line: false, lightning_page: false, lightning_flash: false, // with a lightning sensor: last strike on the Weather page, subpage of the History page, flashes of the background
   rain_soon: false, forecast_48h: false, // when it will rain, and 48 instead of 24 hours in the hourly forecast
-  value_symbols: false, wind_rose: false, sunshine_hours: false, records: false, review_page: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
+  value_symbols: false, wind_rose: false, gust_band: false, sunshine_hours: false, records: false, review_page: false, sky_page: false, sky_line: false, color_scales: false, colored_temperature: false, night_mode: false, label_icons: false, animated_background: false,
   // Conditions of the animated background, each with its own switch
   background_sunny: true, background_stars: true, background_clouds: true, background_glow: true, background_raindrops: true, background_rain: true, background_snow: true,
   background_thunderstorm: true, background_fog: true, background_wind: true,
@@ -51,7 +53,7 @@ const NUMBER_LOCALES = {
 const EFFECTS = ["sunny", "light_shafts", "stars", "clouds", "dawn", "dusk", "moonlight", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind"];
 const CONDITIONS = ["sunny", "stars", "clouds", "glow", "raindrops", "rain", "snow", "thunderstorm", "fog", "wind"].map((c) => `background_${c}`);
 const GRAPHICS = ["temperature_curve", "minmax_scale", "compass", "daylight", "rain_bars", "station_symbols", "moon_phase",
-  "value_symbols", "wind_rose", "sunshine_hours", "records", "review_page", "sky_page", "sky_line", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
+  "value_symbols", "wind_rose", "gust_band", "sunshine_hours", "records", "review_page", "sky_page", "sky_line", "color_scales", "colored_temperature", "feels_like", "night_mode", "label_icons", "animated_background"];
 
 const TEXT = {
   de: {
@@ -74,6 +76,8 @@ const TEXT = {
     lightning: "Blitz", storm: "Gewitter", storm_last: "Letzter Blitz", storm_time: "Zeit", storm_today: "Blitze heute", storm_near: "Nächster heute", storm_distance: "Entfernung", storm_hours: "Blitze pro Stunde", storm_days: "Blitze pro Tag", storm_months: "Blitze pro Monat", storm_none: "Keine Blitze in dieser Zeit", storm_closer: "Kommt näher", storm_away: "Zieht ab", storm_hour: "Letzte Stunde", storm_quiet: "Kein Gewitter", storm_lost: "Blitzsensor nicht verfügbar", ago: "vor # min", just_now: "gerade eben",
     sky_place: "In Home Assistant ist kein Standort eingestellt", moon_names: ["Neumond", "Zunehmende Sichel", "Erstes Viertel", "Zunehmender Mond", "Vollmond", "Abnehmender Mond", "Letztes Viertel", "Abnehmende Sichel"],
     warmest: "Höchste Temperatur", coldest: "Tiefste Temperatur", strongest: "Stärkste Böe", wettest: "Regenreichster Tag", high_pressure: "Höchster Luftdruck", low_pressure: "Tiefster Luftdruck",
+    pollen: "Pollen", pollen_today: "Pollen heute", pollen_all: "alle", tomorrow: "morgen", day_tomorrow: "Morgen", gusty: "Böig",
+    pollen_level: ["keine", "keine bis gering", "gering", "gering bis mittel", "mittel", "mittel bis hoch", "hoch"],
     rose: "Windrose", rose_dir: "Häufigste Richtung", rose_gust: "Stärkste Böe aus", rose_calm: "Windstill", rose_speed: "Windgeschwindigkeit", over: "über",
     rose_angle: "Für diesen Zeitraum braucht der Richtungssensor Grad und state_class: measurement_angle",
     highest: "Höchste", lowest: "Tiefste", sum: "Gesamt", rain_days: ["Regentag", "Regentage"], per_day_max: "Höchste pro Tag",
@@ -101,6 +105,8 @@ const TEXT = {
     lightning: "Lightning", storm: "Storm", storm_last: "Last strike", storm_time: "Time", storm_today: "Strikes today", storm_near: "Nearest today", storm_distance: "Distance", storm_hours: "Strikes per hour", storm_days: "Strikes per day", storm_months: "Strikes per month", storm_none: "No strikes in this time", storm_closer: "Coming closer", storm_away: "Moving away", storm_hour: "Last hour", storm_quiet: "No thunderstorm", storm_lost: "Lightning sensor not available", ago: "# min ago", just_now: "just now",
     sky_place: "No location is set in Home Assistant", moon_names: ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"],
     warmest: "Highest temperature", coldest: "Lowest temperature", strongest: "Strongest gust", wettest: "Wettest day", high_pressure: "Highest pressure", low_pressure: "Lowest pressure",
+    pollen: "Pollen", pollen_today: "Pollen today", pollen_all: "all", tomorrow: "tomorrow", day_tomorrow: "Tomorrow", gusty: "Gusty",
+    pollen_level: ["none", "none to low", "low", "low to medium", "medium", "medium to high", "high"],
     rose: "Wind rose", rose_dir: "Most frequent direction", rose_gust: "Strongest gust from", rose_calm: "Calm", rose_speed: "Wind speed", over: "over",
     rose_angle: "For this period, the direction sensor needs degrees and state_class: measurement_angle",
     highest: "Highest", lowest: "Lowest", sum: "Total", rain_days: ["rainy day", "rainy days"], per_day_max: "Highest per day",
@@ -174,10 +180,15 @@ const CHARTS = [
   // In its place after a tap on the sunshine today: hours per day or month, see _fetchSun()
   { id: "sunshine", series: [{ key: "sunshine", color: "var(--sun)" }], digits: 1, zero: true, minSpan: 2, bars: true, own: true, calc: true },
 ];
+const GUSTY = 18; // km/h: gusts that exceed the wind by this much (5 m/s) count as gusty
+// Pollen: plants of the DWD in German and English, and levels that other integrations report as a word
+const PLANTS = [["Hasel", "Hazel"], ["Erle", "Alder"], ["Esche", "Ash"], ["Birke", "Birch"], ["Gräser", "Grasses"], ["Roggen", "Rye"], ["Beifuß", "Mugwort"], ["Ambrosia", "Ragweed"]];
+const POLLEN_WORDS = { none: 0, keine: 0, "very low": 0.5, "sehr gering": 0.5, low: 1, gering: 1, niedrig: 1, moderate: 2, medium: 2, mittel: 2, "mäßig": 2, high: 3, hoch: 3, "very high": 3, "sehr hoch": 3 };
+const MAX_PLANTS = 4; // on the Air page; a tap shows all
 // Subpages of the History page: text key, chart, the sensors of which one is needed, and the values at the top (key, label, decimals)
 const TOPICS = {
   temperature: { label: "temp", chart: "temp", needs: ["temperature"], values: [["temperature", "temp", 1], ["temperature_max", "temp_max", 1], ["temperature_min", "temp_min", 1], ["humidity", "humidity", 0], ["dew_point", "dew", 1]] },
-  wind: { label: "wind", chart: "wind", needs: ["wind", "gust"], values: [["wind", "wind", 1], ["gust", "gust", 1], ["wind_direction", "direction"], ["beaufort", "bft"]] },
+  wind: { label: "wind", chart: "wind", needs: ["wind", "gust"], values: [["wind", "wind", 1], ["gust", "gust", 1], ["gust_max", "strongest", 1], ["wind_direction", "direction"], ["beaufort", "bft"]] },
   rain: { label: "rain_sum", chart: "rain", needs: ["rain", "rain_total"], values: [["rain", "rain", 1], ["rain_rate", "rate", 1], ["rain_week", "week", 1], ["rain_month", "month", 1], ["rain_year", "year", 1]] },
   lightning: { label: "storm", option: "lightning_page", needs: LIGHTNING, values: [] }, // its own chart
   sun: { label: "sun", chart: "sun", needs: ["solar_radiation", "illuminance"], values: [["illuminance", "lux", 0], ["solar_radiation", "solar", 0], ["sun_max", "sun_max", 0], ["uv_index", "uv", 0]] },
@@ -259,6 +270,7 @@ const LABEL_ICONS = {
   voc: "M8.500 3h7M10 3v6L4.800 18.700A1.500 1.500 0 0 0 6.200 21h11.600a1.500 1.500 0 0 0 1.400-2.300L14 9V3M7.500 15h9",
   lux: "M9 17a6.500 6.500 0 1 1 6 0v1.500H9zM10 21.500h4",
   sunshine: `${circle(12, 12, 4.5)}M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19`,
+  strongest: "M2 7.5h9.5A2.5 2.5 0 1 0 9 5M2 12h16.5A2.7 2.7 0 1 0 15.8 9.3M2 16.5h10.5A2.5 2.5 0 1 1 10 19",
   sun_max: "M6 5h12l3.500 13.500h-19zM12 5v13.500M4.300 11.700h15.400",
   solar: "M6 5h12l3.500 13.500h-19zM12 5v13.500M4.300 11.700h15.400",
   battery: BATTERY, esp: BATTERY, storage: `${BATTERY}M11.500 8.700l-3 3.500h4l-3 3.300`,
@@ -514,8 +526,10 @@ ${BACKGROUND}
       <div class="ticks"><span style="left:0">0</span><span style="left:28.57%">100</span><span style="left:42.86%">150</span>
         <span style="left:57.14%">200</span><span style="left:100%">350</span></div>
     </div>
-    <div class="row two">${cell("co2", "co2", 0)}${cell("voc", "voc", 2)}</div>
+    <div class="pollen" data-pollen="open" role="button" hidden></div>
+    <div class="row two">${cell("co2", "co2", 0)}${cell("voc", "voc", 2)}${cell("indoor_humidity", "in_hum", 0, "instead")}</div>
     <div class="row three">${cell("indoor_temperature", "in_temp", 1)}${cell("indoor_humidity", "in_hum", 0)}${cell("indoor_absolute_humidity", "in_abs", 1)}</div>
+    <div class="pollens" hidden></div>
   </section>
 
   <section data-page="history" hidden>
@@ -538,6 +552,13 @@ ${BACKGROUND}
     <nav><button data-goto="main" data-t="main"></button><button data-goto="forecast" data-t="forecast"></button><button data-goto="rooms" data-t="rooms"></button><button data-goto="air" data-t="air"></button><button data-goto="history" data-t="history"></button><button data-goto="station" data-t="station"></button></nav>
     <div class="clockbox"><svg class="theme" id="theme" viewBox="0 0 24 24" role="button" hidden><path/></svg><span class="clock" id="clock"></span></div>
   </footer>
+  <div class="idleview" hidden>
+    <div class="idletime"></div>
+    <div class="idledate"></div>
+    <div class="idlenow"><div class="idleimage"></div><div class="idletemp"><span data-v="temperature" data-d="1"></span><span class="unit" data-u="temperature"></span></div>
+      <div class="idlerange"><div><i class="max">▲</i><span data-v="temperature_max" data-d="1"></span>°</div><div><i class="min">▼</i><span data-v="temperature_min" data-d="1"></span>°</div></div></div>
+    <div class="idlealert"></div>
+  </div>
   <div class="night"></div>
 </div>`;
 
@@ -642,6 +663,24 @@ const FHD8_STYLE = `<style>
   .moving .blades { position: absolute; left: 7.5%; top: 0; height: 77.3%; fill: var(--blue); will-change: transform; } .moving .blades circle { fill: var(--label); }
   .moving .cloth { transform-origin: 7px 8px; } .moving .water { fill: var(--blue); transform-origin: 0 39px; } .moving.drop .water { fill-opacity: .5; transform-origin: 0 42px; } .moving .warmth { fill: var(--orange); } .moving .column { transform-origin: 0 33px; }
   .night { position: absolute; inset: 0; background: #c98a5a; mix-blend-mode: multiply; pointer-events: none; z-index: 10; }
+
+  /* idle view: covers everything; at night always dark, below the warm colour of the night mode */
+  .idleview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); color: var(--fg); cursor: pointer; animation: fhd8-appear .8s ease-out; white-space: nowrap; }
+  .root.ha .idleview { background: var(--ha-card-background, var(--card-background-color, #1c1c1c)); }
+  .idletime { font-size: 21em; font-weight: bold; letter-spacing: -.03em; line-height: .95; font-variant-numeric: tabular-nums; } .idletime small { font-size: .3em; font-weight: normal; letter-spacing: 0; margin-left: .25em; }
+  .idledate { font-size: 3.6em; color: var(--label); margin-top: .3em; }
+  .idlenow { display: flex; align-items: center; gap: 3em; margin-top: 3.5em; } .idleimage { width: 19em; height: 13em; filter: var(--edge, none); } .idleimage:empty { display: none; } .idleimage > * { display: block; height: 100%; }
+  .idletemp { font-size: 9em; } .idletemp .unit { font-size: .45em; vertical-align: .8em; color: var(--fg); } .idlerange { font-size: 3.4em; line-height: 1.5; } .idlerange i { font-style: normal; font-size: .6em; margin-right: .5em; vertical-align: .2em; }
+  .idlealert { max-width: 92%; margin-top: 2em; } .idlealert:empty { display: none; } .idlealert .alert { margin: 0; font-size: 2.4em; }
+  .narrow .idletime { font-size: 14em; } .narrow .idledate { font-size: 2.8em; } .narrow .idlenow { gap: 1.5em; } .narrow .idleimage { width: 14em; height: 10em; } .narrow .idletemp { font-size: 6.4em; } .narrow .idlerange { font-size: 2.6em; } .narrow .idlealert .alert { font-size: 2em; }
+  .idle_night .idleview { background: #000; --fg: #fff; --label: #b4b4b4; --moon1: #fbfbf4; --moon2: #cfd3d8; --moon3: #8d949e; --pale: #e6f1fb; --mist: #b4c1ce; --edge: none; }
+  .idle_night .idleview > * { opacity: .6; } .idle_night .idlerange i { color: inherit; } .idle_night .night { display: block; }
+  .idle_on > section, .idle_on > footer { visibility: hidden; } .idle_on .bg { display: none !important; } /* nothing moves below it */
+  @keyframes fhd8-appear { from { opacity: 0; } }
+  /* a swiped page comes in from its side */
+  .from_right, .from_left { --side: 30%; animation: fhd8-slide .25s ease-out; } .from_left { --side: -30%; }
+  @keyframes fhd8-slide { from { transform: translate3d(var(--side), 0, 0); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .idleview, .from_right, .from_left { animation: none; } }
 
   /* animated background; hidden pages do not animate */
   [data-page="main"] { position: relative; isolation: isolate; }
@@ -763,6 +802,20 @@ const FHD8_STYLE = `<style>
   .ticks { position: relative; height: 2.4em; color: var(--label); }
   .ticks span { position: absolute; top: .5em; font-size: 1.6em; transform: translateX(-50%); }
   .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
+
+  /* pollen: a row on the Air page, and all plants with the next days in place of the page */
+  .pollen { flex: 1.35; min-height: 0; display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); cursor: pointer; }
+  .pollen header { display: flex; justify-content: space-between; font-size: 1.7em; color: var(--label); margin-bottom: .5em; } .pollen > div { display: flex; }
+  .plant { flex: 1; min-width: 0; text-align: center; } .plant b, .plant span:not(.bars3), .plant small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; } .plant b { font-weight: normal; font-size: 2.4em; } .plant span:not(.bars3) { font-size: 1.8em; } .plant small { font-size: 1.5em; color: var(--label); }
+  .bars3 { display: inline-flex; gap: .35em; vertical-align: middle; margin: .5em 0 .4em; } .bars3 i { width: 2.6em; height: 1em; border-radius: .3em; background: linear-gradient(90deg, var(--level) var(--part, 0%), var(--dim) 0); }
+  .bars3[data-level="1"] { --level: #f5c518; } .bars3[data-level="2"] { --level: #fb8c00; } .bars3[data-level="3"] { --level: #e53935; } .light .bars3[data-level="1"] { --level: #d9a800; }
+  .cell.instead, .with_pollen .row.three { display: none; } .with_pollen .cell.instead { display: block; } .with_pollen .row.two { grid-template-columns: repeat(3, 1fr); }
+  .pollen_open > :not(.pollens) { display: none !important; }
+  .pollens { flex: 1; min-height: 0; display: flex; flex-direction: column; } .pollens header { flex: none; display: flex; align-items: center; justify-content: space-between; height: 4.8em; } .pollens header span { font-size: 2.2em; }
+  .pollens .close { flex: none; width: 6.4em; height: 4.8em; margin-right: -1.6em; padding: 1.3em 2.1em; cursor: pointer; fill: none; stroke: var(--label); stroke-width: 2; stroke-linecap: round; }
+  .plants { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; display: flex; flex-direction: column; } .plants::-webkit-scrollbar { display: none; }
+  .plants > div { flex: 1 0 4.6em; max-height: 6.5em; display: grid; align-items: center; border-top: 1px solid var(--line); } .plants > div > * { text-align: center; } .plants > div > :first-child { text-align: left; }
+  .plants > .days3 { flex: none; height: 3.2em; } .plants > .days3 span { font-size: 1.7em; color: var(--label); } .plants b { font-weight: normal; font-size: 2.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; } .plants .quiet b { color: var(--label); } .plants .bars3 { justify-content: center; margin: 0; }
 
   .charts { flex: 1; min-height: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 1.4em 2.4em; }
   .chart { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -889,6 +942,7 @@ const FHD8_STYLE = `<style>
   .narrow .minmax.with_strike { gap: 1.4em; } .narrow .mscale { display: none; }
   .narrow .sunshine { background-position: -44em -2em; background-repeat: no-repeat; background-size: 200em 200em; } .narrow .sunshine i { left: -12em; top: -41em; }
   .narrow .stars .meteor { left: 28em; }
+  .narrow .pollen { flex: 2.6; } .narrow .pollen > div { flex-wrap: wrap; gap: .9em 0; } .narrow .plant { flex: 1 0 50%; } .narrow .plants .bars3 i { width: 2.1em; }
   .narrow .airtop { flex: 2.2; } .narrow .airnum { font-size: 9em; } .narrow .airtext { font-size: 3em; }
   .narrow .charts { display: flex; flex-direction: column; gap: .7em; } .narrow .chart { flex: 1; } .narrow .chart.forecast { flex: 1.75; }
   .narrow .charts.one .rose { flex: 1.5; } .narrow .charts.one .rose.large { flex: 1; flex-direction: column; gap: 1em; } .narrow .rose.large .plot { flex: 1; } .narrow .rinfo { flex: none; } .narrow .rinfo p { padding: .5em 0; } .narrow .rinfo p b { font-size: 2.6em; }
@@ -1636,17 +1690,21 @@ const FORM_LABELS = {
   theme: ["Design", "Design"],
   theme_button: ["Button beside the clock to switch light and dark (designs Light and Automatic)", "Knopf neben der Uhr zum Umschalten von hell und dunkel (Design Hell und Automatisch)"],
   night_mode: ["Night mode: dimmed at night", "Nachtmodus: nachts gedimmt"],
-  night_from: ["Night mode from (empty: sunset)", "Nachtmodus von (leer: Sonnenuntergang)"],
-  night_to: ["Night mode until (empty: sunrise)", "Nachtmodus bis (leer: Sonnenaufgang)"],
+  night_from: ["Night from (empty: sunset)", "Nacht von (leer: Sonnenuntergang)"],
+  night_to: ["Night until (empty: sunrise)", "Nacht bis (leer: Sonnenaufgang)"],
   animated_background: ["Animated background on", "Animierter Hintergrund an"],
   value_symbols: ["Moving symbols beside wind, gusts, rain, humidity and indoor temperature", "Bewegte Symbole neben Wind, Böen, Regen, Luftfeuchte und Innentemperatur"],
   review_page: ["Review subpage of the History page: each month and the whole year", "Unterseite Rückblick im Verlauf: jeder Monat und das ganze Jahr"],
   sky_page: ["Sky subpage of the History page: sun and moon today", "Unterseite Himmel im Verlauf: Sonne und Mond heute"],
   sky_line: ["Daylight line: length of the day, and the moon at night", "Tageslichtlinie: Tageslänge, und nachts der Mond"],
+  gust_band: ["Wind chart: band from wind to gusts, gusty hours in orange", "Winddiagramm: Band vom Wind bis zu den Böen, böige Stunden in Orange"],
+  pollen: ["Pollen sensors. The first four stand on the Air page, a tap shows all", "Pollensensoren. Die ersten vier stehen auf der Seite Luft, Antippen zeigt alle"],
   sunshine_hours: ["Hours of sunshine on the Sun subpage of the History page", "Sonnenstunden auf der Unterseite Sonne im Verlauf"],
   records: ["Records as a subpage of the History page", "Rekorde als Unterseite im Verlauf"],
   wind_rose: ["Wind rose on the Wind subpage of the History page", "Windrose auf der Unterseite Wind im Verlauf"],
   label_icons: ["Symbols beside the labels", "Symbole neben den Beschriftungen"],
+  idle_view: ["Idle view: large clock and weather", "Ruheansicht: große Uhr und Wetter"],
+  idle_view_after: ["Idle view after this time without a touch", "Ruheansicht nach dieser Zeit ohne Berührung"],
   background_sunny: ["Sunshine (day)", "Sonnenschein (Tag)"],
   background_stars: ["Stars (clear night)", "Sterne (klare Nacht)"],
   background_clouds: ["Clouds (dry, without sunshine or a clear night)", "Wolken (trocken, ohne Sonnenschein oder klare Nacht)"],
@@ -1690,9 +1748,14 @@ function buildConfigForm(barometer = true) {
       { name: "", type: "expandable", title: l ? "Stationsseite: Bild und Modelle" : "Station page: picture and models", icon: "mdi:image-outline", flatten: true,
         schema: ["station_image", "station_name", "lightning_name", "receiver_name"].map((name) => ({ name, selector: { text: {} } })) },
       { name: "", type: "expandable", title: l ? "Grafik" : "Graphics", icon: "mdi:palette-outline", flatten: true,
-        schema: ["theme_button", ...GRAPHICS.filter((name) => name !== "animated_background")].flatMap((name) => [{ name, selector: { boolean: {} } },
-          // Shown while the switch is on; older versions of Home Assistant always show them
-          ...(name === "night_mode" ? ["night_from", "night_to"].map((time) => ({ name: time, selector: { time: { no_second: true } }, visible: { field: "night_mode", value: true } })) : [])]) },
+        schema: ["theme_button", ...GRAPHICS.filter((name) => !["animated_background", "night_mode"].includes(name))].map((name) => ({ name, selector: { boolean: {} } })) },
+      { name: "", type: "expandable", title: l ? "Ruheansicht und Nachtmodus" : "Idle view and night mode", icon: "mdi:weather-night", flatten: true,
+        schema: [
+          { name: "idle_view", selector: options([["off", "Off", "Aus"], ["night", "Only at night", "Nur nachts"], ["always", "By day and at night", "Tagsüber und nachts"]]) },
+          { name: "idle_view_after", selector: number(1, 240, "min") },
+          { name: "night_mode", selector: { boolean: {} } },
+          ...["night_from", "night_to"].map((name) => ({ name, selector: { time: { no_second: true } } })), // for both
+        ] },
       { name: "", type: "expandable", title: l ? "Animierter Hintergrund" : "Animated background", icon: "mdi:weather-partly-rainy", flatten: true,
         schema: [...["animated_background", ...CONDITIONS].map((name) => ({ name, selector: { boolean: {} } })),
           { name: "background_effect", selector: options([["auto", "Automatic", "Automatisch"], ["sunny", "Sunshine", "Sonnenschein"], ["light_shafts", "Sunshine, light shafts", "Sonnenschein, Lichtstrahlen"], ["stars", "Stars", "Sterne"], ["clouds", "Clouds", "Wolken"], ["dawn", "Dawn", "Morgenrot"], ["dusk", "Dusk", "Abendrot"], ["moonlight", "Moonlight", "Mondlicht"], ["raindrops", "A few raindrops", "Einzelne Regentropfen"], ["rain", "Rain", "Regen"],
@@ -1700,7 +1763,8 @@ function buildConfigForm(barometer = true) {
             ["fog", "Fog", "Nebel"], ["wind", "Storm", "Sturm"]]) }] },
     ] },
     { title: l ? "Sensoren" : "Sensors", schema: FORM_GROUPS.filter((g) => !g.keys.weather && !g.keys.warning).flatMap((g) => [group(g),
-      ...(g.keys.wind ? [{ name: "entities", type: "expandable", title: l ? "Luftdruck" : "Pressure", icon: "mdi:gauge", schema: [sensor("pressure")] }] : [])]) },
+      ...(g.keys.wind ? [{ name: "entities", type: "expandable", title: l ? "Luftdruck" : "Pressure", icon: "mdi:gauge", schema: [sensor("pressure")] }] : []),
+      ...(g.keys.iaq ? [{ name: "", type: "expandable", title: "Pollen", icon: "mdi:flower-pollen", flatten: true, schema: [{ name: "pollen", selector: { entity: { multiple: true, reorder: true, filter: [{ domain: "sensor" }] } } }] }] : [])]) },
     { title: l ? "Vorhersage & Warnungen" : "Forecast & warnings", schema: [
       ...FORM_GROUPS.filter((g) => g.keys.weather).map(group),
       { name: "", type: "expandable", title: l ? "Vorhersageseite: Stunden" : "Forecast page: hours", icon: "mdi:clock-outline", flatten: true,
@@ -1910,6 +1974,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!Array.isArray(fields)) throw new Error("fields: must be a list");
     const unknown = fields.find((key) => !FIELDS[key] && !isEntity(String(key)));
     if (unknown !== undefined) throw new Error(`fields: "${unknown}" is neither a known field nor an entity`);
+    if (config && config.pollen != null && !Array.isArray(config.pollen)) throw new Error("pollen: must be a list of sensors");
     const rooms = roomList(config, true), given = config && config.rooms;
     if (given != null && (!Array.isArray(given) || rooms.length < given.length)) throw new Error("rooms: must be a list, and every room needs a temperature sensor or a thermostat (climate)");
     for (const key of ["night_from", "night_to"]) {
@@ -2022,6 +2087,7 @@ class FireHd8WeatherCard extends HTMLElement {
     // The HA header may be hidden only after the card is shown: measure again
     this._fitTimers = [0, 300, 1500, 4000].map((ms) => setTimeout(this._onResize, ms));
     if (this._config) this._restartIdle();
+    this._touched = Date.now();
     this._themes = null; // the colours can be read from now on
     this._clockTimer = setInterval(() => this._tick(), 5000);
     this._histTimer = setInterval(() => { if (this._needsHistory()) this._fetchHistory(); }, 5 * 60000);
@@ -2122,6 +2188,7 @@ class FireHd8WeatherCard extends HTMLElement {
       else if (e.target.closest(".strike_line") && this._$(`[data-topic="lightning"]`)) this._show("history", "lightning");
       else if (e.target.closest("[data-review]")) this._openReview(e.target.closest("[data-review]").dataset.review);
       else if (e.target.closest("#daylight.opens")) this._show("history", "sky");
+      else if (e.target.closest("[data-pollen]")) this._openPollen(e.target.closest("[data-pollen]").dataset.pollen === "open");
       else if (e.target.closest("#rose")) this._openRose(!this._roseLarge);
       else if (e.target.closest("[data-sunshine]")) this._openSunshine();
       else if (heat) this._changeTarget(Number(heat.dataset.heat));
@@ -2137,6 +2204,7 @@ class FireHd8WeatherCard extends HTMLElement {
     watchPictures(root);
     this._$("#theme").addEventListener("click", () => this._switchTheme());
     root.addEventListener("pointerdown", () => this._restartIdle(), true);
+    this._bindIdleView(root);
     this._bindSwipe(root);
     if (this._$(".hplot")) this._bindScroll(this._$(".hplot")); // no Forecast page without a weather entity
     this._bindScroll(this._$(".topics"));
@@ -2155,6 +2223,7 @@ class FireHd8WeatherCard extends HTMLElement {
 
   _show(page, topic = "overview") {
     this._openAlerts(false);
+    this._openPollen(false);
     this._page = page;
     this._topic = this._$(`[data-topic="${topic}"]`) ? topic : "overview";
     this._reviewed = null;
@@ -2189,6 +2258,93 @@ class FireHd8WeatherCard extends HTMLElement {
     if (s > 0 && this._page !== "main") this._idleTimer = setTimeout(() => this._show("main"), s * 1000);
   }
 
+  /* ----- pollen ----- */
+
+  /** { id, name, days: [today, tomorrow, the day after], null = not known }. Levels from 0 to 3, as the DWD reports them: its sensors have the next days as attributes. */
+  _plant(id) {
+    const s = this._hass.states[id], a = (s && s.attributes) || {}, full = (this._config.field_names || {})[id] || a.friendly_name || id;
+    const level = (v) => {
+      if (v == null || v === "") return null;
+      const n = Number(v), word = POLLEN_WORDS[String(v).toLowerCase().replace(/[_-]/g, " ")];
+      return isNaN(n) ? (word == null ? null : word) : n >= 0 && n <= 3 ? n : null; // more than 3: another scale, such as grains per cubic metre
+    };
+    const known = PLANTS.find((names) => names.some((name) => new RegExp(`(^|[^\\p{L}])${name.replace("ß", "(ß|ss)")}($|[^\\p{L}])`, "iu").test(full)));
+    const name = (this._config.field_names || {})[id] || (known ? known[this._lang === "de" ? 0 : 1] : full.replace(/^(pollenflug|pollen)\s+/i, "").replace(/\s+(pollen|level|\d+)(?=\s|$)/gi, "")) || full;
+    return { id, name, days: [s && s.state, a.state_tomorrow, a.state_in_2_days].map(level) };
+  }
+
+  _pollenBars(v) {
+    const text = v == null ? "–" : TEXT[this._lang].pollen_level[Math.round(v * 2)];
+    return `<span class="bars3" data-level="${Math.max(1, Math.ceil(v || 0))}" title="${text}" aria-label="${text}">${[0, 1, 2].map((i) => `<i style="--part:${Math.round(Math.min(1, Math.max(0, (v || 0) - i)) * 100)}%"></i>`).join("")}</span>`;
+  }
+
+  _updatePollen() {
+    const row = this._$(".pollen"), box = this._$(".pollens"), ids = this._config.pollen || [], t = TEXT[this._lang];
+    if (!row) return;
+    row.hidden = !ids.length;
+    row.parentElement.classList.toggle("with_pollen", !!ids.length);
+    if (!ids.length) return;
+    const plants = ids.map((id) => this._plant(id)), write = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+    const text = (v) => (v == null ? "–" : t.pollen_level[Math.round(v * 2)]), ahead = plants.some((p) => p.days[1] != null);
+    write(row, `<header><span>${t.pollen_today}</span>${ids.length > MAX_PLANTS ? `<span>${t.pollen_all} ${ids.length} ›</span>` : ""}</header><div>${plants.slice(0, MAX_PLANTS).map(({ name, days: [now, next] }) =>
+      `<div class="plant"><b>${esc(name)}</b>${this._pollenBars(now)}<span>${text(now)}</span>${ahead ? `<small>${t.tomorrow} ${next == null || now == null || next === now ? "" : next > now ? "▲ " : "▼ "}${text(next)}</small>` : ""}</div>`).join("")}</div>`);
+    if (box.hidden) return;
+    const count = [2, 1, 0].find((i) => !i || plants.some((p) => p.days[i] != null)) + 1, columns = `style="grid-template-columns:minmax(0,1.2fr) repeat(${count},minmax(0,1fr))"`, sum = (p) => Math.max(...p.days.map((v) => v || 0));
+    const days = [t.today, t.day_tomorrow, new Date(new Date().setHours(12) + 2 * DAY).toLocaleDateString(this._lang, { weekday: "long" })].slice(0, count), top = box.querySelector(".plants") ? box.querySelector(".plants").scrollTop : 0;
+    // What flies most stands first
+    write(box, `<header><span>${t.pollen}</span><svg class="close" data-pollen="" role="button" viewBox="0 0 24 24" aria-label="${t.close}"><path d="M3 3l18 18M21 3L3 21"/></svg></header>
+      <div class="plants"><div class="days3" ${columns}><span></span>${days.map((day) => `<span>${day}</span>`).join("")}</div>${[...plants].sort((a, b) => sum(b) - sum(a)).map((p) =>
+        `<div class="${sum(p) ? "" : "quiet"}" data-more="${esc(p.id)}" ${columns}><b>${esc(p.name)}</b>${p.days.slice(0, count).map((v) => this._pollenBars(v)).join("")}</div>`).join("")}</div>`);
+    box.querySelector(".plants").scrollTop = top;
+  }
+
+  /** All plants in place of the Air page; closed by the cross, or together with the page. */
+  _openPollen(open) {
+    const box = this._$(".pollens");
+    if (!box || box.hidden === !open) return;
+    box.hidden = !open;
+    box.parentElement.classList.toggle("pollen_open", open);
+    if (open) this._updatePollen();
+  }
+
+  /* ----- idle view ----- */
+
+  _bindIdleView(root) {
+    const view = this._$(".idleview");
+    this._idleOpen = false;
+    root.classList.remove("idle_on", "idle_night");
+    if (!["night", "always"].includes(this._config.idle_view)) return;
+    for (const type of ["pointerdown", "pointermove", "wheel", "keydown"]) root.addEventListener(type, () => { this._touched = Date.now(); }, { capture: true, passive: true });
+    const wake = (e) => { e.stopPropagation(); this._touched = Date.now(); this._updateIdleView(); };
+    view.addEventListener("click", wake);
+    view.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true }); // no swipe
+    view.addEventListener("touchend", (e) => { if (e.cancelable) e.preventDefault(); wake(e); }); // or the same tap would also hit what is below
+  }
+
+  /** Opens it after the set time without a touch, and closes it after a touch, or in the morning if it is only for the night. */
+  _updateIdleView() {
+    const c = this._config, view = this._$(".idleview"), root = this._$(".root"), night = this._isNight;
+    if (!view || !this._hass) return;
+    const wanted = c.idle_view === "always" || (c.idle_view === "night" && night);
+    const open = wanted && !this._preview && Date.now() - (this._touched || 0) >= Math.max(0, Number(c.idle_view_after) || DEFAULT_OPTIONS.idle_view_after) * 60000;
+    if (open !== this._idleOpen) {
+      this._idleOpen = open;
+      view.hidden = !open;
+      root.classList.toggle("idle_on", open);
+      // Made only when it is needed: it asks for the history of the air pressure
+      const e = c.entities, box = view.querySelector(".idleimage");
+      if (open && !box.firstChild && (e.pressure || e.weather)) this._addForecast(box, "icon");
+    }
+    root.classList.toggle("idle_night", open && night);
+    if (!open) return;
+    const now = new Date(), [, before, time, after] = /^(\D*?)\s*(\d.*\d)\s*(\D*)$/.exec(this._time(now)) || [0, "", this._time(now), ""], small = (text) => (text ? `<small>${esc(text)}</small>` : "");
+    const write = (sel, html) => { const el = view.querySelector(sel); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
+    write(".idletime", `${small(before)}${esc(time)}${small(after)}`);
+    write(".idledate", esc(`${now.toLocaleDateString(this._lang, { weekday: "long" })}, ${this._date(now, { year: true })}`));
+    const alert = this._$(".alert");
+    write(".idlealert", alert.hidden ? "" : alert.outerHTML);
+  }
+
   _bindSwipe(root) {
     let start = null;
     // Dragging a control of an extra card must not change the page either
@@ -2204,7 +2360,11 @@ class FireHd8WeatherCard extends HTMLElement {
       if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
       const pages = ["main", ...(this._config.entities.weather ? ["forecast"] : []), ...(this._config.rooms.length ? ["rooms"] : []), "air", "history", "station", ...Object.keys(this._extras)];
       const next = pages[pages.indexOf(this._page) + (dx < 0 ? 1 : -1)];
-      if (next) this._show(next);
+      if (!next) return;
+      this._show(next);
+      const page = this._$(`section[data-page="${next}"]`), side = dx < 0 ? "from_right" : "from_left";
+      page.classList.add(side);
+      setTimeout(() => page.classList.remove(side), 300);
     }, { passive: true });
   }
 
@@ -3663,10 +3823,12 @@ class FireHd8WeatherCard extends HTMLElement {
 
   get _sunState() { return (this._hass.states["sun.sun"] || {}).state || ""; }
 
-  /** Night mode is on now: from night_from to night_to, by default from sunset to sunrise. */
-  get _dimmed() {
+  /** Night mode is on now. */
+  get _dimmed() { return this._config.night_mode === true && this._isNight; }
+
+  /** From night_from to night_to, by default from sunset to sunrise. */
+  get _isNight() {
     const c = this._config;
-    if (c.night_mode !== true) return false;
     let from = minuteOfDay(c.night_from), to = minuteOfDay(c.night_to);
     const minute = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
     if (from == null || to == null) {
@@ -4094,6 +4256,7 @@ class FireHd8WeatherCard extends HTMLElement {
       this._$("#uvdot").style.background = uv == null ? "#777" : UV_COLORS[uvLevel(uv)];
       this._$("#uvtext").textContent = uv == null ? "–" : TEXT[this._lang].uv_level[uvLevel(uv)];
     }
+    this._updatePollen();
     this._updateWarning();
     if (this._needsRainSums()) this._fetchRainSums();
     if (this._needsRain24()) this._fetchRain24();
@@ -4128,6 +4291,7 @@ class FireHd8WeatherCard extends HTMLElement {
     if (this._fc && this._fc.hour !== new Date().setMinutes(0, 0, 0)) this._drawForecast(); // the next hour has begun
     const d = new Date();
     el.textContent = `${this._date(d, { year: true, weekday: true })}  ${this._time(d)}`;
+    this._updateIdleView();
   }
 
   /* ----- history charts ----- */
@@ -4135,7 +4299,14 @@ class FireHd8WeatherCard extends HTMLElement {
   /** Data of the selected range: { start, end, n: number of points, <series>: [...], bars: [{ t, end, v }] } */
   get _shown() { return this._range === "day" ? this._data : this._range === "week" ? this._week : this._long[this._range]; }
   get _isLong() { return this._range === "month" || this._range === "year"; }
-  _seriesOf(c) { return c.id === "sun" ? [{ key: this._sunKey, color: "var(--sun)", agg: "max" }] : (this._isLong && c.long) || c.series; }
+  _seriesOf(c) { return c.id === "sun" ? [{ key: this._sunKey, color: "var(--sun)", agg: "max" }] : (this._isLong && c.long) || (this._banded(c) ? [c.series[0], { ...c.series[1], color: "rgba(51,140,237,.45)", dot: BLUE }] : c.series); }
+  /** The wind chart as a band from the wind to the gusts. */
+  _banded(c) { const e = this._config.entities; return (c.id || c.chart) === "wind" && this._config.gust_band === true && !!e.wind && !!e.gust; }
+  /** Gusty: for each point of the 24-hour chart. Means of longer times say nothing about it. */
+  _gusty(data) {
+    const limit = GUSTY / (KMH[this._unit("gust")] || 1);
+    return (data.gust || []).map((v, i) => this._range === "day" && v != null && (data.wind || [])[i] != null && v - data.wind[i] >= limit);
+  }
 
   _setRange(range) {
     this._range = range;
@@ -4154,9 +4325,9 @@ class FireHd8WeatherCard extends HTMLElement {
     const special = { wind_direction: cell("wind_direction", "direction", 0).replace(`data-v="wind_direction" data-d="0"`, `data-text="wind_direction"`).replace(/<span class="unit".*?<\/span>/, ""),
       beaufort: cell("beaufort", "bft", 0).replace(/<span class="unit".*?<\/span>/, "").replace("</div></div>", `<span class="text" data-text="beaufort_text"></span></div></div>`) };
     this._$(".charts").insertAdjacentHTML("beforebegin", topics.map(([id, topic]) => id === "records" ? `<div class="best" data-facts="records" hidden></div>` : id === "review" ? `<div class="reviewbox" data-facts="review" hidden></div>` : id === "lightning" ? `<div class="stormbox" data-facts="lightning" hidden></div>` : id === "sky" ? `<div class="skybox" data-facts="sky" hidden></div>` : `<div class="facts" data-facts="${id}" hidden>${topic.values
-      .map((value) => (value[0] === "sun_max" && this._hasSunshine ? ["sunshine", "sunshine", 1] : value)).filter(([key]) => known(key))
+      .map((value) => (value[0] === "sun_max" && this._hasSunshine ? ["sunshine", "sunshine", 1] : value)).filter(([key]) => (key === "gust_max" ? this._banded(TOPICS.wind) : known(key)))
       .map(([key, label, digits]) => special[key] || (key in FIELDS || key.startsWith("temperature") ? cell(key, label, digits).replace(/data-u="temperature_\w+"/, `data-u="temperature"`)
-        : cell(key === "sun_max" ? this._sunKey : key === "sunshine" ? key : "pressure", label, digits).replace(`data-more="sunshine"`, `data-sunshine role="button"`).replace(/data-v="\w+"/, `data-fact="${key}"`).replace(/data-u=/, "data-fact-unit="))).join("")}</div>`).join(""));
+        : cell(key === "sun_max" ? this._sunKey : key === "sunshine" ? key : key === "gust_max" ? "gust" : "pressure", label, digits).replace(`data-more="sunshine"`, `data-sunshine role="button"`).replace(/data-v="\w+"/, `data-fact="${key}"`).replace(/data-u=/, "data-fact-unit="))).join("")}</div>`).join(""));
     const sunshine = this._$("[data-sunshine] .value"); // a tap shows the bars
     if (sunshine) sunshine.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>`);
     this._$$(".facts").forEach((el) => spanCells([...el.children]));
@@ -4692,7 +4863,8 @@ class FireHd8WeatherCard extends HTMLElement {
     };
     const today = this._sinceMidnight(this._sunKey);
     const forecast = this._barometer, shown = forecast ? forecast.change(3) : null;
-    const facts = { sun_max: today.length ? Math.max(...today) : null, sunshine: this._sunToday, change3: shown != null ? shown : change(18), change24: change(BUCKETS) };
+    const gusts = ((this._shown || {}).gust || []).filter((v) => v != null);
+    const facts = { sun_max: today.length ? Math.max(...today) : null, sunshine: this._sunToday, gust_max: gusts.length ? Math.max(...gusts) : null, change3: shown != null ? shown : change(18), change24: change(BUCKETS) };
     this._$$("[data-fact]").forEach((el) => {
       const key = el.dataset.fact, v = facts[key];
       el.textContent = v == null ? "–" : (key.startsWith("change") && Number(v.toFixed(1)) > 0 ? "+" : "") + this._fmt(v, Number(el.dataset.d));
@@ -4715,7 +4887,7 @@ class FireHd8WeatherCard extends HTMLElement {
     }
     const series = this._seriesOf(c), long = this._isLong && c.long, unit = series[0].unit || series[0].key;
     const high = list(c.id === "wind" ? (list("gust").length ? "gust" : "wind") : series[0].key), low = list(series[long ? 1 : 0].key);
-    if (!high.length) return "";
+    if (!high.length || this._banded(c)) return ""; // the strongest gust stands at the top and in the chart
     if (long) return [[high, Math.max], [low, Math.min]].map(([values, pick], i) => `<span class="s"><b style="background:${series[i].color}"></b><small>${t[series[i].label]}</small> ${this._fmt(pick(...values), c.digits)}${i ? ` <small>${esc(this._unit(unit))}</small>` : ""}</span>`).join("");
     return (c.zero || !low.length ? "" : item(t.lowest, Math.min(...low), "")) + item(t.highest, Math.max(...high), unit);
   }
@@ -5031,7 +5203,8 @@ class FireHd8WeatherCard extends HTMLElement {
 
   /** Names of the lines on a subpage, where the summary takes the place of the values. */
   _legend(c) {
-    return this._isLong && c.long ? "" : this._seriesOf(c).filter((s) => s.label).map((s) => `<span class="s"><b style="background:${s.color}"></b><small>${TEXT[this._lang][s.label]}</small></span>`).join("");
+    return this._isLong && c.long ? "" : this._seriesOf(c).filter((s) => s.label).map((s) => `<span class="s"><b style="background:${s.color}"></b><small>${TEXT[this._lang][s.label]}</small></span>`).join("")
+      + (this._banded(c) && this._shown && this._gusty(this._shown).includes(true) ? `<span class="s"><b style="background:${ORANGE}"></b><small>${TEXT[this._lang].gusty}</small></span>` : "");
   }
 
   /** The names of the subpages: closer together if they do not fit, or else scrolled sideways. That depends on their number, the language and the font of the device. */
@@ -5097,12 +5270,14 @@ class FireHd8WeatherCard extends HTMLElement {
     if (!all.length) { plot.innerHTML = `<div class="msg">${t.nodata}</div>`; return; }
 
     const em = this._size || 10;
-    const W = plot.clientWidth, H = plot.clientHeight, L = (["pressure", "barometer"].includes(c.id) ? 4.5 : c.id === "sun" ? (this._sunKey === "illuminance" ? 6.4 : 4.5) : 3.6) * em, strip = c.id === "sun" && this._range === "day" && this._hasSunshine, B = (strip ? 3.8 : 2.2) * em, T = 0.8 * em, R = 0.6 * em;
+    const W = plot.clientWidth, H = plot.clientHeight, L = (["pressure", "barometer"].includes(c.id) ? 4.5 : c.id === "sun" ? (this._sunKey === "illuminance" ? 6.4 : 4.5) : 3.6) * em, strip = c.id === "sun" && this._range === "day" && this._hasSunshine, B = (strip ? 3.8 : 2.2) * em, T = (this._banded(c) && this._topic !== "overview" ? 2.6 : 0.8) * em, // room for the text above the strongest gust
+      R = 0.6 * em;
     if (!W || !H) return;
     const bars = this._barsOf(c) ? data.bars : null;
     const minSpan = bars ? 1 : c.minSpan;
     let lo = c.zero ? 0 : Math.min(...all), hi = bars ? Math.max(...bars.map((h) => h.v || 0)) : Math.max(...all);
     const named = bars && c.calc && week; // a value above each bar
+    const band = this._banded(c) ? data : null, gusts = band && this._topic !== "overview" ? data.gust || [] : [], peak = gusts.reduce((a, v, i) => (v != null && v > 0 && (a < 0 || v > gusts[a]) ? i : a), -1);
     if (named) hi *= 1.1;
     if (hi - lo < minSpan) {
       if (c.zero) hi = minSpan;
@@ -5159,6 +5334,19 @@ class FireHd8WeatherCard extends HTMLElement {
       }
     } else for (const s of series) {
       let d = "", pen = false;
+      if (band && s === series[1]) break; // drawn with the wind
+      if (band) {
+        const low = data.wind || [], high = data.gust || [], gusty = this._gusty(data), part = (i) => ([low[i], high[i], low[i + 1], high[i + 1]].some((v) => v == null) ? 0 : gusty[i] || gusty[i + 1] ? 2 : 1);
+        for (let i = 0; i < high.length - 1;) {
+          const kind = part(i), from = i;
+          while (i < high.length - 1 && part(i) === kind) i++;
+          if (!kind) continue;
+          let area = "";
+          for (let k = from; k <= i; k++) area += `${k > from ? "L" : "M"}${x(k).toFixed(1)},${y(high[k]).toFixed(1)}`;
+          for (let k = i; k >= from; k--) area += `L${x(k).toFixed(1)},${y(Math.min(low[k], high[k])).toFixed(1)}`;
+          svg += `<path class="${kind > 1 ? "gusty" : "band"}" d="${area}Z" style="fill:${kind > 1 ? ORANGE : BLUE}" opacity="${kind > 1 ? 0.6 : 0.32}"/>`;
+        }
+      }
       const list = data[s.key] || [];
       if (this._isLong && c.long && s === series[0]) { // area between the highest and the lowest value
         const low = data[series[1].key] || [];
@@ -5187,6 +5375,10 @@ class FireHd8WeatherCard extends HTMLElement {
       });
       svg += `<path d="${d}" fill="none" style="stroke:${s.color}" stroke-width="${this._range === "year" ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
+    if (peak >= 0) {
+      const ms = this._timeAt(peak, data), when = this._range === "day" ? this._time(ms) : week ? this._dayTime(ms) : this._date(ms, { weekday: this._range === "month" }), px = x(peak), side = px > W - 9 * em ? "end" : px < L + 7 * em ? "start" : "middle";
+      svg += `<circle cx="${px}" cy="${y(gusts[peak])}" r="${0.45 * em}" style="fill:var(--fg)"/><text class="peak" x="${px}" y="${y(gusts[peak]) - 0.9 * em}" text-anchor="${side}" style="fill:var(--fg)">${this._fmt(gusts[peak], c.digits)} ${esc(this._unit("gust"))}, ${when}</text>`;
+    }
     if (strip) { // when the sun was shining
       const top = H - B + 0.6 * em, rect = (from, to, style) => `<rect x="${from.toFixed(1)}" y="${top}" width="${Math.max(0, to - from).toFixed(1)}" height="${0.9 * em}" style="${style}"/>`;
       svg += rect(L, W - R, "fill:var(--line)") + ((this._suns.day || {}).spans || []).filter(([, to]) => to > start).map(([from, to]) => rect(at(from), at(to), "fill:var(--sun)")).join("");
@@ -5196,7 +5388,7 @@ class FireHd8WeatherCard extends HTMLElement {
       svg += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" style="stroke:var(--label)"/>`;
       for (const s of series) {
         const v = (data[s.key] || [])[el._pick];
-        if (v != null) svg += `<circle cx="${px}" cy="${y(v)}" r="5" style="fill:${s.color};stroke:var(--bg)" stroke-width="2"/>`;
+        if (v != null) svg += `<circle cx="${px}" cy="${y(v)}" r="5" style="fill:${s.dot || s.color};stroke:var(--bg)" stroke-width="2"/>`;
       }
     }
     plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="${fs}">${svg}</svg>`;

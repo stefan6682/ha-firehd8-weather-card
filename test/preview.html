@@ -207,7 +207,7 @@
       if (id.endsWith("temperatur")) v = SCENE ? cur + daily(now - m * 60000) + Math.sin(m / 47) * 0.3 : cur + 3 * Math.sin(m / 230);
       if (id.endsWith("windgeschwindigkeit")) v = cur + 5 * Math.abs(Math.sin(m / 160)) + (m % 7) / 4;
       if (id.endsWith("windrichtung")) v = (cur + 50 * Math.sin(m / 170) + 40 * Math.sin(m / 57) + 25 * Math.sin(m / 13) + 720) % 360;
-      if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3;
+      if (id.endsWith("windboen")) v = cur + 9 * Math.abs(Math.sin(m / 160)) + (m % 11) / 3 + (q.has("band") ? 24 * Math.exp(-(((m - 680) / 75) ** 2)) : 0);
       if (id.endsWith("regen_pro_tag") && !mode) v = rainTotal(now - m * 60000);
       if (id.endsWith("luftdruck")) v = cur - 4 * Math.sin(m / 400);
       if (/sonnenstrahlung|helligkeit/.test(id) && m) v = sunny(now - m * 60000, cur);
@@ -243,6 +243,12 @@
     const [from, to] = q.get("dim").split("-");
     Object.assign(graphics, { night_mode: true, night_from: from, night_to: to });
   }
+  if (q.has("band")) graphics.gust_band = true; // ?page=history&topic=wind&band : band from wind to gusts, with gusty hours
+  if (q.has("pollen")) { // ?page=air&pollen : eight plants ; &pollen=2 : two ; &pollen=open : all plants in a table
+    const plants = [["Birke", 2, 3, 3], ["Gräser", 0.5, 1, 1], ["Erle", 3, 2, 2], ["Hasel", 0, 1, 0], ["Esche", 1, 2.5, 1], ["Beifuß", 0, 0, 0], ["Ambrosia", 0, 0, 0], ["Roggen", 0, 0, 0]].slice(0, +q.get("pollen") || 8);
+    graphics.pollen = plants.map(([name, now, state_tomorrow, state_in_2_days], i) => { put(`sensor.pollen_${i}`, now); Object.assign(states[`sensor.pollen_${i}`].attributes, { friendly_name: `Pollenflug ${name} 999`, state_tomorrow, state_in_2_days }); return `sensor.pollen_${i}`; });
+  }
+  if (q.has("idle")) Object.assign(graphics, { idle_view: "always" }, q.get("idle") === "night" ? { night_from: "00:00", night_to: "23:59" } : { night_from: "03:00", night_to: "03:01" }); // ?idle : idle view by day ; &idle=night
   const fx = q.has("fx") ? { animated_background: true, background_effect: q.get("fx") || "auto" } : {};
   put("binary_sensor.outdoor_ws90_wetterstation_regen", "off");
   // The sensors of the example dashboard
@@ -440,6 +446,7 @@
   document.body.appendChild(card);
   card.hass = { ...(q.has("sunshine") || q.has("review") || q.has("sky") || q.has("all") ? { config: { latitude: 50, longitude: 10 } } : {}), areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, callService, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"), q.get("topic") || undefined); // ?page=history&topic=rain : subpage (temperature, wind, rain, sun, pressure)
+  if (q.get("pollen") === "open") card._openPollen(true);
   if (q.get("review")) card._openReview(q.get("review"));
   if (q.has("scroll")) setTimeout(() => { card.shadowRoot.querySelector(q.has("small") ? "#days" : ".hplot").scrollLeft = +q.get("scroll"); }, 600); // ?scroll=400 : hours of the forecast scrolled by 400 px
   // also with &open=temperature:1 or &room=0
@@ -447,6 +454,7 @@
     if (q.has("humid")) card._showSeries("humidity");
     if (q.has("read")) card._read(+q.get("read"));
   }, 600);
+  if (q.has("idle")) { card._touched = 0; card._updateIdleView(); }
   if (q.has("alerts")) card._openAlerts(true); // ?warn=2,1&alerts : all warnings with their text ; both cards
   if (q.has("room")) card._openRoom(+q.get("room"));
   if (q.has("down")) card.shadowRoot.querySelector(".rlist").scrollTop = +q.get("down"); // ?page=rooms&rooms=9&down=200 : the list scrolled

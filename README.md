@@ -108,7 +108,7 @@ entities:
 | [History page](docs/history.md) | [Subpages](docs/history.md#subpages-of-the-history-page), [wind rose](docs/history.md#wind-rose), [sunshine](docs/history.md#hours-of-sunshine), [sun and moon](docs/history.md#sun-and-moon), [records](docs/history.md#records), [review](docs/history.md#review) |
 | [Forecast](docs/forecast.md) | [Methods](docs/forecast.md#forecast-methods), [weather entity](docs/forecast.md#weather-entity-in-place-of-the-barometer), [weather images](docs/forecast.md#weather-images), [Forecast page](docs/forecast.md#forecast-page), [every rule](WEATHER_RULES.md) |
 | [Warnings](docs/warnings.md) | [Official warnings](docs/warnings.md#weather-warnings), [frost](docs/warnings.md#frost-warning), [lightning sensor](docs/warnings.md#lightning-sensor) |
-| [Design](docs/design.md) | [Your own fields](docs/design.md#your-own-fields), [navigation](docs/design.md#navigation), [light design](docs/design.md#light-design), [graphics](docs/design.md#graphics), [animated background](docs/design.md#animated-background) |
+| [Design](docs/design.md) | [Your own fields](docs/design.md#your-own-fields), [navigation](docs/design.md#navigation), [light design](docs/design.md#light-design), [graphics](docs/design.md#graphics), [idle view](docs/design.md#idle-view), [animated background](docs/design.md#animated-background) |
 | [More cards](docs/cards.md) | [Small](docs/cards.md#small-card), [pressure](docs/cards.md#pressure-card), [lightning](docs/cards.md#lightning-card), [review](docs/cards.md#review-card), [indoor](docs/cards.md#indoor-cards) |
 | [Testing](docs/development.md) | [Sample page](docs/development.md#testing-without-home-assistant), [automatic tests](docs/development.md#automatic-tests) |
 

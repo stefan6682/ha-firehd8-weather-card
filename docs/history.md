@@ -6,6 +6,7 @@
 - [7-day history](#7-day-history)
 - [30 days and 1 year](#30-days-and-1-year)
 - [Wind rose](#wind-rose)
+- [Gusts as a band](#gusts-as-a-band)
 - [Hours of sunshine](#hours-of-sunshine)
 - [Sun and moon](#sun-and-moon)
 - [Records](#records)
@@ -67,6 +68,16 @@ The longer a wedge, the more often the wind came from that direction; the colour
 - 24 hours are counted in steps of 10 minutes, the longer periods in hours. Wind below 1 km/h counts as calm.
 - The colours stand for up to 5, up to 10 and over 10 km/h. If more than a third of the period was windier, the limits are 10 and 20, or 20 and 40 km/h.
   Sensors in m/s, mph or kn have similar round limits.
+
+## Gusts as a band
+
+![Wind chart with a band up to the gusts and an orange gusty part](../images/gust_band.jpg)
+
+With `gust_band: true` (in the editor under **Display → Graphics**) the wind chart fills the area between wind and gusts: the wider the band, the gustier it was.
+
+- Orange in the 24-hour chart: the gusts were at least 18 km/h (5 m/s) above the wind.
+- On the Wind subpage the strongest gust of the chosen period stands at the top, and the chart shows its time.
+- It needs both sensors, `wind` and `gust`.
 
 ## Hours of sunshine
 

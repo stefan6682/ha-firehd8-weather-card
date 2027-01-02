@@ -5,6 +5,18 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.63.0 (2027-01-02)
+
+### Added
+- Idle view (`idle_view`): after 5 minutes without a touch (`idle_view_after`) the card shows only a large clock, the date, the temperature, the weather image and the current
+  weather warning. Choose **Only at night** or **By day and at night**. At night it is dark and warm like the night mode, and uses its hours. A tap closes it. Off by default.
+- Pollen on the Air page (`pollen`, a list of sensors such as those of the DWD pollen forecast): the level of up to four plants today and tomorrow. A tap shows all plants for three days.
+- Wind chart with `gust_band: true`: the area between wind and gusts is filled, gusty hours are orange, and the strongest gust has its value and time. Off by default.
+
+### Changed
+- A page that you swipe to now slides in from its side.
+- Editor: the night mode moved from **Graphics** to the new section **Idle view and night mode**. `night_from` and `night_to` count for both.
+
 ## 1.62.0 (2027-01-02)
 
 ### Changed

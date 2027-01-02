@@ -23,7 +23,8 @@ The editor has five tabs. The version number of the card that is loaded is shown
 |---|---|
 | (top) | Language, time until the card returns to the main page, design (dark, light, automatic or as Home Assistant), navigation with text or icons |
 | Weather page: fields and tapping | Values on the Weather page and their order, and what a tap on them opens |
-| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols, night mode and symbols beside the labels |
+| Graphics | Switches for curve, scales, compass, daylight, rain bars, symbols and symbols beside the labels |
+| Idle view and night mode | Large clock when nobody touches the tablet, only at night or always; night mode, and when the night begins and ends |
 | Animated background | Main switch, one switch for each weather condition, and an effect to try out |
 
 **Sensors**
@@ -35,6 +36,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Wind | Speed, gusts, direction, wind force as number and text |
 | Pressure | Pressure sensor for the weather image, the forecast text and the pressure chart |
 | Lightning sensor | Strikes, distance and time of a [lightning sensor](warnings.md#lightning-sensor), and what the card shows of it |
+| Pollen | Pollen sensors for the Air page |
 | Sun and UV | UV index, brightness, solar radiation, hours of sunshine |
 | Indoor and air quality | Temperature, humidity, absolute humidity, IAQ, air quality text, CO₂, VOC |
 | Station page | Batteries, solar storage, reception |

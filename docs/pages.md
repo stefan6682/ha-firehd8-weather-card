@@ -5,6 +5,7 @@
 - [Rooms page](#rooms-page)
 - [Symbols from the area](#symbols-from-the-area)
 - [Tip for airing](#tip-for-airing)
+- [Pollen](#pollen)
 - [Station page](#station-page)
 - [Extra pages](#extra-pages)
 
@@ -18,7 +19,7 @@
 | **Station** | Batteries, solar storage and reception of the station |
 
 - You can add pages of your own with any other card, see [Extra pages](#extra-pages).
-- Switch pages with the buttons at the bottom or by swiping.
+- Switch pages with the buttons at the bottom or by swiping sideways. On charts a finger reads the values instead: start beside them, for example at the bottom.
 - The card returns to the main page after 60 s without a touch (adjustable).
 - Tap a value to open its Home Assistant history, or with `tap_history: true` its History subpage in the card. Tap the weather image to open the History page.
 - **24 h**, **7 days**, **30 days** and **1 year** at the top of the History page switch the period of all charts, see
@@ -115,6 +116,26 @@ With `airing_tip: true` (in the editor on the **Rooms** tab), a room that is too
   g/m³ or a weather entity under `entities`.
 - The tip only looks at the humidity, not at the heat that is lost.
 - If there is not enough room for the state and the tip, only the tip is shown.
+
+## Pollen
+
+| Air page | After a tap |
+|---|---|
+| ![Air page with the pollen of four plants](../images/pollen.jpg) | ![All plants for three days](../images/pollen_all.jpg) |
+
+The Air page can show how much pollen is in the air. Select the sensors in the editor under **Sensors → Pollen**, or in YAML:
+
+```yaml
+pollen:
+  - sensor.birch_pollen
+  - sensor.grass_pollen
+```
+
+- The first four stand on the page, with today and tomorrow. A tap shows all of them for three days, those with the most pollen first. Tap a plant there for its details in Home Assistant.
+- To make room, CO₂, VOC and indoor humidity then share one row, and indoor temperature and absolute humidity are left out.
+- The card is made for the sensors of the custom integration [DWD Pollenflug](https://github.com/mampfes/hacs_dwd_pollenflug) for Germany. Their state is a level from 0 (none) to 3 (high) in halves, and `state_tomorrow` and `state_in_2_days` are attributes.
+- Other sensors work if their state is such a number, or a word such as `low`, `moderate` or `high`. Numbers above 3, such as grains per cubic metre, are not shown. Without the two attributes there is only today.
+- The card finds the name of the plant in the name of the sensor. You can give another one with `field_names`, as for [your own fields](design.md#your-own-fields).
 
 ## Station page
 
