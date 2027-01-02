@@ -188,7 +188,7 @@
   for (const size of [WIDE, NARROW]) for (const more of ["method=extended", "method=extended&lang=en&case=extreme", "method=trend&lang=en&theme=light", "method=extended&case=missing"]) for (const page of ["history", "main"]) view(`scene=rain&${more}&page=${page}`.replace(/scene=rain&(.*case)/, "$1"), size);
   view("case=missing&page=history&topic=rain", WIDE); view("case=extreme&page=history&topic=sun", WIDE); view("case=extreme&page=history&topic=rain", NARROW); view("case=extreme&page=history&topic=temperature&icons", NARROW);
   for (const kind of ["daily", "hourly", "twice_daily", "chance", "error"]) view(`page=forecast&forecast=${kind}`, WIDE);
-  for (const fx of ["sunny", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind", "dawn", "dusk", "moonlight"]) view(`scene=rain&fx=${fx}`, WIDE);
+  for (const fx of ["sunny", "light_shafts", "stars", "raindrops", "rain", "heavy_rain", "snow", "thunderstorm", "fog", "wind", "dawn", "dusk", "moonlight"]) view(`scene=rain&fx=${fx}`, WIDE);
   for (const size of [WIDE, [1280, 800], NARROW]) for (const more of ["scene=frost&frost", "scene=frost&frost&lang=en&warn=3", "scene=frost&frost&lang=en&theme=light", "scene=chill&feels", "scene=chill&feels&lang=en&warn=1"]) view(`${more}&forecast`, size, (card) => {
     const $ = (sel) => card.shadowRoot.querySelector(sel), frost = more.includes("&frost"), el = $(frost ? ".frost" : ".feels"), box = el.getBoundingClientRect(), all = card.getBoundingClientRect();
     check(box.width > 20 && box.right <= all.right && box.left >= all.left, "not shown, or cut off");
@@ -1114,6 +1114,24 @@
     card._updateBackground(); await Promise.all(moves.map((m) => m.ready));
     equal([moves.length, [...new Set(moves.map((m) => m.playbackRate.toFixed(1)))], moves.every((m) => m.playState === "running")], [7, [rate.toFixed(1)], true]);
   });
+
+  /* sunshine: beams behind an image with a sun, light shafts otherwise */
+  const shine = ({ shown }) => [shown(".sunshine"), shown(".shafts")], BEAMS = [true, false], SHAFTS = [false, true], BRIGHT = { sun: 30, lux: 60000 }, FROM_ENTITY = { image_source: "weather" };
+  for (const [sky, want] of [["sunny", BEAMS], ["partlycloudy", BEAMS], ["cloudy", SHAFTS], ["rainy", SHAFTS], ["lightning", SHAFTS], ["lightning-rainy", SHAFTS], ["windy", SHAFTS], ["snowy", SHAFTS], ["exceptional", SHAFTS]])
+    clouds(`sunshine, image of ${sky}`, { sky, ...BRIGHT, more: FROM_ENTITY }, (x) => equal(shine(x), want));
+  for (const [picture, want] of [["fair", BEAMS], ["thunderstorm-day", SHAFTS], ["thunderstorm", SHAFTS], ["rain", SHAFTS], ["", SHAFTS]]) clouds(`sunshine, image ${picture || "missing"}`, { sky: "sunny", ...BRIGHT }, (x) => {
+    Object.defineProperty(x.card._icon, "picture", { value: picture }); x.card._updateBackground(); equal(shine(x), want);
+  });
+  for (const [name, options] of [["no sun", { sky: "rainy", sun: 30, lux: 5000 }], ["night", { sky: "rainy", sun: -20, lux: 0 }], ["switched off", { sky: "rainy", ...BRIGHT, more: { background_sunny: false } }]]) clouds(`no light shafts: ${name}`, options, (x) => equal(shine(x), [false, false]));
+  clouds("sunshine, the image changes", { sky: "rainy", ...BRIGHT, more: FROM_ENTITY }, (x) => {
+    const before = shine(x), set = (state) => { const states = { ...x.card._hass.states, "weather.home": { ...x.card._hass.states["weather.home"], state } }; x.card._icon.hass = { ...x.card._hass, states }; return shine(x); };
+    equal([before, set("sunny"), set("rainy")], [SHAFTS, BEAMS, SHAFTS]);
+  });
+  for (const [fx, want] of [["sunny", BEAMS], ["light_shafts", SHAFTS]]) clouds(`sunshine to try out: ${fx}`, { sky: "rainy", more: { background_effect: fx } }, (x) => equal(shine(x), want));
+  test("light shafts in the small card", () => withCard("firehd8-weather-card-small", { weather: "weather.home", entities: { weather: "weather.home", illuminance: "sensor.l" }, animated_background: true },
+    makeHass({ "weather.home": "rainy", "sun.sun": ["above_horizon", { elevation: 30 }], "sensor.l": [60000, { unit_of_measurement: "lx" }] }), async (card) => {
+      const bg = card.shadowRoot.querySelector("#bg"); equal([bg.classList.contains("sun_on"), bg.classList.contains("shafts_on")], [false, true]);
+    }));
 
   /* light at dawn and dusk, moonlight. minutes: from sunrise or sunset to now */
   const light = (name, { minutes, at = "rise", moon = 180, ...options }, want) => clouds(`light, ${name}`, options, ({ card, bg, shown }) => {

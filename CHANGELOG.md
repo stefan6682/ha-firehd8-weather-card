@@ -5,6 +5,13 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.62.0 (2027-01-02)
+
+### Changed
+- Animated background, sunshine: if the weather image shows no sun, for example with rain or storm in the forecast, slanted light shafts take the place of the sunbeams behind the
+  image. With a sun in the image, also behind clouds, the sunbeams stay as they were. Large and small card.
+- `background_effect: light_shafts` shows them to try out.
+
 ## 1.61.0 (2026-12-30)
 
 ### Added

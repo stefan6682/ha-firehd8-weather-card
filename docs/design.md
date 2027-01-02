@@ -135,8 +135,8 @@ Each graphic has its own switch, in the visual editor under **Graphics** or in Y
 | ![Sunbeams behind the values](../images/sunny.jpg) | ![Falling rain and drops on the window](../images/rain.jpg) | ![Rain and lightning](../images/thunderstorm.jpg) |
 | **Snow** | **Fog** | **Clear night** |
 | ![Falling snowflakes](../images/snow.jpg) | ![Drifting fog](../images/fog.jpg) | ![Starry sky](../images/stars.jpg) |
-| **Clouds** | **Clouds at night** | |
-| ![Drifting clouds by day](../images/clouds.jpg) | ![Dark clouds at night](../images/clouds_night.jpg) | |
+| **Clouds** | **Clouds at night** | **Sunshine, rain in the forecast** |
+| ![Drifting clouds by day](../images/clouds.jpg) | ![Dark clouds at night](../images/clouds_night.jpg) | ![Slanted light shafts](../images/light_shafts.jpg) |
 | **Dawn** | **Dusk** | **Moonlight** |
 | ![Warm glow on the left before sunrise](../images/dawn.jpg) | ![Warm glow on the right before sunset](../images/dusk.jpg) | ![Pale glow behind the clouds](../images/moonlight.jpg) |
 
@@ -144,7 +144,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
 
 | Effect | Switch | Shown when |
 |---|---|---|
-| Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun |
+| Sunshine | `background_sunny` | The brightness sensor (`illuminance`) measures at least 60 % of what a clear sky gives at the present height of the sun. Sunbeams behind the weather image if it shows a sun (`sunny`, `fair`, `partly-cloudy`), otherwise light shafts |
 | Stars, now and then a shooting star | `background_stars` | At night, instead of the sun, when the sky is clear; fewer stars when partly cloudy. The weather entity decides, without one the forecast image |
 | Drifting clouds | `background_clouds` | Dry, and neither sunshine, a clear night nor fog. The weather entity decides if there are a few clouds (`partlycloudy`) or many; without one the brightness sensor by day, and the forecast image. Darker at night. They follow the wind, faster when it is stronger |
 | Glow at dawn and dusk, moonlight | `background_glow` | From half an hour before to half an hour after sunrise and sunset, strongest at that moment; clouds take on the colour. While the moon is up at night, it shines behind the clouds, brighter the fuller it is. Neither in rain, snow nor fog |
@@ -159,7 +159,7 @@ Switch it on with `animated_background: true`. It follows the weather at your st
   `background_fog: false`.
 - The WS90 cannot detect lightning. With a [lightning sensor](warnings.md#lightning-sensor) and `lightning_flash: true`, every real strike flashes. Otherwise select a weather entity, for example of the DWD
   integration, as `weather`. Without one, the lightning is only a guess from the air pressure.
-- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
+- To see an effect without waiting for the weather, set `background_effect` to `sunny`, `light_shafts`, `stars`, `clouds`, `dawn`, `dusk`, `moonlight`, `raindrops`, `rain`, `heavy_rain`, `snow`, `thunderstorm`,
   `fog` or `wind`. Set it back to `auto` afterwards.
 - The WS90 cannot see clouds in the dark. For stars that match the real sky, select a weather entity as `weather`.
 - Night mode puts its warm colour over the stars too. For white stars, leave `night_mode` off.
