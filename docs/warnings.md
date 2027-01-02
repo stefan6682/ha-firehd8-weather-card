@@ -1,10 +1,11 @@
-# Warnings
+# Warnings and calendar
 
 [← Back to the readme](../README.md)
 
 - [Weather warnings](#weather-warnings)
 - [Frost warning](#frost-warning)
 - [Lightning sensor](#lightning-sensor)
+- [Calendar](#calendar)
 
 ## Weather warnings
 
@@ -75,3 +76,29 @@ entities:
 - There is also a [card only for lightning](cards.md#lightning-card).
 - While the sensor is unavailable, the background follows the weather entity again. `animated_background` and `background_thunderstorm` have to be on.
 - Do not rely on the card for your safety: the sensor can miss strikes, and the display is delayed.
+
+## Calendar
+
+![Weather page with the next event beside a weather warning](../images/calendar.jpg)
+
+The Weather page can show what comes next in your calendars, for example which waste bin has to go out. In the visual editor open **Calendar** on the tab
+**Forecast & warnings** and select one or more calendars of Home Assistant. In YAML:
+
+```yaml
+calendars:
+  - calendar.waste
+calendar_from: "12:00"    # show from noon of the day before
+calendar_until: "12:00"   # all-day events: until noon of the day
+waste_colors:             # only what differs in your region
+  paper: green
+```
+
+- The next event stands at the top, with "+1" if there are more. It appears on the day before and goes when it is over. An event without a time, such as waste collection, goes at `calendar_until`.
+- With a [weather warning](#weather-warnings), the warning stays on the left and the event is on the right. On a narrow card there are two lines.
+- Tap the line for all events of the next 14 days. The list closes like that of the warnings.
+- The [idle view](design.md#idle-view) shows the event too.
+- Waste collection is recognised by its title, in German and English: paper, organic, residual, packaging and glass. `waste_colors` takes blue, brown, grey, black, yellow, green, orange and red. All other events have a calendar symbol.
+- The card asks Home Assistant for the events every 15 minutes, and when a calendar changes.
+- Everyone who sees the screen can read the titles. For a tablet on the wall, a calendar of its own for waste collection keeps private appointments private.
+
+![All events of the next days](../images/calendar_list.jpg)

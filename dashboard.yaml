@@ -43,6 +43,9 @@ views:
         colored_temperature: false              # blue when cold, orange when hot
         feels_like: false                       # what the temperature feels like, if it differs by 3 degrees or more
         frost_warning: false                    # when frost comes in the next 24 hours (needs a weather entity)
+        calendar_from: "12:00"                  # events (list "calendars"): from this time on the day before
+        calendar_until: "12:00"                 # all-day events: until this time of the day
+        pollen_line: false                      # Weather page: plant with at least a medium level (list of sensors in pollen)
         lightning_line: false                   # last strike of a lightning sensor (entities lightning_count, lightning_distance, lightning_time)
         lightning_page: false                   # its subpage of the History page
         lightning_flash: false                  # lightning in the background only when there really was a strike

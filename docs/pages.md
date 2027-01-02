@@ -137,6 +137,10 @@ pollen:
 - Other sensors work if their state is such a number, or a word such as `low`, `moderate` or `high`. Numbers above 3, such as grains per cubic metre, are not shown. Without the two attributes there is only today.
 - The card finds the name of the plant in the name of the sensor. You can give another one with `field_names`, as for [your own fields](design.md#your-own-fields).
 
+With `pollen_line: true`, one line on the Weather page names the plant with the most pollen today, for example "Birch high". It appears from a medium level on. A tap opens the table of all plants. There is room for one line only: the last lightning strike comes first, then frost, then pollen.
+
+![Weather page with the line about pollen](../images/pollen_line.jpg)
+
 ## Station page
 
 ![Station page](../images/station.jpg)

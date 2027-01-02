@@ -5,6 +5,12 @@ Changes to the Fire HD 8 Weather Card, newest first.
 Version numbers: the last digit goes up for fixes, the middle one for new features. The browser console
 shows the version that is loaded (`FIREHD8-WEATHER-CARD v…`).
 
+## 1.64.0 (2027-01-02)
+
+### Added
+- One line about pollen on the Weather page (`pollen_line`), for example "Birch high": the plant with the most pollen today, from a medium level on. A tap opens the table of all plants. Off by default.
+- Events from your Home Assistant calendars (`calendars`), such as waste collection: the next one stands at the top of the Weather page, beside a weather warning, and in the idle view. A tap shows all events of the next 14 days. Waste bins have their colour (`waste_colors`), and you choose from when until when an event is shown (`calendar_from`, `calendar_until`). Without a calendar nothing changes.
+
 ## 1.63.0 (2027-01-02)
 
 ### Added

@@ -244,6 +244,12 @@
     Object.assign(graphics, { night_mode: true, night_from: from, night_to: to });
   }
   if (q.has("band")) graphics.gust_band = true; // ?page=history&topic=wind&band : band from wind to gusts, with gusty hours
+  // ?calendar : events of the next days at the top ; &calendar=open : as a list ; &calendar=one : a single one
+  const eventDay = (days) => { const d = new Date(Date.now()); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const calendarEvents = [["Papiertonne", "Paper waste", 1], ["Schornsteinfeger", "Chimney sweep", 1, "08:00", "09:00"], ["Geburtstag Anna", "Birthday Anna", 3], ["Biomüll", "Organic waste", 6], ["Gelber Sack", "Packaging", 6], ["Restmüll", "Residual waste", 8], ["Urlaub", "Holiday", 10, null, 13]]
+    .slice(0, q.get("calendar") === "one" ? 1 : 9).map(([de, en, day, from, to]) => ({ summary: q.get("lang") === "en" ? en : de, start: from ? { dateTime: `${eventDay(day)}T${from}:00` } : { date: eventDay(day) }, end: from ? { dateTime: `${eventDay(day)}T${to}:00` } : { date: eventDay(to || day + 1) } }));
+  if (q.has("calendar")) { put("calendar.home", "off"); Object.assign(graphics, { calendars: ["calendar.home"], calendar_from: "00:00" }); }
+  if (q.get("pollen") === "line") graphics.pollen_line = true; // ?pollen=line : the plant with the most pollen on the Weather page
   if (q.has("pollen")) { // ?page=air&pollen : eight plants ; &pollen=2 : two ; &pollen=open : all plants in a table
     const plants = [["Birke", 2, 3, 3], ["Gräser", 0.5, 1, 1], ["Erle", 3, 2, 2], ["Hasel", 0, 1, 0], ["Esche", 1, 2.5, 1], ["Beifuß", 0, 0, 0], ["Ambrosia", 0, 0, 0], ["Roggen", 0, 0, 0]].slice(0, +q.get("pollen") || 8);
     graphics.pollen = plants.map(([name, now, state_tomorrow, state_in_2_days], i) => { put(`sensor.pollen_${i}`, now); Object.assign(states[`sensor.pollen_${i}`].attributes, { friendly_name: `Pollenflug ${name} 999`, state_tomorrow, state_in_2_days }); return `sensor.pollen_${i}`; });
@@ -444,8 +450,9 @@
   for (const [id, device] of [["station_batteriespannung", "station"], ["esp_batteriespannung", "receiver"]]) registry[P + id] = { device_id: q.has("onedevice") ? "receiver" : device };
   card.addEventListener("hass-more-info", (e) => console.log("more-info", e.detail.entityId));
   document.body.appendChild(card);
-  card.hass = { ...(q.has("sunshine") || q.has("review") || q.has("sky") || q.has("all") ? { config: { latitude: 50, longitude: 10 } } : {}), areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, callService, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
+  card.hass = { ...(q.has("sunshine") || q.has("review") || q.has("sky") || q.has("all") ? { config: { latitude: 50, longitude: 10 } } : {}), areas, devices, entities: registry, language: q.get("lang") || "de", states, callWS, callApi: async () => calendarEvents, callService, connection, locale: { language: q.get("lang") || "de", number_format: q.get("nf") || "language", date_format: q.get("df") || "language", time_format: q.get("tf") || "language" } };
   if (q.get("page")) card._show(q.get("page"), q.get("topic") || undefined); // ?page=history&topic=rain : subpage (temperature, wind, rain, sun, pressure)
+  if (q.get("calendar") === "open") setTimeout(() => card._openAlerts(true, true), 50);
   if (q.get("pollen") === "open") card._openPollen(true);
   if (q.get("review")) card._openReview(q.get("review"));
   if (q.has("scroll")) setTimeout(() => { card.shadowRoot.querySelector(q.has("small") ? "#days" : ".hplot").scrollLeft = +q.get("scroll"); }, 600); // ?scroll=400 : hours of the forecast scrolled by 400 px

@@ -48,6 +48,7 @@ The editor has five tabs. The version number of the card that is loaded is shown
 | Forecast page: weather entity | Weather entity for the Forecast page, the animated background and in place of a missing barometer |
 | Forecast method, weather images and altitude | Source of the image on the Weather page, [forecast method](forecast.md#forecast-methods), image folder, sensor altitude, image scaling |
 | Fog detection | Humidity from which the fog image is shown |
+| Calendar | [Calendars](warnings.md#calendar) for the next events, such as waste collection |
 | Official weather warnings | Sensors for [weather warnings](warnings.md#weather-warnings) and early warnings |
 | Warnings | Battery voltage and time without data that trigger the warning |
 

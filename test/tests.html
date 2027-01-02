@@ -1147,6 +1147,74 @@
     check(!/undefined|NaN|null/.test(box.textContent), box.textContent);
   }));
 
+  /* calendar */
+  const dateOf = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const whole = (summary, from, to = from + 1) => ({ summary, start: { date: dateOf(from) }, end: { date: dateOf(to) } }), timed = (summary, from, to) => ({ summary, start: { dateTime: new Date(Date.now() + from * H).toISOString() }, end: { dateTime: new Date(Date.now() + to * H).toISOString() } });
+  const NOW_ON = { calendar_from: "00:00", calendar_until: "23:59" };
+  const calendar = (name, events, run, config = {}, states = {}) => test(`calendar: ${name}`, async () => {
+    const asked = [], lists = Array.isArray(events) ? { "calendar.a": events } : events, callApi = async (method, path) => { asked.push([method, path]); const list = lists[path.slice(10).split("?")[0]]; if (!list) throw new Error("not found"); return list; };
+    const hass = makeHass({ ...Object.fromEntries(Object.keys(lists).map((id) => [id, "off"])), ...states }, { callApi });
+    await withCard("firehd8-weather-card", { calendars: Object.keys(lists), ...NOW_ON, ...config }, hass, async (card) => {
+      const $ = (sel) => card.shadowRoot.querySelector(sel), $$ = (sel) => [...card.shadowRoot.querySelectorAll(sel)], tap = (sel) => $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      await run({ card, $, $$, tap, asked, lists, hass, line: () => ($(".event").hidden ? null : ["b", "span", "i"].map((sel) => $(`.event ${sel}`).textContent).join("|")), bins: () => $$(".event .signs2 svg").map((el) => (el.classList.contains("bin") ? el.querySelector("path").getAttribute("fill") : "calendar")) });
+    });
+  });
+  calendar("without an event", [], ({ line, $ }) => equal([line(), $(".notices").hidden, $(".root").classList.contains("alerted")], [null, true, false]));
+  test("calendar: not asked without a calendar", async () => { let asked = 0; await withCard("firehd8-weather-card", {}, makeHass({}, { callApi: async () => { asked += 1; return []; } }), (card) => equal([asked, card.shadowRoot.querySelector(".event").hidden], [0, true])); });
+  calendar("tomorrow", [whole("Papiertonne", 1)], ({ line, $, bins, asked }) => { equal([line(), bins(), $(".notices").hidden], ["Papiertonne|morgen|", ["#338ced"], false]); equal(asked.length, 1); check(/^calendars\/calendar\.a\?start=\d{4}-.*Z&end=\d{4}-.*Z$/.test(decodeURIComponent(asked[0][1])) && asked[0][0] === "GET", asked[0][1]); });
+  calendar("today, and how many more", [whole("Yoga", 0), whole("Restmüll", 1), whole("Bio", 4)], ({ line, bins }) => equal([line(), bins()], ["Yoga|heute|+1", ["calendar"]]));
+  calendar("not before the day before", [whole("Papier", 2)], ({ line }) => equal(line(), null));
+  calendar("yesterday is over", [whole("Papier", -1)], ({ line }) => equal(line(), null));
+  calendar("several days", [whole("Urlaub", -2, 1)], ({ line }) => equal(line(), "Urlaub|heute|"));
+  calendar("several days, until tomorrow", [whole("Urlaub", -2, 2)], ({ line }) => equal(line(), "Urlaub|bis morgen|"));
+  calendar("with a time, running", [timed("Besuch", -1, 0.02)], ({ line }) => check(/^Besuch\|bis .*\d\d:\d\d\|$/.test(line()), line()));
+  calendar("with a time, over", [timed("Besuch", -2, -1)], ({ line }) => equal(line(), null));
+  calendar("with a time, later", [timed("Arzt", 1, 2)], ({ line, lists }) => { const at = new Date(lists["calendar.a"][0].start.dateTime); equal(line(), `Arzt|${at.getDate() === new Date().getDate() ? "heute" : "morgen"} ${at.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" })}|`); });
+  for (const [from, until, want] of [[-1, 24, true], [1, 24, false]]) calendar(`tomorrow, from ${from} h`, [whole("Papier", 1)], ({ card, line }) => {
+    // The time of the day is that of the test: a minute count, kept inside the day
+    const now = new Date(), minute = now.getHours() * 60 + now.getMinutes(), at = Math.min(1439, Math.max(0, minute + from * 60)); card._config.calendar_from = at; card._updateEvents(); equal(line() !== null, minute >= at); if (want) check(line(), "missing");
+  });
+  calendar("all day, until a time", [whole("Papier", 0)], ({ card, line }) => { const now = new Date(), minute = now.getHours() * 60 + now.getMinutes(); card._config.calendar_until = Math.min(1439, minute + 3); card._updateEvents(); if (minute < 1436) check(line(), "gone too early"); card._config.calendar_until = minute; card._updateEvents(); equal(line(), null); });
+  calendar("two calendars, one event in both", { "calendar.a": [whole("Papier", 1)], "calendar.b": [whole("Papier", 1), whole("Zahnarzt", 1)] }, ({ line, asked }) => { equal(line(), "Papier|morgen|+1"); equal(asked.length, 2); });
+  calendar("one calendar does not answer", { "calendar.a": null, "calendar.b": [whole("Papier", 1)] }, ({ line, card }) => { equal(line(), "Papier|morgen|"); check(Date.now() - card._events.asked > 13 * 60000, "not asked again soon"); });
+  calendar("asked again only when a calendar changes", [whole("Papier", 1)], async ({ card, asked, lists, line, hass }) => {
+    card.hass = { ...hass }; card._tick(); await wait(20); equal(asked.length, 1); lists["calendar.a"] = [whole("Glascontainer", 1)];
+    card.hass = { ...hass, states: { ...hass.states, "calendar.a": { ...hass.states["calendar.a"], last_updated: "2030-01-01T00:00:00Z" } } }; await wait(40); equal([asked.length, line()], [2, "Glascontainer|morgen|"]);
+  });
+  for (const [name, want] of [["Papiertonne", "blue"], ["Altpapier", "blue"], ["Paper collection", "blue"], ["Biomüll", "brown"], ["Bio", "brown"], ["Gelber Sack", "yellow"], ["Gelbe Tonne", "yellow"], ["Recycling", "yellow"], ["Restmüll", "grey"], ["Müllabfuhr", "grey"], ["Garbage day", "grey"], ["Altglas", "green"],
+    ["Papiere abholen", null], ["Biologie-Klausur", null], ["Rest day", null], ["Glastür reparieren", null], ["Müller anrufen", null], ["Arzt", null], ["Submit paper", null], ["Plastic surgery", null]])
+    calendar(`colour of "${name}"`, [whole(name, 1)], ({ bins }) => equal(bins(), [want ? { blue: "#338ced", brown: "#a8713d", yellow: "#f5c518", grey: "#8d959c", green: "#3fa34d" }[want] : "calendar"]));
+  calendar("two bins in one event, and own colours", [whole("Papier und Restmüll", 1)], ({ bins }) => equal(bins(), ["#3fa34d", "#23282d"]), { waste_colors: { paper: "green", residual: "black" } });
+  calendar("text is not read as HTML", [whole("<img src=x onerror=alert(1)>", 1)], ({ $, line, tap }) => { equal(line(), "<img src=x onerror=alert(1)>|morgen|"); tap(".event"); equal([$(".agenda b").textContent, $(".agenda img")], ["<img src=x onerror=alert(1)>", null]); });
+  calendar("list after a tap", [whole("Papier", 1), { summary: "Kaminkehrer", start: { dateTime: `${dateOf(1)}T08:00:00` }, end: { dateTime: `${dateOf(1)}T09:00:00` } }, whole("Bio", 6), whole("Urlaub", 8, 11)], ({ card, $, $$, tap }) => {
+    tap(".event b"); equal([$(".alerts").hidden, $(".alerts header span").textContent], [false, "Termine"]); equal($$(".agenda").map((el) => el.querySelectorAll("b").length), [2, 1, 1]); check($(".agenda h4").textContent.startsWith("Morgen, "), $(".agenda h4").textContent);
+    const times = $$(".agenda span").map((el) => el.textContent); equal(times.slice(0, 3), ["ganztägig", "08:00 – 09:00", "ganztägig"]); check(times[3].startsWith("bis "), times[3]);
+    let more = null; card._moreInfo = (id) => { more = id; }; tap(".agenda [data-more]"); equal(more, "calendar.a"); tap(".alerts .close"); equal($(".alerts").hidden, true); tap(".event"); card._show("air"); equal($(".alerts").hidden, true);
+  });
+  calendar("beside a warning", [whole("Papier", 1)], ({ card, $, tap, line }) => {
+    equal([$(".alert").hidden, line() !== null], [false, true]); tap(".alert"); check($(".alerts header span").textContent !== "Termine" && $(".alerts article") && !$(".agenda"), "not the warnings"); card._updateEvents(); check(!$(".agenda"), "the events took the place of the warnings"); tap(".alerts .close");
+    tap(".event"); card._updateAlert(); check($(".agenda") && !$(".alerts article"), "not the events");
+  }, { entities: { warning: "sensor.w" } }, { "sensor.w": ["2", { warning_count: 1, warning_1_level: 2, warning_1_name: "STURMBÖEN", warning_1_start: iso(-1), warning_1_end: iso(3) }] });
+  calendar("in the idle view", [whole("Papier", 1)], ({ card, $ }) => { card._touched = Date.now() - 10 * 60000; card._updateIdleView(); check(/Papier\s*morgen/.test($(".idlealert").textContent), $(".idlealert").textContent); }, { idle_view: "always" });
+  for (const config of [{ calendars: "calendar.a" }, { calendar_from: "25:00" }]) test(`calendar: wrong setting ${JSON.stringify(config)}`, () => { let message = ""; try { document.createElement("firehd8-weather-card").setConfig(config); } catch (e) { message = e.message; } check(message.startsWith(Object.keys(config)[0]), message || "no message"); });
+  test("calendar: times and colours in the editor only with a calendar", () => {
+    const editor = document.createElement("firehd8-weather-card-editor"), names = () => editor._makeForm().schema.flatMap((s) => (s.schema && s.schema.some((x) => x.name === "calendars") ? s.schema.map((x) => x.name) : []));
+    editor._setData({}); equal(names(), ["calendars"]); editor._setData({ calendars: ["calendar.a"] }); equal(names(), ["calendars", "calendar_from", "calendar_until", "waste_colors"]);
+  });
+  for (const size of [WIDE, NARROW]) for (const more of ["", "&lang=en&theme=light", "&warn=2", "&warn=3&lang=en", "=open", "=open&lang=en&theme=light", "=one&warn=1", "&all", "&case=extreme"]) view(`page=main&calendar${more}`, size, async (card) => {
+    await until(() => !card.shadowRoot.querySelector(".event").hidden, "the event"); if (more.includes("=open")) return;
+    const box = card.getBoundingClientRect(), lines = [...card.shadowRoot.querySelectorAll(".notices > .alert")].filter((el) => !el.hidden).map((el) => el.getBoundingClientRect()); equal(lines.length, more.includes("warn") ? 2 : 1);
+    for (const r of lines) check(r.left >= box.left && r.right <= box.right && r.height > 10, "the line is cut off"); if (lines[1]) check(lines[0].right <= lines[1].left || lines[0].bottom <= lines[1].top + 1, "the lines lie on each other");
+    const name = card.shadowRoot.querySelector(".event b"); check(name.scrollWidth <= name.clientWidth + 1, "the name is cut off");
+  });
+
+  for (const size of [WIDE, NARROW]) for (const more of ["idle", "idle&warn=2&lang=en", "idle=night&warn=3"]) test(`calendar: idle view ${more} at ${size[0]}`, () => openView(`page=main&calendar&${more}`, size, async (card) => {
+    await until(() => card.shadowRoot.querySelector(".idlealert .event"), "the event in the idle view");
+    const box = card.getBoundingClientRect(), parts = [".idletime", ".idledate", ".idlenow", ...(more.includes("warn") ? [".idlealert .alert:not(.event)"] : []), ".idlealert .event"].map((sel) => card.shadowRoot.querySelector(sel).getBoundingClientRect());
+    parts.forEach((r, i) => { check(r.left >= box.left - 1 && r.right <= box.right + 1 && r.bottom <= box.bottom + 1, `part ${i} is cut off`); check(!i || parts[i - 1].top < r.top, `part ${i} is not below the one before`); });
+    check(parts[parts.length - 1].height > 10, "the event is not visible");
+  }));
+
   /* pollen */
   const birch = (now, more = {}, name = "Pollenflug Birke 999") => [now, { friendly_name: name, ...more }];
   const pollen = (name, sensors, run, config = {}) => test(`pollen: ${name}`, () => withCard("firehd8-weather-card", { language: "de", pollen: Object.keys(sensors), ...config }, makeHass(sensors), async (card) => {
@@ -1166,6 +1234,21 @@
     equal([$(".pollens").hidden, getComputedStyle($(".airtop")).display], [false, "none"]); equal($$(".plants b").map((b) => b.textContent), ["Gräser", "Birke", "Erle", "Hasel", "Esche", "Roggen"]); equal($$(".days3 span").slice(1, 3).map((s) => s.textContent), ["Heute", "Morgen"]); equal($$(".plants > div")[1].querySelectorAll(".bars3").length, 3);
     let more = null; card._moreInfo = (id) => { more = id; }; tap(".plants [data-more]"); equal(more, "sensor.p4"); tap(".pollens .close"); equal([$(".pollens").hidden, getComputedStyle($(".airtop")).display], [true, "flex"]);
     tap(".pollen"); card._show("main"); card._show("air"); equal($(".pollens").hidden, true);
+  });
+  // line on the Weather page
+  const lineOf = ($) => [$(".pollen_line").hidden ? null : $(".pollen_line").textContent.trim(), $(".pollen_line").dataset.level];
+  for (const [levels, want] of [[["1.5", "1"], null], [["2", "1"], ["Birke mittel", "2"]], [["2", "2.5"], ["Erle mittel bis hoch", "3"]], [["3", "3"], ["Birke hoch", "3"]], [["unavailable", "0"], null], [["high", "low"], ["Birke hoch", "3"]]])
+    pollen(`line for ${levels.join(" and ")}`, { "sensor.p": birch(levels[0]), "sensor.q": birch(levels[1], {}, "Pollenflug Erle 999") }, ({ card, $ }) => { card._show("main"); const got = lineOf($); equal(want ? got : got[0], want); }, { pollen_line: true });
+  pollen("line: off by default, and not without sensors", { "sensor.p": birch(3) }, ({ card, $ }) => { card._show("main"); equal(lineOf($)[0], null); });
+  test("pollen: line without sensors", () => withCard("firehd8-weather-card", { pollen_line: true }, makeHass({}), (card) => equal(card.shadowRoot.querySelector(".pollen_line").hidden, true)));
+  pollen("a tap on the line opens the table", { "sensor.p": birch(3) }, ({ card, $, tap }) => { card._show("main"); let more = null; card._moreInfo = (id) => { more = id; }; tap(".pollen_line span"); equal([card._page, $(".pollens").hidden, more], ["air", false, null]); tap(".pollens .close"); equal([card._page, $(".pollens").hidden], ["air", true]); }, { pollen_line: true });
+  pollen("line: comes and goes", { "sensor.p": birch(3) }, ({ card, $ }) => { card._show("main"); card.hass = makeHass({ "sensor.p": birch(1) }); equal(lineOf($)[0], null); card.hass = makeHass({ "sensor.p": birch(2) }); equal(lineOf($)[0], "Birke mittel"); }, { pollen_line: true });
+  pollen("line: lightning and frost come first", { "sensor.p": birch(3) }, ({ card, $ }) => { card._show("main"); const shown = (name) => getComputedStyle($(name)).display !== "none", one = () => [".strike_line", ".frost", ".pollen_line"].filter(shown);
+    equal(one(), [".pollen_line"]); $(".frost").hidden = false; equal(one(), [".frost"]); $(".strike_line").hidden = false; equal(one(), [".strike_line"]); $(".strike_line").hidden = true; $(".frost").hidden = true; equal(one(), [".pollen_line"]); }, { pollen_line: true });
+  test("pollen: switch in the editor", () => { const { schema } = customElements.get("firehd8-weather-card").getConfigForm(), box = schema.find((s) => s.schema && s.schema.some((x) => x.name === "pollen")); equal(box.schema.map((s) => s.name), ["pollen", "pollen_line"]); });
+  for (const size of [WIDE, NARROW]) for (const more of ["", "&lang=en&theme=light", "&case=extreme", "&all", "&warn=3"]) view(`page=main&pollen=line${more}`, size, (card) => {
+    const el = card.shadowRoot.querySelector(".pollen_line"), r = el.getBoundingClientRect(), all = card.getBoundingClientRect(), next = card.shadowRoot.querySelector("#daylight").getBoundingClientRect(); if (getComputedStyle(el).display === "none") return;
+    check(r.width > 50 && r.left > all.left && r.right < all.right - 2 && (!next.height || r.bottom <= next.top + 3), "the line is missing, cut off or covered"); check(el.scrollWidth <= el.clientWidth + 1, "the line is shortened");
   });
   pollen("without the next days", { "sensor.p": birch(2), "sensor.q": birch(1, {}, "Pollenflug Erle 999") }, ({ $$, tap, plants }) => { equal(plants(), ["Birke|mittel", "Erle|gering"]); tap(".pollen"); equal($$(".days3 span").length, 2); });
   test("pollen: no list", () => { let message = ""; try { document.createElement("firehd8-weather-card").setConfig({ pollen: "sensor.p" }); } catch (e) { message = e.message; } check(/pollen/.test(message), "no message"); });

@@ -31,7 +31,11 @@
 | `data_timeout` | `10` | Warns after this many minutes without data; `0` = off |
 | `lightning_line`, `lightning_page`, `lightning_flash` | `false` | What the card shows of a [lightning sensor](warnings.md#lightning-sensor) |
 | Graphics | – | Many switches, see [Graphics](design.md#graphics) |
+| `calendars` | – | List of calendars whose next event stands on the Weather page, see [Calendar](warnings.md#calendar) |
+| `calendar_from`, `calendar_until` | `12:00`, `12:00` | An event is shown from this time on the day before; an all-day event until this time of its day |
+| `waste_colors` | – | Colours of the waste bins: `paper`, `organic`, `residual`, `packaging`, `glass` |
 | `pollen` | – | List of pollen sensors for the Air page, see [Pollen](pages.md#pollen) |
+| `pollen_line` | `false` | One line on the Weather page when a plant has a medium or high level, see [Pollen](pages.md#pollen) |
 | `rooms` | – | Rooms with their thermostats and sensors, see [Rooms page](pages.md#rooms-page) |
 | `pages` | – | Extra pages with other cards, see [Extra pages](pages.md#extra-pages) (YAML only) |
 | `height` | – | Fixed height in px. By default the card fills the screen in a panel view. In other views its height follows from its width (8:5), and a [narrow card](design.md#narrow-card) is as high as it needs to be (YAML only) |
