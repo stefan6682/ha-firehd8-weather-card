@@ -2,7 +2,10 @@ name: Tests
 
 on:
   push:
+    branches:
+      - "**"
   pull_request:
+  workflow_call: # from release.yml, for tags
   workflow_dispatch:
 
 permissions:

@@ -4,6 +4,7 @@
 
 - [Testing without Home Assistant](#testing-without-home-assistant)
 - [Automatic tests](#automatic-tests)
+- [Releases](#releases)
 
 ## Testing without Home Assistant
 
@@ -29,3 +30,8 @@ To run them yourself, serve the folder as above and open `/ha-firehd8-weather-ca
 
 `test/private.sh` looks for e-mail addresses, addresses in the home network and coordinates. To stop a push that would publish private data, copy
 `test/pre-push` to `.git/hooks/`. Your own words, such as the name of your town, go one per line into `.git/private-words`, which is never published.
+
+## Releases
+
+A pushed tag such as `v1.62.0` starts the workflow **Release**: it runs the tests, and if all pass, it creates the GitHub release with the text from `CHANGELOG.md` and the card as a file.
+The tag has to match `FHD8_VERSION` in the card, and the changelog needs an entry for it.

@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  # Also checks that the tag matches FHD8_VERSION
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    name: GitHub release
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the release notes from the changelog
+        run: |
+          # GitHub shows every line break of a release: put wrapped lines together again
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            /^## / { on = ($2 == v); next }
+            !on { next }
+            /^ +[^ *-]/ { sub(/^ +/, " "); line = line $0; next }
+            { if (started) print line; line = $0; started = 1 }
+            END { if (started) print line }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no entry for $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" firehd8-weather-card.js --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
